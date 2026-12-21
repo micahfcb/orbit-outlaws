@@ -1,0 +1,32 @@
+{
+  "name": "orbit-outlaws",
+  "description": "Pilot Nova through three orbital bumper car arenas and keep your team running.",
+  "private": true,
+  "type": "module",
+  "ghpApp": {
+    "tier": 2,
+    "owner": "micahfcb"
+  },
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 127.0.0.1",
+    "test": "node --test tests/*.test.*",
+    "icons": "sh scripts/icons.sh"
+  },
+  "dependencies": {
+    "@types/three": "^0.180.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "@resvg/resvg-js": "^2.6.2",
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5"
+  }
+}
