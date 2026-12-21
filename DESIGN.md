@@ -1,21 +1,21 @@
 # Orbit Outlaws
-Build a landscape-first 3D arcade vehicle combat game for a tablet. The player drives Nova, a compact rocket car with twin exhausts and a thick wraparound bumper. Make precision hits on rival engines, dodge the edge and keep the last working car on your side.
+Build a landscape-first 3D arcade vehicle combat game for a tablet. The player starts in Nova, a compact rocket car with twin exhausts and a thick wraparound bumper. Ram rivals from the side or rear, dodge the edge and keep the last working car on your side.
 
-## Decisions from Micah
+## Game rules
 - Eight cars. Offer 4v4 and eight-way free-for-all. Switch between a chase camera and a driver's seat view.
 - Drive forward automatically. No reverse or tilt controls. Wheel on the left, turbo at bottom right, separate power directly above turbo. Support simultaneous steering and button presses.
 - Every 14 seconds the three squares fill automatically, awarding up to 20 seconds of turbo and a random power. Hits do not charge the meter. Tap for a burst or hold for sustained thrust.
 - Powers are shield, magnet, shockwave, freeze, repair and ghost. Ghost makes the car invisible to rivals and lets it pass through them. No jumping.
-- The hit location on the victim determines damage. The front engine is most vulnerable. Speed, turbo, combos and car size give no damage bonus.
+- The hit location on the victim determines damage. An armored ram protects the front. The rear is most vulnerable. Speed, turbo, combos and car size give no damage bonus.
 - At zero health the car is permanently wrecked for this round. Keep driving slowly with normal steering and reduced damage. Disable turbo and repair. Show dents, cracks, missing parts, smoke, sparks and flames. Falling out ends participation until the next round.
 - Only working cars count toward victory. A wrecked teammate can still help while a teammate is working. Reset all cars next round.
 - Double Danger has open edges and damage. Wreck It has barriers and damage. Use Moon League's space theme with neon accents and comic impacts.
 
 ## Proposed defaults for playtesting
 - One human and seven computer drivers. Open on a rotating Nova with a single Play button. Default to 4v4, Double Danger, Lava Loop and chase view. Keep mode, arena and camera choices locally. Offer sound, reduced motion and instant rematch. No account or grind.
-- Stage the first view low behind Nova. Frame a huge ringed planet above a dark violet horizon. Use pearl ceramic panels, dark rubber, cyan engine rings, hot coral opponents, and distinct team symbols. Keep the engine target visible. Reserve short hand-drawn starbursts and directional sparks for contact. Add stereo engine pitch, a charge chime, and distinct impact sounds.
+- Stage the first view low behind Nova. Frame a huge ringed planet above a dark violet horizon. Use pearl ceramic panels, dark rubber, cyan engine rings, hot coral opponents, and distinct team symbols. Keep rear target lights visible. Reserve short hand-drawn starbursts and directional sparks for contact. Add stereo engine pitch, a charge chime, and distinct impact sounds.
 - Lava Loop is a broad basalt ring above molten rock with a glowing inner rim. Ice Rink has low lateral grip and crystal banks outside the drive line. Crumble Zone telegraphs tile loss with amber cracks and a warning tone before the outer rings fall. In Wreck It, guard all drops and keep the floor intact. Change cracked tiles to rough patches.
-- Start at 100 health. Classify contact in the victim's local coordinates. Within 45 degrees of the nose deal 40, sides 25, rear 15. Resolve both cars on head-on contact. Damage once per contact until separation. Wrecks deal half. No friendly damage. Speed affects shove only. A simultaneous final wreck is a draw.
+- Start at 100 health. Classify contact in the victim's local coordinates. A front ram deals 40 damage to the rear or 25 to the side. The attacker takes no damage. Head-on collisions and glancing contacts without a ram cause a bounce only. Damage once per contact until separation. Wrecks deal half. No friendly damage. Speed affects shove only. A simultaneous final wreck is a draw.
 - Each 14-second tick tops up turbo to 20 seconds without stacking, and fills an empty power slot. Keep unused powers. Tap spends up to one second. Hold drains in real time until release. Show fuel independently of the three charging squares. Wrecks retain utility powers but lose repair and cannot roll it again.
 - Shield blocks damage briefly. Magnet pulls nearby rivals. Shockwave pushes them outward. Freeze briefly stops the nearest rival in view. Repair restores health only to a working car. Ghost passes through cars but still falls through holes. Telegraph active effects. Keep a faint local silhouette for the ghost driver.
 - Keep controls inside safe areas with at least 64 CSS pixel targets. Release steering smoothly to center. Pause on loss of focus. Keep HUD clear of the driving line. Verify wheel plus turbo, wheel plus power, interrupted touches, camera switch, and both handed grips on a landscape tablet.
@@ -41,16 +41,16 @@ One authoritative simulation. The UI owns the RAF, controls, sound, screens and 
 src/game.ts exports these types and functions (no TS enums or parameter properties, node:test strips types). Dimensions in metres and seconds. Planar x,z. Heading a=0 faces world -Z, positive turns RIGHT, forward=(sin(a),-cos(a)). Car radius 1.5, body width ~2.8 length ~3.6. y=0 floor. IDs match array indices, 0 = human. Team 0 blue, 1 red, FFA team=id. All clocks in seconds, effect values are seconds remaining.
 
 ```ts
-type Arena='lava'|'ice'|'crumble'
+type Arena='lava'|'ice'|'crumble'|'solar'|'glacier'|'meteor'|'reactor'|'comet'|'eclipse'|'core'|'frost'|'void'
 type Power='shield'|'magnet'|'shockwave'|'freeze'|'repair'|'ghost'
-type Config={arena:Arena; teams:boolean; walls:boolean} // true = 4v4, true = Wreck It
+type Config={arena:Arena; teams:boolean; walls:boolean;vehicle?:number} // true = 4v4, true = Wreck It
 type Car={id:number;team:number;x:number;z:number;a:number;vx:number;vz:number;hp:number;fallen:boolean;fuel:number;boosting:boolean;power:Power|null;shield:number;ghost:number;freeze:number;hit:number} // hp 0 wreck, hit flash starts .3
-type GameEvent={kind:'hit'|'wreck'|'fall'|'power'|'charge';id:number;x:number;z:number;power?:Power;damage?:number}
+type GameEvent={kind:'hit'|'wreck'|'fall'|'power'|'charge';id:number;x:number;z:number;power?:Power;damage?:number;sourceId?:number}
 type Game={config:Config;cars:Car[];time:number;winner:number|null;events:GameEvent[]} // winner team, -1 draw, null ongoing. events cleared each step.
 type Input={steer:number;turbo:boolean;tap:boolean;power:boolean} // steer -1 left, +1 right, turbo held, tap and power one-tick flags
 function createGame(config:Config):Game
 function step(game:Game,input:Input):void // mutates one 1/60 s tick. UI collects events after every step.
-function arenaInfo(game:Game):{outer:number;inner:number;warning:number} // current circular radii, inner=0 except lava. warning=0 or next smaller radius when crumble warning active. In walls mode contain BOTH boundaries.
+function arenaInfo(game:Game):{outer:number;inner:number;warning:number} // current circular radii, inner=0 for solid floors. warning=0 or next smaller radius when crumble warning active. In walls mode contain BOTH boundaries.
 ```
 src/scene.ts exports createScene(canvas:HTMLCanvasElement) returning {render(game:Game,view:'menu'|'chase'|'cockpit',focus:number,events:GameEvent[],dt:number,reduced:boolean):void;dispose():void}. Scene handles resize including DPR itself. UI calls render every RAF with elapsed seconds (0 paused), events accumulated across ticks for frame, and car index to follow. Throw on WebGL init failure so UI shows retry message. In menu compose hero Nova centered at 70% across, 49% down, filling right half on landscape. Face 3/4 towards viewer and left. Left 43% and bottom 21% reserved for UI. Menu time independent from simulation. In match show team-colored indicators on cars. No other UI in renderer.
 
@@ -61,3 +61,23 @@ Open to pilot Nova within 5 seconds. Cinematic, playful, kinetic. Landscape tabl
 - Result: victory, defeat or draw, match stats, rematch or garage. Charged power can never be overwritten. If a screen is tight, shorten labels or adapt layout.
 - Tier 2. Shared contract above is definitive. No additional data files required. Standard config {arena:'lava',teams:true,walls:false}. Initial player {id:0,team:0,hp:100,fallen:false,fuel:0,power:null} with all timers zero. Keep time to first fall forgiving, allow learning and charge before most rounds finish. No unattended stalemates. Use original synthesized sound.
 
+
+## Second release expansion
+Eight distinct body designs, equal performance. Config.vehicle?: number is index 0..7, default 0. Model by car id = (id + (config.vehicle ?? 0)) % 8. UI exposes car choice in garage with 3D preview. Names in order: Nova (twin rockets), Comet (sleek fins), Titan (armored truck), Orbit (round saucer), Viper (low wedge), Volt (electric buggy), Phantom (stealth racer), Blaze (hot rod). Keep cyan team and red rival cues, individual paint, silhouettes and rear views must vary. Original instrumental arcade synth music after first interaction, settings for music and all sound. Nova normal speed about 12, wrecks ~1.65. Keep full steering while wrecked.
+
+12 selectable levels with distinct themes. Simulation owns Arena union and handling, renderer reads arenaInfo for radii and uses these theme directives. UI owns display names and level select. Keep original first 3. All modes work on every level, Wreck It prevents falling and collapsing. Numbers below are intended outer/inner radii, tune as needed for balanced gameplay.
+- lava Lava Loop, orange volcanic spires, 38/11
+- ice Ice Rink, blue crystals, low grip 38/0
+- crumble Crumble Zone, yellow industrial, collapsing 38/0
+- solar Solar Flare, golden corona, wide lava hole 42/16
+- glacier Glacier Run, mint ice with central opening, sliding 42/10
+- meteor Meteor Belt, copper asteroid field, small high grip brawl 30/0
+- reactor Reactor Ring, glowing acid green energy pit, tight 33/12
+- comet Comet Trail, luminous pink speedway, extra-fast with wide lanes 46/0
+- eclipse Eclipse, dark purple neon rims, shrinking ring 44/10
+- core Star Core, white hot pink pit, high speed 46/15
+- frost Frostbite, lavender ice, slippery shrinking 40/0
+- void Void Collapse, red hazard abyss, aggressive rapid crumbling 36/0
+
+## Playtest revisions
+The first critic could win the default round without input. Vary bot interception and peel-away routes. Fade edge assistance gradually after the first charge so steering decisions matter. Keep contact damage independent of speed. Use a heading-relative radar, highlight the car the player hit and show the player's own hits in results. Show warning cracks across collapsing rings before they fall. Keep an adaptive pixel ratio and direct rendering instead of a full-screen bloom buffer. Rely on bright edge materials and painted glow. All levels and cars are available immediately.
