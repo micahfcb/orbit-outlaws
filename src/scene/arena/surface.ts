@@ -209,6 +209,13 @@ export function createSurfaceBaker(renderer: T.WebGLRenderer) {
     renderer.render(scene, camera);
     renderer.setRenderTarget(before);
   };
+  // Let the driver build this program while the garage opens, not at the first Play.
+  {
+    const before = renderer.getRenderTarget();
+    renderer.setRenderTarget(surface);
+    renderer.compile(scene, camera);
+    renderer.setRenderTarget(before);
+  }
   return {
     surface: surface.texture,
     noise: noise.texture,

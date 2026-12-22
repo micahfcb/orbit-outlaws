@@ -235,6 +235,7 @@ game.cars.forEach(dress);
 const canvas = document.querySelector("canvas")!;
 const scene = createScene(canvas);
 const poses = new Float32Array(24);
+const heights = new Float32Array(8);
 let queue: GameEvent[] = [];
 let mode = "freeze";
 let lastMs = 0;
@@ -258,7 +259,10 @@ function render(dt: number) {
       p.vz = -Math.cos(p.a) * speed;
     }
   }
-  for (const c of game.cars) poses.set([c.x, c.z, c.a], c.id * 3);
+  for (const c of game.cars) {
+    poses.set([c.x, c.z, c.a], c.id * 3);
+    heights[c.id] = c.y;
+  }
   const events = queue;
   queue = [];
   work.draws = work.triangles = 0;
@@ -266,6 +270,7 @@ function render(dt: number) {
   scene.render({
     game,
     poses,
+    heights,
     view: text("view", "chase") as View,
     focus: number("focus", 0),
     events,

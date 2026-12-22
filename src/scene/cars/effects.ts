@@ -2,6 +2,7 @@ import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { CAR_COUNT, POWER_COLORS } from "../contract";
 import type { SharedUniforms } from "../contract";
+import { GROUND_HEIGHT } from "../ground";
 import type { V3 } from "./kit";
 import { MODELS } from "./models";
 import type { CarMotion } from "./motion";
@@ -120,7 +121,8 @@ export function createFlames(shared: SharedUniforms) {
 
 /** Light rings on the floor. The shape tells the side: circles for friends, spikes for rivals. */
 export function createRings(shared: SharedUniforms) {
-  const g = instanced(new T.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), CAR_COUNT);
+  // Fine enough to follow a hill.
+  const g = instanced(new T.PlaneGeometry(2, 2, 6, 6).rotateX(-Math.PI / 2), CAR_COUNT);
   const place = dynamic(4, CAR_COUNT),
     look = dynamic(4, CAR_COUNT),
     tint = dynamic(3, CAR_COUNT);
@@ -131,6 +133,7 @@ export function createRings(shared: SharedUniforms) {
     ...LIGHT,
     uniforms: { uTime: shared.uTime },
     vertexShader: /* glsl */ `
+      ${GROUND_HEIGHT}
       attribute vec4 iPlace, iLook;
       attribute vec3 iTint;
       varying vec2 vQ;
@@ -141,7 +144,8 @@ export function createRings(shared: SharedUniforms) {
         vQ = position.xz * 2.75;
         vec2 q = vQ * iPlace.w;
         vLook = iLook; vTint = iTint;
-        gl_Position = projectionMatrix * viewMatrix * vec4(iPlace.x + q.x * c - q.y * s, 0.045, iPlace.y + q.x * s + q.y * c, 1.0);
+        vec2 at = iPlace.xy + vec2(q.x * c - q.y * s, q.x * s + q.y * c);
+        gl_Position = projectionMatrix * viewMatrix * vec4(at.x, groundHeight(at) + 0.045, at.y, 1.0);
       }`,
     fragmentShader: /* glsl */ `
       uniform float uTime;
@@ -200,9 +204,11 @@ export function createSigns(shared: SharedUniforms) {
       void main() {
         vQ = position.xy; vLook = iLook;
         vec4 v = viewMatrix * vec4(iPlace.xyz, 1.0);
+        // Never larger than a fifth of the view, so it cannot blind the driver's seat.
+        float size = min(iPlace.w, -v.z * 0.2);
         // Pull the sign a little towards the camera, so the car behind it cannot cut it.
         v.xyz *= 1.0 - 0.9 / length(v.xyz);
-        v.xy += position.xy * iPlace.w;
+        v.xy += position.xy * size;
         gl_Position = projectionMatrix * v;
       }`,
     fragmentShader: /* glsl */ `

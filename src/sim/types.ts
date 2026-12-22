@@ -34,6 +34,10 @@ export type Car = {
   team: number;
   x: number;
   z: number;
+  /** Height of the wheels: the floor under the car, or higher while it is in the air. */
+  y: number;
+  /** In the air after a drop or a crest. */
+  air: boolean;
   a: number;
   vx: number;
   vz: number;
@@ -54,19 +58,39 @@ export type GameEvent = {
   /**
    * hit: damage dealt. bump: contact without damage. block: a shield absorbed a ram.
    * wreck, fall, power, charge: as named. id is the affected car (for bump, the lower id).
+   * land: touches down after a jump or a drop. thud: runs into a solid, a barrier or the
+   * wall below a ledge. bounce: thrown back by a springy bumper. pad: drives on a speed pad.
    */
-  kind: "hit" | "bump" | "block" | "wreck" | "fall" | "power" | "charge";
+  kind:
+    | "hit"
+    | "bump"
+    | "block"
+    | "wreck"
+    | "fall"
+    | "power"
+    | "charge"
+    | "land"
+    | "thud"
+    | "bounce"
+    | "pad";
   id: number;
   /** Contact point for hit, bump and block. Car position otherwise. */
   x: number;
   z: number;
+  /** Height of the car, or of the contact point. The simulation always fills it in. */
+  y?: number;
   power?: Power;
   damage?: number;
   /** The rammed panel of the victim. */
   panel?: Panel;
   /** Attacker, the other car of a bump, or the rival whose shove led to a fall. */
   sourceId?: number;
-  /** Closing speed in m/s for hit, bump and block. */
+  /** Extra force of a ram that came down a hill or out of a drop: 0 = none, 1 = the most. */
+  dive?: number;
+  /**
+   * Closing speed in m/s for hit, bump and block. Speed into the obstacle for thud and
+   * bounce. Speed downwards for land. Speed along the pad on entry for pad.
+   */
   speed?: number;
 };
 export type Game = {

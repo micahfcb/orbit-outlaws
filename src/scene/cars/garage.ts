@@ -1,7 +1,8 @@
 import * as T from "three";
-import type { PartContext, PartFrame } from "../contract";
+import type { PartContext, PartFrame, Tier } from "../contract";
 import { MODEL_COUNT, TEAM_CYAN } from "./slots";
 import { Kit } from "./kit";
+import { createLiteGeometry, createLiteLight, createLiteMaterial, lightGarage } from "./lite";
 import { createCarMaterial, createCarUniforms, dressCar } from "./material";
 import { buildModel } from "./models";
 import type { createFlames } from "./effects";
@@ -213,9 +214,14 @@ export function createGarage(
   u.uFill.value = 0.62;
   u.uNeon.value = 0.8;
   const blank = new T.BufferGeometry();
-  const body = new T.Mesh(blank, createCarMaterial(u, "full"));
+  const light = createLiteLight();
+  const paint = createCarMaterial(u, "full"),
+    paintLow = createLiteMaterial(u, light, "hero"),
+    pane = createCarMaterial(u, "glass"),
+    paneLow = createLiteMaterial(u, light, "glass");
+  const body = new T.Mesh<T.BufferGeometry, T.Material>(blank, paint);
   const image = new T.Mesh(blank, createCarMaterial(u, "mirror"));
-  const glass = new T.Mesh(blank, createCarMaterial(u, "glass"));
+  const glass = new T.Mesh<T.BufferGeometry, T.Material>(blank, pane);
   body.castShadow = body.receiveShadow = true;
   image.renderOrder = 2;
   glass.renderOrder = 6;
@@ -224,11 +230,14 @@ export function createGarage(
 
   const pad = createCarUniforms(atlas, context.shared);
   dressCar(pad, 0, TEAM_CYAN, false, 0);
-  const padMaterial = createCarMaterial(pad, "full");
+  const padMaterial = createCarMaterial(pad, "full"),
+    padLow = createLiteMaterial(pad, light, "body");
+  const stand: T.Mesh<T.BufferGeometry, T.Material>[] = [];
   const draw = (fn: (k: Kit) => void) => {
     const k = new Kit(1);
     fn(k);
-    const o = new T.Mesh(k.finish(false), padMaterial);
+    const o = new T.Mesh<T.BufferGeometry, T.Material>(createLiteGeometry(k.finish(false)), padMaterial);
+    stand.push(o);
     o.castShadow = o.receiveShadow = true;
     return o;
   };
@@ -263,10 +272,29 @@ export function createGarage(
     wanted = -1,
     clock = 0,
     swap = -1,
-    pulse = 1;
+    pulse = 1,
+    tier: Tier | "" = "",
+    litFor = "";
 
+  const isLow = () => context.quality().tier === "low";
   function hero(model: number) {
-    return (heroes[model] ??= buildModel(model, 2));
+    const h = (heroes[model] ??= buildModel(model, 2));
+    if (isLow()) {
+      // The small program reads the livery through an extra attribute.
+      h.body = createLiteGeometry(h.body);
+      if (h.glass) h.glass = createLiteGeometry(h.glass);
+    }
+    return h;
+  }
+  /** The low tier has no mirror image and small programs. The stand is simple on mid too. */
+  function dress(next: Tier) {
+    tier = next;
+    const low = tier === "low";
+    body.material = low ? paintLow : paint;
+    glass.material = low ? paneLow : pane;
+    image.visible = !low;
+    for (const o of stand) o.material = tier === "high" ? padMaterial : padLow;
+    if (shown >= 0) show(shown);
   }
   function show(model: number) {
     const h = hero(model);
@@ -297,7 +325,12 @@ export function createGarage(
         pulse = 0;
       } else if (swap < 0 || swap >= LEAVE) swap = 0;
     },
-    update({ dt, reduced, clock: time }: PartFrame) {
+    update({ dt, reduced, clock: time, quality, game }: PartFrame) {
+      if (quality.tier !== tier) dress(quality.tier);
+      if (litFor !== game.config.arena) {
+        litFor = game.config.arena;
+        lightGarage(light, game.config.arena, context.shared.uSun.value);
+      }
       clock += reduced ? 0 : dt;
       let drop = 0,
         solid = 1,
@@ -362,6 +395,7 @@ export function createGarage(
         h?.glass?.dispose();
       }
       blank.dispose();
+      for (const m of [paint, paintLow, pane, paneLow, padMaterial, padLow]) m.dispose();
     },
   };
 }

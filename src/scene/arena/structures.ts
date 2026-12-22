@@ -1,3 +1,4 @@
+import type * as T from "three";
 import type { Arena } from "../../sim/types";
 import { random } from "../paint";
 import { at, FIX, Kit, TAU, type Paint } from "./kit";
@@ -1473,13 +1474,16 @@ const SETS: Record<Arena, Place[]> = {
 };
 export const SECTORS = 6;
 
-/** All scenery of an arena, cut into sectors so the camera only draws what it can see. */
-export function buildStructures(arena: Arena, look: Look, outer: number) {
+/**
+ * All scenery of an arena, cut into sectors so the camera only draws what it can see.
+ * It stops after each piece, so the caller can spread the work over several frames.
+ */
+export function* buildStructures(arena: Arena, look: Look, outer: number) {
   const rand = random(977 + arena.length * 31 + arena.charCodeAt(0) * 7);
   const kits = Array.from({ length: SECTORS }, () => new Kit());
   const kitAt = (a: number) =>
     kits[Math.floor((((a % TAU) + TAU) % TAU) / (TAU / SECTORS)) % SECTORS];
-  SETS[arena].forEach((set, k) => {
+  for (const [k, set] of SETS[arena].entries()) {
     for (let i = 0; i < set.count; i++) {
       // The largest kind starts at a fixed place, so every round opens on a landmark.
       const jitter = k || i ? (rand() - 0.5) * 0.5 : 0;
@@ -1499,8 +1503,9 @@ export function buildStructures(arena: Arena, look: Look, outer: number) {
       );
       if (set.island) island(kit, look, rand, h * set.island);
       set.draw(kit, look, rand, h);
+      yield;
     }
-  });
+  }
   if (arena === "comet") {
     // A ribbon of light that swings around the whole speedway
     const point = (a: number, o: number, up = 0): V3 => {
@@ -1569,6 +1574,12 @@ export function buildStructures(arena: Arena, look: Look, outer: number) {
       kit.box(s * 1.7, s * 0.5, s * 1.4, s * 0.12);
     else kit.rock([s, s * 0.75, s * 0.85], 1, rand, 0.25);
     kit.move(0, 0, FIX.none, 0);
+    if (i % 8 === 7) yield;
   }
-  return kits.map((kit) => kit.geometry());
+  const sectors: T.BufferGeometry[] = [];
+  for (const kit of kits) {
+    sectors.push(kit.geometry());
+    yield;
+  }
+  return sectors;
 }

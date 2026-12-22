@@ -155,6 +155,7 @@ export function createMatch(deps: {
   const frame: Frame = {
     game: round.current,
     poses: loop.poses,
+    heights: loop.heights,
     view: "menu",
     focus: 0,
     events,
@@ -528,6 +529,7 @@ export function createMatch(deps: {
     round,
     controls,
     poses: loop.poses,
+    heights: loop.heights,
     hud: () => hud,
     subscribe(listener: () => void) {
       hudListeners.add(listener);

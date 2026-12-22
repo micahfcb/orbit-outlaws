@@ -1,12 +1,13 @@
 import * as T from "three";
 import type { Game } from "../../sim/types";
 import { CAR_COUNT } from "../contract";
-import type { Part, PartContext, PartFrame } from "../contract";
+import type { Part, PartContext, PartFrame, Tier } from "../contract";
 import { disposeObject } from "../dispose";
 import { createAtlas } from "./atlas";
 import { createCockpit } from "./cockpit";
 import { createFlames, createIce, createMagnets, createRings, createShields, createSigns, fillWrapped } from "./effects";
 import { createGarage } from "./garage";
+import { createLiteGeometry, createLiteLight, createLiteMaterial, lightLite } from "./lite";
 import { createCarMaterial, createCarUniforms, dressCar } from "./material";
 import { buildModel } from "./models";
 import { CarMotion, FALL_SECONDS, smooth } from "./motion";
@@ -22,8 +23,11 @@ type Racer = {
   far: T.Mesh;
   ghost: T.Mesh;
   glass: T.Mesh;
-  full: T.Material;
-  lite: T.Material;
+  /** The materials of the rich tiers, and the small programs of the low one. */
+  rich: Record<"body" | "ghost" | "glass", T.Material>;
+  low: Record<"body" | "ghost" | "glass", T.Material>;
+  /** The geometry of its model is in place. */
+  ready: boolean;
   close: boolean;
   danger: number;
 };
@@ -34,15 +38,24 @@ export function createCarsPart(context: PartContext): Part {
   const root = new T.Group();
   const atlas = createAtlas(Math.min(4, renderer.capabilities.getMaxAnisotropy()));
   const flames = createFlames(shared);
-  const garage = createGarage(context, atlas, flames, (m) => (near[m] ??= buildModel(m, 1)).body);
+  const garage = createGarage(context, atlas, flames, (m) => near[m]?.body ?? farModel(m).body);
   const battle = new T.Group();
   root.add(garage.root, battle, flames.object);
 
   const blank = new T.BufferGeometry();
+  const liteLight = createLiteLight();
   const racers: Racer[] = Array.from({ length: CAR_COUNT }, (_, i) => {
     const uniforms = createCarUniforms(atlas, shared);
-    const full = createCarMaterial(uniforms, "full"),
-      lite = createCarMaterial(uniforms, "lite");
+    const rich = {
+      body: createCarMaterial(uniforms, "full"),
+      ghost: createCarMaterial(uniforms, "ghost"),
+      glass: createCarMaterial(uniforms, "glass"),
+    };
+    const low = {
+      body: createLiteMaterial(uniforms, liteLight, "body"),
+      ghost: createLiteMaterial(uniforms, liteLight, "ghost"),
+      glass: createLiteMaterial(uniforms, liteLight, "glass"),
+    };
     const mesh = (m: T.Material, order = 0) => {
       const o = new T.Mesh(blank, m);
       o.matrixAutoUpdate = false;
@@ -51,12 +64,13 @@ export function createCarsPart(context: PartContext): Part {
       return o;
     };
     return {
-      uniforms, full, lite,
+      uniforms, rich, low,
       motion: new CarMotion(uniforms, i),
-      near: mesh(full),
-      far: mesh(lite),
-      ghost: mesh(createCarMaterial(uniforms, "ghost"), 5),
-      glass: mesh(createCarMaterial(uniforms, "glass"), 6),
+      near: mesh(rich.body),
+      far: mesh(rich.body),
+      ghost: mesh(rich.ghost, 5),
+      glass: mesh(rich.glass, 6),
+      ready: false,
       close: false,
       danger: 0,
     };
@@ -72,36 +86,52 @@ export function createCarsPart(context: PartContext): Part {
   const seat = createCarUniforms(atlas, shared);
   dressCar(seat, 0, TEAM_CYAN, false, 0);
   seat.uNeon.value = 0.22;
-  const cockpit = createCockpit(seat, speed);
+  const cockpit = createCockpit(seat, speed, liteLight);
   /** Whose paint the driver's seat wears now. */
   let seatOf = -1;
   battle.add(cockpit.root);
 
-  // Models are built one per idle moment while the garage shows, so entering a round is quick.
+  // Models are built one at a time in idle moments, also when Play is pressed right after the page
+  // opened. A car appears as soon as its model is there. The low tier never needs the near ones.
   const near: (Built | null)[] = Array(MODEL_COUNT).fill(null),
     far: (Built | null)[] = Array(MODEL_COUNT).fill(null);
-  let timer = 0,
+  /** The models in the order in which the round needs them: the player's own first. */
+  let order = Array.from({ length: MODEL_COUNT }, (_, m) => m),
+    fitted = true,
+    timer = 0,
     disposed = false;
+  const isLow = () => context.quality().tier === "low";
+  function raceModel(m: number, detail: 0 | 1) {
+    const b = buildModel(m, detail);
+    b.body = createLiteGeometry(b.body);
+    if (b.glass) b.glass = createLiteGeometry(b.glass);
+    return b;
+  }
+  const farModel = (m: number) => (far[m] ??= raceModel(m, 0));
+  const missing = () => ({
+    b: order.find((m) => !far[m]) ?? -1,
+    a: isLow() ? -1 : (order.find((m) => !near[m]) ?? -1),
+  });
   function warm() {
     if (disposed) return;
-    const a = near.findIndex((b) => !b),
-      b = far.findIndex((m) => !m);
-    if (a >= 0) near[a] = buildModel(a, 1);
-    else if (b >= 0) far[b] = buildModel(b, 0);
-    // Never build a hero during a round: that would cost a frame.
-    else if (garage.root.visible && !garage.warm()) return;
+    const { a, b } = missing();
+    if (b >= 0) farModel(b);
+    else if (a >= 0) near[a] = raceModel(a, 1);
+    if (!fitted) fitRoster();
     // The engine waits for this mark before it prepares a round, so nothing is built in one lump.
-    root.userData.building = near.includes(null) || far.includes(null);
-    timer = window.setTimeout(warm, garage.root.visible ? 30 : 500);
-  }
-  function model(m: number) {
-    near[m] ??= buildModel(m, 1);
-    far[m] ??= buildModel(m, 0);
+    const { a: moreNear, b: moreFar } = missing();
+    root.userData.building = moreNear >= 0 || moreFar >= 0;
+    // Never build a hero during a round: that would cost a frame.
+    const idle = a < 0 && b < 0 && (!garage.root.visible || !garage.warm());
+    // Keep looking now and then: a device that earns a richer tier needs the near models too.
+    timer = window.setTimeout(warm, !fitted ? 0 : idle ? 500 : 30);
   }
   root.userData.building = true;
   timer = window.setTimeout(warm, 400);
 
-  let rosterKey = "",
+  let dressedFor: Tier | "" = "",
+    litGame: Game | null = null,
+    rosterKey = "",
     synced: Game | null = null;
 
   function syncRoster(game: Game) {
@@ -113,19 +143,35 @@ export function createCarsPart(context: PartContext): Part {
     rosterKey = key;
     racers.forEach((r, i) => {
       const m = (i + vehicle) % MODEL_COUNT;
-      model(m);
       r.motion.model = m;
-      r.near.geometry = near[m]!.body;
-      r.far.geometry = far[m]!.body;
-      r.ghost.geometry = far[m]!.body;
-      r.glass.geometry = near[m]!.glass ?? blank;
-      near[m]!.pivots.forEach((p, k) => r.uniforms.uPivot.value[k].copy(p));
+      r.ready = false;
       const team = game.cars[i]?.team ?? i;
       const color = game.config.teams ? (team === 0 ? TEAM_CYAN : TEAM_CORAL) : SOLO_COLORS[i];
       dressCar(r.uniforms, m, color, i !== 0 && (!game.config.teams || team !== (game.cars[0]?.team ?? 0)), i);
       r.uniforms.uDrive.value.w = 0;
     });
     seatOf = -1;
+    order = racers.map((r) => r.motion.model);
+    fitRoster();
+    if (fitted) return;
+    clearTimeout(timer);
+    root.userData.building = true;
+    timer = window.setTimeout(warm, 0);
+  }
+  /** Gives each racer the model it drives, as far as the models are built. */
+  function fitRoster() {
+    fitted = true;
+    for (const r of racers) {
+      const b = far[r.motion.model],
+        a = near[r.motion.model];
+      if (!b || (!a && !isLow())) fitted = false;
+      if (!b) continue;
+      r.far.geometry = r.ghost.geometry = b.body;
+      r.near.geometry = a?.body ?? b.body;
+      r.glass.geometry = (isLow() ? b.glass : (a?.glass ?? b.glass)) ?? blank;
+      if (!r.ready) b.pivots.forEach((p, k) => r.uniforms.uPivot.value[k].copy(p));
+      r.ready = true;
+    }
   }
 
   /** How well car `a` is placed to ram the rear of car `b`, 0 to 1. Mirrors the hit rule of the simulation. */
@@ -157,6 +203,23 @@ export function createCarsPart(context: PartContext): Part {
     let best = -1,
       bestAim = 0.12;
     const low = quality.tier === "low";
+    if (quality.tier !== dressedFor) {
+      // Another tier: other programs, and the windows of the other model.
+      dressedFor = quality.tier;
+      cockpit.dress(quality.tier === "high");
+      for (const r of racers) {
+        const set = low ? r.low : r.rich;
+        // The full paint costs as much as the whole floor, so only the high tier has it.
+        r.near.material = r.far.material = quality.tier === "high" ? r.rich.body : r.low.body;
+        r.ghost.material = set.ghost;
+        r.glass.material = set.glass;
+      }
+      fitRoster();
+    }
+    if (litGame !== game) {
+      litGame = game;
+      lightLite(liteLight, game.config.arena, shared.uSun.value);
+    }
     for (let i = 0; i < CAR_COUNT; i++) {
       const c = game.cars[i],
         r = racers[i],
@@ -164,7 +227,7 @@ export function createCarsPart(context: PartContext): Part {
         u = r.uniforms;
       if (!c) continue;
       const ghost = c.ghost > 0 && !c.fallen;
-      m.visible = m.fall < FALL_SECONDS && !(ghost && i !== 0);
+      m.visible = r.ready && m.fall < FALL_SECONDS && !(ghost && i !== 0);
       // From the driver's seat the cockpit stands in for the whole car.
       const inside = seated && i === followed && m.fall < 0;
 
@@ -196,7 +259,6 @@ export function createCarsPart(context: PartContext): Part {
       r.near.visible = m.visible && !ghost && !inside && r.close;
       r.far.visible = m.visible && !ghost && !inside && !r.close;
       r.ghost.visible = m.visible && !inside && ghost;
-      r.near.material = r.far.material = low ? r.lite : r.full;
       r.glass.visible = m.visible && !ghost && !inside && r.glass.geometry !== blank && (low ? i === followed : r.close);
       for (const o of [r.near, r.far, r.ghost, r.glass]) {
         o.matrix.copy(m.world);
@@ -271,13 +333,13 @@ export function createCarsPart(context: PartContext): Part {
       disposed = true;
       clearTimeout(timer);
       garage.dispose();
+      cockpit.dispose();
       for (const b of [...near, ...far]) {
         b?.body.dispose();
         b?.glass?.dispose();
       }
       for (const r of racers) {
-        r.full.dispose();
-        r.lite.dispose();
+        for (const m of [...Object.values(r.rich), ...Object.values(r.low)]) m.dispose();
       }
       disposeObject(root);
       atlas.dispose();

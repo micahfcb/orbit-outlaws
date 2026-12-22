@@ -47,6 +47,7 @@ import { disposeObject } from "./dispose";
 import { canDrawHdr, createPost } from "./post";
 import { createLight } from "./light";
 import { createQuality } from "./quality";
+import { floorState, getStage } from "../game";
 import { radii } from "./radii";
 import { createSky } from "./sky";
 import "./tone";
@@ -96,6 +97,7 @@ function createSharedUniforms(): SharedUniforms {
     uTime: { value: 0 },
     uCarPose: { value: list(CAR_COUNT, () => new T.Vector4()) },
     uCarGlow: { value: list(CAR_COUNT, () => new T.Vector4()) },
+    uCarHeight: { value: new Float32Array(CAR_COUNT) },
     uFlashPos: { value: list(FLASH_COUNT, () => new T.Vector4()) },
     uFlashColor: { value: list(FLASH_COUNT, () => new T.Vector3()) },
     uSun: { value: new T.Vector3(0, 1, 0) },
@@ -175,6 +177,7 @@ export function createEngine(
 
   /** Reused every frame, so a frame creates no garbage here. */
   const partFrame = {} as PartFrame;
+  const floor = { fallen: 0, warning: 0 };
   const reported = new Set<string>();
   /** A fault in one part costs that part one frame. The rest of the picture and the game go on. */
   function guard(name: string, work: () => void) {
@@ -222,7 +225,7 @@ export function createEngine(
   /** Moves everything to one moment. Draws nothing. */
   function compose(frame: Frame, dt: number) {
     const isMenu = frame.view === "menu";
-    quality.current.shadows = isMenu && quality.current.tier !== "low";
+    quality.current.shadows = isMenu && quality.current.tier === "high";
     sync(frame.game, frame.view);
     arena.root.visible = vfx.root.visible = !isMenu;
 
@@ -234,6 +237,8 @@ export function createEngine(
     partFrame.clock = clock;
     partFrame.theme = THEMES[frame.game.config.arena];
     partFrame.info = info;
+    partFrame.stage = getStage(frame.game.config.arena);
+    partFrame.floor = Object.assign(floor, floorState(frame.game));
     partFrame.camera = rig.camera;
     partFrame.quality = quality.current;
     sky.update(partFrame);
@@ -392,9 +397,11 @@ export function createEngine(
     const place = game.config.arena;
     const poses = new Float32Array(CAR_COUNT * 3);
     for (const c of game.cars) poses.set([c.x, c.z, c.a], c.id * 3);
+    const heights = Float32Array.from(game.cars, (c) => c.y);
     const still: Frame = {
       game,
       poses,
+      heights,
       view: "chase",
       focus: 0,
       events: [],
@@ -429,14 +436,16 @@ export function createEngine(
       restore();
       if (tier !== real) syncedGame = null;
     };
-    // A part that is still building models in idle moments says so. While the garage shows, let it.
-    const building = () =>
-      Object.values(parts).some((p) => p.root.userData.building === true);
-    for (let i = 0; i < BUILD_FRAMES && building(); i++) {
-      if (lastFrame?.view !== "menu") break;
-      await nextFrame();
-      if (!wanted()) return false;
-    }
+    // A part that still builds or paints in small steps says so with this mark. Let it finish.
+    const settled = async (frames: number) => {
+      const busy = () =>
+        Object.values(parts).some((p) => p.root.userData.building === true);
+      for (let i = 0; i < frames && busy() && wanted(); i++) await nextFrame();
+    };
+    if (lastFrame?.view === "menu") await settled(BUILD_FRAMES);
+    if (!wanted()) return false;
+    // The floor picture of the low tier needs the reflection map of this place.
+    if (!sky.ready(place)) guard("sky", () => sky.finish(place));
     // Models, floors and textures first, one part per frame. Parts keep what they have built.
     for (const [name, part] of Object.entries(parts)) {
       guard(`${name}.sync`, () => part.sync(game, "chase"));
@@ -444,6 +453,8 @@ export function createEngine(
       await nextFrame();
       if (!wanted()) return false;
     }
+    await settled(BUILD_FRAMES);
+    if (!wanted()) return false;
     const roots = [arena.root, cars.root, vfx.root, sky.root];
     // The real tier comes first. A round may step down later, so the lower ones follow.
     while (true) {
@@ -461,6 +472,7 @@ export function createEngine(
         }
         // The driver compiles in the background. Never wait for it for ever.
         await Promise.race([Promise.all(compiling), pause(COMPILE_LIMIT)]);
+        await settled(BUILD_FRAMES);
         for (const root of roots) {
           if (!wanted()) return false;
           onStage(tier, target, () => warmDraw(root));

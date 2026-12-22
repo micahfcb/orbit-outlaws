@@ -75,7 +75,7 @@ export function emit(
   kind: GameEvent["kind"],
   extra?: Partial<GameEvent>,
 ) {
-  game.events.push({ kind, id: car.id, x: car.x, z: car.z, ...extra });
+  game.events.push({ kind, id: car.id, x: car.x, z: car.z, y: car.y, ...extra });
 }
 
 export function creditShove(game: Game, victim: Car, by: Car) {

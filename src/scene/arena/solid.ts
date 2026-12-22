@@ -21,6 +21,12 @@ varying vec4 vSurf;
 varying vec2 vUv2;
 varying vec3 vHeat;
 varying float vGone;
+#ifdef LOW
+uniform vec3 uSun,uSunColor,uSkyLight,uGroundLight,uGlow,uRim,uHaze;
+uniform vec4 uFlashPos[4];
+uniform vec3 uFlashColor[4];
+varying vec4 vLit; varying vec4 vFire;
+#endif
 ${FALL}
 void main(){
   vec3 p=position,n=normal;
@@ -42,6 +48,33 @@ void main(){
     #endif
   }
   vTint=vec4(aTint.rgb*aTint.rgb,aTint.a); vSurf=aSurf; vUv2=aUv; vWorld=p; vN=n;
+  #ifdef LOW
+    // All light per vertex. The surfaces are faceted anyway.
+    vec3 to=cameraPosition-p; float dist=length(to); vec3 V=to/dist,N=normalize(n+vec3(0.,1e-4,0.)),L=uSun,base=vTint.rgb;
+    float raw=dot(N,L),wrap=clamp((raw+.25)/1.25,0.,1.),ndv=clamp(dot(N,V),0.,1.),up=.5+.5*N.y;
+    vec3 col=base*(mix(uGroundLight*.95,uSkyLight,up)*(.42+.5*up+.3*(1.-up))+uSunColor*wrap*wrap*.46);
+    float edge=1.-ndv; col+=uSkyLight*edge*edge*edge*(.18+.5*aSurf.z);
+    float back=clamp(dot(N,normalize(vec3(-L.x,.25,-L.z))),0.,1.);
+    #ifdef BUMPERS
+      back*=.45;
+    #endif
+    col+=(uRim*.5+uSkyLight*.3)*back*back*(base*1.6+.035);
+    float shine=max(dot(N,normalize(L+V)),0.); shine*=shine; shine*=shine; shine*=shine; col+=uSunColor*shine*shine*aSurf.z*.2;
+    float through=clamp(dot(-V,L)*.5+.5,0.,1.); through*=through;
+    vec3 inner=base*(uSkyLight*(.12+.8*through)+uGlow*.09)*(.45+.9*smoothstep(.1,.9,wrap));
+    col=mix(col,col*.55+inner+uGlow*edge*edge*.7,aSurf.w);
+    float pulse=aSurf.y>.004?.55+pow(.5+.5*sin(aSurf.y*6.2832-uTime*2.2*uWarn.w),3.):1.;
+    col=mix(col,base*(1.1+.8*ndv)*pulse,aTint.a);
+    col+=vHeat*(.25+base)*1.3;
+    for(int i=0;i<4;i++){ vec3 o=uFlashPos[i].xyz-p; float k=1.-clamp(dot(o,o)/(uFlashPos[i].w*uFlashPos[i].w*2.+1e-3),0.,1.); col+=uFlashColor[i]*k*k*(base+.05); }
+    float air=1.-exp(-max(dist-34.,0.)*.0075); air=max(air,smoothstep(-4.,-30.,p.y)*.9)*(1.-.5*aTint.a);
+    float patchy=smoothstep(.2,1.3,sin(aUv.x*.31+aUv.y*.17)+sin(aUv.y*.29-aUv.x*.13)+.5);
+    vec3 fire=uGlow*aSurf.x*patchy*1.3*(.7+.3*sin(uTime*1.2+aUv.x*.9+aUv.y*.5))*(1.-air);
+    col=mix(col,uHaze*(.45+.6*through),air);
+    if(vGone>0.) col=mix(col,col*.3,vGone)+uGlow*(1.-vGone)*.08;
+    vLit=vec4(col,aSurf.x*(1.-air)*.5); vFire=vec4(fire,mix(1.,.3,air)*(1.-.4*aTint.a));
+    vUv2=aUv*.13+vec2(0.,step(.004,aSurf.y)*uTime*.06*uWarn.w);
+  #endif
   vec4 mvPosition=viewMatrix*vec4(p,1.);
   gl_Position=projectionMatrix*mvPosition;
   #include <fog_vertex>
@@ -108,6 +141,46 @@ void main(){
   gl_FragColor=vec4(col,1.);
   ${FINISH}
 }`;
+
+/** For the lower tiers: one texture read for the grain and the burning cracks. */
+const LOW_FRAGMENT = /* glsl */ `
+#include <common>
+#include <fog_pars_fragment>
+uniform sampler2D uSurface;
+varying vec2 vUv2; varying vec4 vLit; varying vec4 vFire;
+#ifdef NEAR
+varying vec3 vWorld;
+#endif
+void main(){
+  #ifdef NEAR
+    float k=length(cameraPosition-vWorld)/11.;
+    if(k<1.&&k*k*1.6-.6<fract(dot(floor(gl_FragCoord.xy),vec2(.7548,.5698)))) discard;
+  #endif
+  vec4 t=texture2D(uSurface,vUv2); float a=t.a;
+  vec3 col=vLit.rgb*mix(1.,.64+.5*t.b,vFire.a)*(1.-vLit.a*a);
+  float a2=a*a; col+=vFire.rgb*(a2+vec3(1.4,.7,.42)*a2*a2*a2);
+  gl_FragColor=vec4(col,1.);
+  ${FINISH}
+}`;
+
+export function createLowSolidMaterial(
+  uniforms: ArenaUniforms,
+  /** near = scenery that dissolves close to the camera. Only then the shader may drop pixels. */
+  kind: "body" | "scenery" | "near",
+) {
+  return new T.ShaderMaterial({
+    name: `arena-low-${kind}`,
+    defines: {
+      LOW: "",
+      ...(kind === "body" ? { BUMPERS: "" } : {}),
+      ...(kind === "near" ? { NEAR: "" } : {}),
+    },
+    uniforms: { ...T.UniformsUtils.clone(T.UniformsLib.fog), ...uniforms },
+    vertexShader: VERTEX,
+    fragmentShader: LOW_FRAGMENT,
+    fog: true,
+  });
+}
 
 export function createSolidMaterial(
   uniforms: ArenaUniforms,

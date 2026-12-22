@@ -27,6 +27,16 @@ import type { Car, Config, Game, Input } from "./sim/types.ts";
 
 export { arenaInfo };
 export { collapseInfo } from "./sim/rules.ts";
+export { getStage, startsOf } from "./sim/stages/index.ts";
+export {
+  edgeAfter,
+  edgeAt,
+  floorState,
+  heightAt,
+  outlinesAfter,
+  slopeAt,
+} from "./sim/stages/lookup.ts";
+export type * from "./sim/stage.ts";
 export type * from "./sim/types.ts";
 
 /**
@@ -57,6 +67,8 @@ export function createGame(config: Config): Game {
       team: config.teams ? (id < 4 ? 0 : 1) : id,
       x: Math.sin(theta) * r,
       z: Math.cos(theta) * r,
+      y: 0,
+      air: false,
       a: wrap((way * Math.PI) / 2 - theta + (random() - 0.5) * 0.12),
       vx: 0,
       vz: 0,

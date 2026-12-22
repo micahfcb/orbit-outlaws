@@ -23,11 +23,13 @@ export function steadyDt(seconds: number) {
 
 /**
  * Fixed 60 Hz steps with interpolated poses.
- * `poses` holds [x, z, heading] per car, blended between the last two steps.
+ * `poses` holds [x, z, heading] per car and `heights` its height, blended between the last two steps.
  */
 export function createLoop(count = 8) {
   const poses = new Float32Array(count * STRIDE);
+  const heights = new Float32Array(count);
   const before = new Float64Array(count * STRIDE);
+  const heightBefore = new Float64Array(count);
   let debt = TICK * PHASE;
 
   const remember = (game: Game) => {
@@ -37,6 +39,7 @@ export function createLoop(count = 8) {
       before[i * STRIDE] = c.x;
       before[i * STRIDE + 1] = c.z;
       before[i * STRIDE + 2] = c.a;
+      heightBefore[i] = c.y;
     }
   };
   const blend = (game: Game, alpha: number) => {
@@ -47,11 +50,13 @@ export function createLoop(count = 8) {
       poses[o] = before[o] + (c.x - before[o]) * alpha;
       poses[o + 1] = before[o + 1] + (c.z - before[o + 1]) * alpha;
       poses[o + 2] = before[o + 2] + turnBetween(before[o + 2], c.a) * alpha;
+      heights[i] = heightBefore[i] + (c.y - heightBefore[i]) * alpha;
     }
   };
 
   return {
     poses,
+    heights,
     /** Start a new round, or show a parked one. */
     reset(game: Game) {
       debt = TICK * PHASE;

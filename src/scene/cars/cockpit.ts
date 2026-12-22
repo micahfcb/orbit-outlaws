@@ -1,10 +1,12 @@
 import * as T from "three";
 import { Kit } from "./kit";
+import { createLiteGeometry, createLiteMaterial } from "./lite";
+import type { LiteLight } from "./lite";
 import { createCarMaterial } from "./material";
 import type { CarUniforms } from "./material";
 
 /** The driver's seat: a low curved dashboard, live gauges and a wheel held by two gloves. */
-export function createCockpit(uniforms: CarUniforms, speed: { value: number }) {
+export function createCockpit(uniforms: CarUniforms, speed: { value: number }, light: LiteLight) {
   const k = new Kit(2);
   // Padded hood of the dashboard, in camera space. The road starts above y = -0.42.
   const arc = (r: number, y: number, z: number) =>
@@ -58,9 +60,10 @@ export function createCockpit(uniforms: CarUniforms, speed: { value: number }) {
     k.block("engine", [0.67, -0.505, -0.63], [0.05, 0.018, 0.02], 0.006);
     k.block("gold", [0.74, -0.51, -0.6], [0.05, 0.018, 0.02], 0.006);
   });
-  const material = createCarMaterial(uniforms, "full");
+  const material = createCarMaterial(uniforms, "full"),
+    simple = createLiteMaterial(uniforms, light, "body");
   const root = new T.Group();
-  const dash = new T.Mesh(k.finish(false), material);
+  const dash = new T.Mesh<T.BufferGeometry, T.Material>(createLiteGeometry(k.finish(false)), material);
 
   // Speed and turbo as a curved light bar. No numbers: a child reads the fill.
   const bar = new T.Mesh(
@@ -101,15 +104,23 @@ export function createCockpit(uniforms: CarUniforms, speed: { value: number }) {
       w.tube("suit", [[0.005, -0.05, 0.03], [0.05, -0.15, 0.09], [0.14, -0.42, 0.26], [0.2, -0.75, 0.4]], (t) => 0.034 + t * 0.026, 9);
       for (let i = 0; i < 3; i++) w.block("dark", [0.0, 0.028 - i * 0.024, 0.052], [0.05, 0.008, 0.006], 0.003);
     }, 0, 0, 0.4));
-  const wheel = new T.Mesh(w.finish(false), material);
+  const wheel = new T.Mesh<T.BufferGeometry, T.Material>(createLiteGeometry(w.finish(false)), material);
   wheel.position.set(0, -0.375, -0.56);
   wheel.scale.setScalar(0.84);
   root.add(dash, bar, wheel);
   for (const o of [dash, bar, wheel]) o.frustumCulled = false;
   return {
     root,
+    /** Full paint for the high tier only. */
+    dress(rich: boolean) {
+      dash.material = wheel.material = rich ? material : simple;
+    },
     steer(angle: number) {
       wheel.rotation.set(-0.42, 0, -angle * 2.6);
+    },
+    dispose() {
+      material.dispose();
+      simple.dispose();
     },
   };
 }

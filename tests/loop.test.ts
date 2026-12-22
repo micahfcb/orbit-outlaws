@@ -5,7 +5,13 @@ import type { Game } from "../src/sim/types.ts";
 
 const fake = () =>
   ({
-    cars: Array.from({ length: 8 }, (_, id) => ({ id, x: 0, z: 0, a: 0 })),
+    cars: Array.from({ length: 8 }, (_, id) => ({
+      id,
+      x: 0,
+      y: 0,
+      z: 0,
+      a: 0,
+    })),
   }) as unknown as Game;
 /** Drive one car at 12 m/s and return how far it moved on screen in each frame. */
 function drive(stamps: number[]) {
@@ -83,4 +89,13 @@ test("a stalled tab drops time instead of spiralling", () => {
   loop.reset(game);
   assert.ok(loop.advance(game, 5, () => {}) <= 12);
   assert.ok(loop.advance(game, TICK, () => {}) <= 1);
+});
+
+test("height is blended like the position", () => {
+  const game = fake();
+  const loop = createLoop();
+  loop.reset(game);
+  const from = game.cars[0].y;
+  loop.advance(game, TICK, () => void (game.cars[0].y += 1));
+  assert.ok(loop.heights[0] > from && loop.heights[0] < from + 1);
 });

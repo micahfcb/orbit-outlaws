@@ -1,6 +1,7 @@
 import type * as T from "three";
 import type { Game, GameEvent, Power } from "../sim/types";
 import type { Theme } from "../art/themes";
+import type { Stage } from "../sim/stage";
 
 export type View = "menu" | "chase" | "cockpit" | "outro";
 /** What the match loop hands to the scene for one display frame. */
@@ -8,6 +9,8 @@ export type Frame = {
   game: Game;
   /** Interpolated x, z, heading for each car: [x0, z0, a0, x1, ...]. Use these for anything visible. */
   poses: Float32Array;
+  /** Interpolated height of the wheels of each car. Above the floor while the car is in the air. */
+  heights: Float32Array;
   view: View;
   /** The car the camera follows. The UI keeps it on a falling player for a moment. */
   focus: number;
@@ -25,7 +28,15 @@ export type Scene = {
 };
 
 export type Tier = "low" | "mid" | "high";
-export type Quality = { tier: Tier; dpr: number; shadows: boolean; post: boolean };
+export type Quality = {
+  tier: Tier;
+  dpr: number;
+  shadows: boolean;
+  post: boolean;
+};
+
+/** Draw the new stages instead of the old round floor. Goes away once the physics drives on them. */
+export const USE_STAGES: boolean = false;
 
 export const CAR_COUNT = 8;
 export const FLASH_COUNT = 4;
@@ -39,6 +50,8 @@ export type SharedUniforms = {
   uCarPose: { value: T.Vector4[] };
   /** rgb = team glow, w = strength. Owner: cars. */
   uCarGlow: { value: T.Vector4[] };
+  /** Height of the wheels per car. A floor far above or below it takes no shadow or light. Owner: cars. */
+  uCarHeight: { value: Float32Array };
   /** xyz = position, w = radius. Owner: vfx. */
   uFlashPos: { value: T.Vector4[] };
   /** rgb already multiplied by strength. Owner: vfx. */
@@ -51,7 +64,11 @@ export type SharedUniforms = {
 export type PartFrame = Frame & {
   clock: number;
   theme: Theme;
-  /** Current arena radii, from arenaInfo(). */
+  /** Shape, height and solids of the floor. Shared and read-only. */
+  stage: Stage;
+  /** Collapses so far, and the phase that shakes now (0 = none), from floorState(). */
+  floor: { fallen: number; warning: number };
+  /** @deprecated Radii of the old circular floor. Goes away when no part reads it. */
   info: { outer: number; inner: number; warning: number };
   camera: T.PerspectiveCamera;
   quality: Quality;

@@ -5,6 +5,12 @@ import type { SkyLook } from "./skies";
 
 const WHITE = new T.Color(1, 1, 1);
 
+/** Direction and radiance of the sun in a round. The low tier paints its floor with it ahead of time. */
+export const battleSun = (look: SkyLook) => ({
+  direction: toDirection(look.sun.azimuth, 42).normalize(),
+  color: new T.Color(look.sun.color).multiplyScalar(look.sun.intensity),
+});
+
 /**
  * The only lights in the game: a sun, and a counter light from the opposite side.
  * The painted sky gives all ambient light and reflections. Both lights stay in the scene in every

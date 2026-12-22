@@ -15,7 +15,7 @@ const TOO_LATE = 18;
 /** On the lowest tier, the picture gets softer before the game gets slower. */
 const SHARPNESS = [1, 0.8, 0.65];
 /** How much more one frame costs on the next richer tier. Measured on the graphics chip. */
-const NEXT_COST: Record<Tier, number> = { low: 2.1, mid: 1.6, high: 1 };
+const NEXT_COST: Record<Tier, number> = { low: 2.9, mid: 1.8, high: 1 };
 /** GPU time one frame may take, so that 60 Hz also holds with the page, sound and heat. */
 const ROOMY = 8,
   TIGHT = 14;

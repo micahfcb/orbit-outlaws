@@ -73,7 +73,7 @@ export function dressCar(u: CarUniforms, model: number, team: T.ColorRepresentat
   u.uIdentity.value.set(model % 4, model >> 2, number, rival ? 1 : 0);
 }
 
-const VERTEX_HEAD = /* glsl */ `
+export const VERTEX_HEAD = /* glsl */ `
 attribute vec4 aTag;
 uniform vec4 uPivot[${PART_COUNT}];
 uniform mat4 uSway, uDebris;
@@ -90,7 +90,7 @@ void carWarp(inout vec3 p, inout vec3 n) {
   if (cabin * uDrive.w > 0.5 || friendly * uIdentity.w > 0.5 || hostile * (1.0 - uIdentity.w) > 0.5) { p = vec3(0.0, 0.3, 0.0); return; }
   if (part == 0) {
     // Panels cave in where the car was struck. A wreck is crumpled everywhere.
-    for (int i = 0; i < 3; i++) {
+    if (uDent[0].w + uDent[1].w + uDent[2].w + uHealth.y > 0.0) for (int i = 0; i < 3; i++) {
       vec3 d = p - uDent[i].xyz;
       p -= normalize(uDent[i].xyz - vec3(0.0, 0.6, 0.0)) * uDent[i].w * exp(-dot(d, d) * 3.2);
     }
@@ -331,7 +331,7 @@ const FRAGMENT_FINISH = /* glsl */ `
   float edge4 = edge * edge * edge * edge;
   // Clear lacquer: a sharp second reflection over the paint, with a studio strip that rolls over the curves.
   float coat = carCoat * (0.05 + 0.75 * edge4) * mix(0.35, 1.0, carAo);
-  #if defined(CAR_FULL) && defined(USE_ENVMAP)
+  #ifdef USE_ENVMAP
     outgoingLight += getIBLRadiance(view, n, 0.07) * coat * 1.5;
   #endif
   float strip = smoothstep(0.50, 0.62, bounce.y) * (1.0 - smoothstep(0.80, 0.9, bounce.y));
@@ -428,12 +428,11 @@ function weave(material: T.MeshStandardMaterial, uniforms: CarUniforms, key: str
   material.customProgramCacheKey = () => key;
 }
 
-type Kind = "full" | "lite" | "glass" | "ghost" | "mirror";
-/** full: near cars and the hero. lite: low tier, without the second reflection. */
+type Kind = "full" | "glass" | "ghost" | "mirror";
+/** For the garage and the rich tiers. The low tier has its own program, see lite.ts. */
 export function createCarMaterial(uniforms: CarUniforms, kind: Kind) {
   const material = new T.MeshStandardMaterial({ roughness: 0.4, metalness: 0.1 });
   const defines = (material as unknown as { defines: Record<string, string> }).defines;
-  if (kind !== "lite") defines.CAR_FULL = "";
   if (kind === "glass" || kind === "ghost" || kind === "mirror") {
     defines[`CAR_${kind.toUpperCase()}`] = "";
     material.transparent = true;
