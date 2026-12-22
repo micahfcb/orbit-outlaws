@@ -1,8 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { levels } from "../src/catalog.ts";
 import {
+  ALL_STARS,
   countStars,
   freshStats,
+  nextArena,
   nextPace,
   observe,
   sharperRivals,
@@ -27,10 +30,11 @@ const hit = (over: Partial<GameEvent>): GameEvent => ({
   ...over,
 });
 
-test("three goals give three stars", () => {
+test("three fixed goals and the trick give a star each", () => {
   const stats = freshStats();
   observe(stats, [hit({})]);
   assert.equal(countStars(starsFor(over(0), stats)), 3);
+  assert.equal(starsFor(over(0), { ...stats, trick: true }), ALL_STARS);
   assert.equal(starsFor(over(1, { hp: 0 }), stats), STARS.rear);
   assert.equal(starsFor(over(-1, { fallen: true }), freshStats()), 0);
   assert.equal(starsFor(over(1), freshStats()), STARS.rolling);
@@ -86,4 +90,21 @@ test("the sharper cue appears only when a rise crosses a quarter", () => {
   assert.equal(sharperRivals(0.23, 0.31), true);
   assert.equal(sharperRivals(0.31, 0.39), false);
   assert.equal(sharperRivals(0.31, 0.21), false);
+});
+test("next leads to a stage without a star, then to one with a star to give", () => {
+  const order = levels.map((l) => l.id);
+  assert.equal(nextArena("lava", { lava: 1 }), order[1]);
+  assert.equal(nextArena(order[1], { lava: 1, [order[2]]: 2 }), order[3]);
+  assert.equal(nextArena(order[11], { [order[11]]: 1 }), "lava");
+  const all = Object.fromEntries(order.map((id) => [id, ALL_STARS]));
+  assert.equal(nextArena("lava", { ...all, void: 7 }), "void");
+  assert.equal(nextArena("lava", all), order[1]);
+  // A child who always presses the big button sees all twelve.
+  const stars: Record<string, number> = {};
+  let at = order[0];
+  for (let i = 0; i < 12; i++) {
+    stars[at] = 1;
+    at = nextArena(at, stars);
+  }
+  assert.equal(Object.keys(stars).length, 12);
 });

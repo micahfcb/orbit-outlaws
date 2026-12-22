@@ -12,6 +12,7 @@ import type { PrefsStore } from "../prefs.ts";
 import type { Stage } from "../sim/stage.ts";
 import { bearing } from "../radar.ts";
 import { powerNames } from "../voice.ts";
+import { arenaNames } from "../catalog.ts";
 import { createCoach, type Coach, type Cue, type Lesson } from "./coach.ts";
 import { createControls } from "./controls.ts";
 import { createFocus } from "./focus.ts";
@@ -24,11 +25,20 @@ import {
   type TerrainKind,
 } from "./terrain.ts";
 import {
+  createTrick,
+  DIVE,
+  trickOf,
+  trickWords,
+  type Trick,
+} from "./tricks.ts";
+import {
   endingOf,
   freshStats,
+  nextArena,
   nextPace,
   observe,
   sharperRivals,
+  STARS,
   starsFor,
   type Ending,
   type RoundStats,
@@ -49,6 +59,9 @@ export type RoundResult = {
   stats: RoundStats;
   streak: number;
   sharper: boolean;
+  trick: Trick;
+  /** The stage that comes after this one. */
+  next: Arena;
 };
 /** What React may render from. Every field changes on events, never per frame. */
 export type Hud = {
@@ -68,6 +81,8 @@ export type Hud = {
   watching: boolean;
   fast: boolean;
   crumbling: boolean;
+  /** The last ten seconds of a round with a clock, counted down. Otherwise 0. */
+  closing: number;
   cue: Cue;
   result: RoundResult | null;
   error: string;
@@ -79,6 +94,8 @@ export type Signal =
   /** The child came down from a drop. smash: the drop ended in a ram. */
   | { kind: "jump"; smash: boolean }
   | { kind: "knockout" }
+  /** The trick of the stage worked, for the first time this round. */
+  | { kind: "trick"; trick: Trick; fresh: boolean }
   | { kind: "square"; index: number }
   | { kind: "charge" }
   | { kind: "power"; power: Power }
@@ -90,14 +107,29 @@ const OUTRO = 2.6;
 const OUTRO_SKIP = 0.8;
 const WATCH_BEFORE_FAST = 3;
 const SLOW_SECONDS = 0.85;
-/** From this much `dive` on, a ram counts as straight out of a drop or down a steep hill. */
-const DIVE = 0.3;
+/**
+ * The world stands still for a moment when the child lands a good ram: seconds for the rear, and
+ * for another strong hit. Never twice within HOLD_REST.
+ */
+const HOLD_REAR = 0.07,
+  HOLD_STRONG = 0.04,
+  HOLD_REST = 0.6,
+  /** Closing speed in m/s of a strong hit. */
+  STRONG = 14,
+  /** Effects creep on during a hold, so the picture stays alive. */
+  CREEP = 0.12;
+/** Seconds into the result before the next stage is built behind it. The stars land first. */
+const LOOK_AHEAD = 2;
 /** Joy stays special: seconds of rest before the next one, and jumps cheered in one round. */
 const JOY_REST = 8,
   SMASH_REST = 4,
   MOST_JUMPS = 4;
 /** Seconds that the picture and the beeps of a falling part last. */
 const SHOW_WARNING = 3.5;
+const LAST_SECONDS = 10;
+/** Seconds without a picture before the child is offered a restart. */
+const DARK_LIMIT = 5;
+const DARK_MESSAGE = "The picture did not come back.";
 const TOO_MANY_BAD_FRAMES = 40;
 
 export type Sim = {
@@ -105,6 +137,8 @@ export type Sim = {
   step(game: Game, input: import("../sim/types.ts").Input): void;
   /** Collapses so far, and the one that is about to come, or 0. */
   floorState(game: Game): { fallen: number; warning: number };
+  /** Seconds until the clock ends the round, or null without a clock. */
+  timeLeft?(game: Game): number | null;
 };
 /** The parts of the sound rig a match uses. */
 export type MatchAudio = {
@@ -131,6 +165,7 @@ export type MatchAudio = {
     listener: number,
   ): void;
   jump(smash: boolean): void;
+  trick(): void;
   frame(state: {
     active: boolean;
     speed: number;
@@ -179,6 +214,8 @@ export function createMatch(deps: {
     prepared = true,
     ticket = 0,
     outroFocus = 0;
+  /** Seconds since the browser took the graphics away, or -1. */
+  let dark = -1;
   let refused: Power | null = null;
   let resumeTo: Screen = "playing";
   let square = 0,
@@ -188,7 +225,12 @@ export function createMatch(deps: {
     warnedAt = -1,
     warnedOnIt = -9;
   let stats = freshStats();
+  let hold = 0,
+    heldAt = -9;
+  /** The next stage's round, made while the child looks at the stars. */
+  let ahead: Game | null = null;
   let stage: Stage | null = null;
+  let trick = createTrick("dive", null);
   const terrain = createTerrain();
   /** Round time of the newest landing, and whether the cheer for it is still due. */
   let landed = -9,
@@ -258,13 +300,30 @@ export function createMatch(deps: {
       prefs.set(nextPace({ challenge, losses }, "loss"));
     }
   }
+  /** The round made ahead of time, when it still is the round that is asked for. */
+  function takeAhead() {
+    const game = ahead,
+      want = config() as Record<string, unknown>;
+    ahead = null;
+    if (!game || game.time > 0) return null;
+    const has = game.config as Record<string, unknown>;
+    return Object.keys(want).every((k) => has[k] === want[k]) ? game : null;
+  }
+  function lookAhead(arena: Arena) {
+    ahead = sim.createGame({ ...config(), arena });
+    scene?.prepare(ahead).catch(() => {});
+  }
   function newRound() {
-    round.current = sim.createGame(config());
+    round.current = takeAhead() ?? sim.createGame(config());
     loop.reset(round.current);
     controls.clear();
     focus.reset();
     stats = freshStats();
     stage = deps.stageOf?.(round.current.config.arena) ?? null;
+    const { arena, walls } = round.current.config;
+    trick = createTrick(trickOf(arena, walls), stage);
+    hold = 0;
+    heldAt = -9;
     terrain.reset(stage, round.current);
     landed = -9;
     cheer = false;
@@ -280,16 +339,34 @@ export function createMatch(deps: {
     refused = null;
     lastHud = "";
   }
-  function play() {
+  /** Says what is new: the name after a change of stage, and the trick until it has its star. */
+  function announce(named: boolean) {
+    const { arena, walls } = round.current.config,
+      { stars, learned } = prefs.get(),
+      open = !((stars[arena] ?? 0) & STARS.trick) && learned.includes("rear");
+    const words = [
+      named && arenaNames[arena],
+      open && trickWords[trickOf(arena, walls)].spoken,
+    ].filter(Boolean);
+    if (words.length) voice.say(words.join(". "));
+  }
+  function playNext() {
+    const next = hud.result?.next;
+    if (next) prefs.set({ arena: next });
+    start(true);
+  }
+  function start(named: boolean) {
     audio.unlock();
     voice.unlock();
     audio.click();
     leaveRound();
     newRound();
     prepare();
+    announce(named);
     audio.count(3);
     show("countdown", { ...blank("countdown"), crew: crewOf(round.current) });
   }
+  const play = () => start(false);
   function garage() {
     leaveRound();
     newRound();
@@ -310,10 +387,22 @@ export function createMatch(deps: {
     show("paused");
   }
   function resume() {
-    if (hud.screen !== "paused") return;
+    if (hud.screen !== "paused" || dark >= 0) return;
     controls.clear();
     audio.unlock();
     show(resumeTo);
+  }
+
+  /** The browser took the graphics away, or gave them back. A round never runs unseen. */
+  function context(lost: boolean) {
+    dark = lost ? 0 : -1;
+    if (lost) pause();
+    else if (hud.error === DARK_MESSAGE) set({ error: "" });
+  }
+  function waitInTheDark(dt: number) {
+    dark += dt;
+    pause();
+    if (dark > DARK_LIMIT) set({ error: DARK_MESSAGE });
   }
 
   function finish() {
@@ -330,11 +419,12 @@ export function createMatch(deps: {
       ending,
       me.fallen ? "fallen" : me.hp > 0 ? "rolling" : "wrecked",
     );
+    const allStars = { ...p.stars, [p.arena]: had | stars };
     prefs.set({
       wins: p.wins + Number(win),
       streak,
       best: Math.max(p.best, streak),
-      stars: { ...p.stars, [p.arena]: had | stars },
+      stars: allStars,
       ...pace,
     });
     slow = win && stats.lastKnockoutMine && !p.reduced;
@@ -346,6 +436,7 @@ export function createMatch(deps: {
       cue: null,
       go: false,
       crumbling: false,
+      closing: 0,
       crew: crewOf(game),
       result: {
         ending,
@@ -354,6 +445,8 @@ export function createMatch(deps: {
         stats,
         streak,
         sharper: sharperRivals(p.challenge, pace.challenge),
+        trick: trickOf(p.arena, game.config.walls),
+        next: nextArena(p.arena, allStars),
       },
     });
   }
@@ -374,10 +467,36 @@ export function createMatch(deps: {
       for (const e of game.events) events.push(e);
     }
     terrain.observe(game, moment);
-    if (game.winner === null) return true;
+    if (trick.observe(game, sim.floorState(game))) cheerTrick(game);
+    if (game.winner === null) return !holds(game);
     finish();
     return false;
   };
+  /** True when this tick holds a good ram by the child, so the world stops for a moment. */
+  function holds(game: Game) {
+    if (prefs.get().reduced || game.time - heldAt < HOLD_REST) return false;
+    for (const e of game.events) {
+      if (e.kind !== "hit" || e.sourceId !== 0 || !e.damage) continue;
+      const strong = (e.speed ?? 0) >= STRONG || (e.dive ?? 0) >= DIVE;
+      hold = Math.max(
+        hold,
+        e.panel === "rear" ? HOLD_REAR : strong ? HOLD_STRONG : 0,
+      );
+    }
+    if (hold > 0) heldAt = game.time;
+    return hold > 0;
+  }
+  function cheerTrick(game: Game) {
+    const { arena, walls } = game.config,
+      fresh = !((prefs.get().stars[arena] ?? 0) & STARS.trick);
+    stats.trick = true;
+    signal({ kind: "trick", trick: trickOf(arena, walls), fresh });
+    audio.trick();
+    voice.say(fresh ? "Trick star!" : "Super trick!");
+    // One joy at a time.
+    cheer = false;
+    lastJoy = lastSmash = game.time;
+  }
 
   function moment(kind: TerrainKind, car: Car, size: number) {
     audio.terrain(kind, size, car, loop.poses, focus.id);
@@ -448,6 +567,17 @@ export function createMatch(deps: {
     }
     return tell;
   }
+  /** The clock of a round with walls: silent until the last ten seconds, then a beat for each. */
+  function closing(game: Game) {
+    const left = sim.timeLeft?.(game) ?? null;
+    if (left === null || left > LAST_SECONDS) return 0;
+    const now = Math.max(1, Math.ceil(left));
+    if (now !== hud.closing) {
+      audio.count(now);
+      if (now === LAST_SECONDS) voice.say("Ten seconds!");
+    }
+    return now;
+  }
   function tell(game: Game) {
     for (const e of events) {
       const me = game.cars[0];
@@ -493,7 +623,7 @@ export function createMatch(deps: {
     }
   }
   /** Copies the few facts React shows. Cheap string first, so most frames stop here. */
-  function publish(game: Game, crumbling: boolean, cue: Cue) {
+  function publish(game: Game, crumbling: boolean, closing: number, cue: Cue) {
     const me = game.cars[0],
       crew = crewOf(game),
       fuelled = me.fuel > 0,
@@ -504,7 +634,7 @@ export function createMatch(deps: {
     const watching = focus.away,
       fast = me.fallen && watchClock > WATCH_BEFORE_FAST,
       go = goClock > 0;
-    const key = `${crew}${me.power}${fuelled}${wrecked}${frozen}${active}${watching}${fast}${go}${crumbling}${cue}${me.fallen}`;
+    const key = `${crew}${me.power}${fuelled}${wrecked}${frozen}${active}${watching}${fast}${go}${crumbling}${closing}-${cue}${me.fallen}`;
     if (key === lastHud) return;
     lastHud = key;
     set({
@@ -518,6 +648,7 @@ export function createMatch(deps: {
       fast,
       go,
       crumbling,
+      closing,
       cue,
       fallen: me.fallen,
     });
@@ -547,8 +678,15 @@ export function createMatch(deps: {
     }
     if (screen === "playing") {
       const me = game.cars[0];
-      watchClock = me.fallen ? watchClock + dt : 0;
       goClock = Math.max(0, goClock - dt);
+      if (hold > 0) {
+        // Real time runs on. The rest of this frame belongs to the world again.
+        const rest = dt - hold;
+        hold = Math.max(0, -rest);
+        if (rest <= 0) return dt * CREEP;
+        dt = rest;
+      }
+      watchClock = me.fallen ? watchClock + dt : 0;
       const pace = watchClock > WATCH_BEFORE_FAST ? 2 : 1;
       loop.advance(game, dt * pace, tick);
       if (hud.screen !== "playing") return dt;
@@ -562,15 +700,27 @@ export function createMatch(deps: {
       publish(
         game,
         watchFloor(game),
+        closing(game),
         coach.update(game, controls.input.steer, true, dt),
       );
       return dt * pace;
     }
     if (screen === "outro" || screen === "result") {
       outroClock += dt;
-      const worldDt = slow && outroClock < SLOW_SECONDS ? dt * 0.3 : dt;
+      const worldDt =
+        slow && screen === "outro" && outroClock < SLOW_SECONDS ? dt * 0.3 : dt;
       loop.advance(game, worldDt, rollOut);
-      if (screen === "outro" && outroClock >= OUTRO) show("result");
+      if (screen === "outro" && outroClock >= OUTRO) {
+        outroClock = 0;
+        show("result");
+      }
+      if (
+        screen === "result" &&
+        !ahead &&
+        hud.result?.ending === "win" &&
+        outroClock > LOOK_AHEAD
+      )
+        lookAhead(hud.result.next);
       return worldDt;
     }
     return screen === "paused" ? 0 : dt;
@@ -653,6 +803,7 @@ export function createMatch(deps: {
       const dt = last ? steadyDt(Math.min((now - last) / 1000, 0.1)) : 0;
       last = now;
       if (hud.error) return;
+      if (dark >= 0) waitInTheDark(dt);
       let worldDt = 0;
       events.length = 0;
       const before = badFrames;
@@ -685,12 +836,16 @@ export function createMatch(deps: {
       if (badFrames === before && badFrames > 0) badFrames--;
     },
     play,
+    playNext,
     garage,
     refresh,
     pause,
     resume,
+    context,
     skipOutro() {
-      if (hud.screen === "outro" && outroClock > OUTRO_SKIP) show("result");
+      if (hud.screen !== "outro" || outroClock <= OUTRO_SKIP) return;
+      outroClock = 0;
+      show("result");
     },
     usePower() {
       if (hud.screen !== "playing" || !round.current.cars[0].power)
@@ -722,6 +877,7 @@ function blank(screen: Screen): Hud {
     watching: false,
     fast: false,
     crumbling: false,
+    closing: 0,
     cue: null,
     result: null,
     error: "",

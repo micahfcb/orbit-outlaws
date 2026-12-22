@@ -116,6 +116,11 @@ h2,
   height: 100%;
   z-index: -2;
 }
+/* Two fingers on the game never zoom the page. Dialogs keep their scrolling. */
+.world,
+.screen {
+  touch-action: none;
+}
 .screen {
   position: absolute;
   inset: 0;
@@ -398,4 +403,71 @@ h2,
 }
 .calm .loading-orbit {
   animation: turn 2.4s linear infinite !important;
+}
+
+/* Tricks: blue does it, red gets it */
+.landed-spark {
+  fill: #fff;
+  stroke: var(--coral);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+.trick-ground,
+.trick-floor,
+.trick-block {
+  fill: #7d8fd6;
+  stroke: var(--bg);
+  stroke-width: 4;
+  stroke-linejoin: round;
+}
+.trick-block {
+  fill: #a9b8ee;
+}
+.trick-edge {
+  fill: none;
+  stroke: var(--bg);
+  stroke-width: 3;
+}
+.trick-way {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 9 9;
+}
+.trick-pad {
+  fill: var(--yellow);
+  stroke: var(--bg);
+  stroke-width: 3;
+}
+.trick-post {
+  fill: var(--amber);
+  stroke: var(--bg);
+  stroke-width: 4;
+}
+.trick-ring {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+.trick-red {
+  fill: var(--coral);
+  stroke: var(--bg);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+.trick-drop {
+  animation: trick-drop 1.8s ease-in infinite;
+}
+@keyframes trick-drop {
+  0%,
+  35% {
+    transform: none;
+  }
+  100% {
+    transform: translateY(22px) rotate(-5deg);
+    opacity: 0.2;
+  }
 }

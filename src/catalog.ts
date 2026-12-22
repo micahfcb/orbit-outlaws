@@ -10,6 +10,10 @@ export const vehicles = [
   { name: "Phantom", hint: "Stealth racer · midnight cool" },
   { name: "Blaze", hint: "Hot rod · full fire" },
 ];
+/**
+ * In the order a winner meets them, so ideas build up: speed pads, ice with blocks, craters,
+ * bumpers, ledges and a falling floor, and so on to the stage that loses most of its floor.
+ */
 export const levels: {
   id: Arena;
   name: string;
@@ -39,6 +43,22 @@ export const levels: {
     slippery: true,
   },
   {
+    id: "meteor",
+    name: "Meteor Belt",
+    color: "#d89977",
+    style: "rocks",
+    sky: ["#1c1226", "#6d3f34"],
+    floor: "#7a5a4b",
+  },
+  {
+    id: "comet",
+    name: "Comet Trail",
+    color: "#ff7fda",
+    style: "speed",
+    sky: ["#200b38", "#8f3585"],
+    floor: "#6a4683",
+  },
+  {
     id: "crumble",
     name: "Crumble Zone",
     color: "#ffda37",
@@ -55,45 +75,12 @@ export const levels: {
     floor: "#8a6540",
   },
   {
-    id: "glacier",
-    name: "Glacier Run",
-    color: "#69ffcf",
-    style: "crystals",
-    sky: ["#04222f", "#1b8279"],
-    floor: "#86d3c6",
-    slippery: true,
-  },
-  {
-    id: "meteor",
-    name: "Meteor Belt",
-    color: "#d89977",
-    style: "rocks",
-    sky: ["#1c1226", "#6d3f34"],
-    floor: "#7a5a4b",
-  },
-  {
     id: "reactor",
     name: "Reactor Ring",
     color: "#b5ff4f",
     style: "reactor",
     sky: ["#07181c", "#22573a"],
     floor: "#33504a",
-  },
-  {
-    id: "comet",
-    name: "Comet Trail",
-    color: "#ff7fda",
-    style: "speed",
-    sky: ["#200b38", "#8f3585"],
-    floor: "#6a4683",
-  },
-  {
-    id: "eclipse",
-    name: "Eclipse",
-    color: "#b998ff",
-    style: "eclipse",
-    sky: ["#0a0720", "#43287f"],
-    floor: "#3d3563",
   },
   {
     id: "core",
@@ -104,6 +91,15 @@ export const levels: {
     floor: "#7a5870",
   },
   {
+    id: "glacier",
+    name: "Glacier Run",
+    color: "#69ffcf",
+    style: "crystals",
+    sky: ["#04222f", "#1b8279"],
+    floor: "#86d3c6",
+    slippery: true,
+  },
+  {
     id: "frost",
     name: "Frostbite",
     color: "#cac0ff",
@@ -111,6 +107,14 @@ export const levels: {
     sky: ["#12123c", "#5c5bb0"],
     floor: "#a3a6d8",
     slippery: true,
+  },
+  {
+    id: "eclipse",
+    name: "Eclipse",
+    color: "#b998ff",
+    style: "eclipse",
+    sky: ["#0a0720", "#43287f"],
+    floor: "#3d3563",
   },
   {
     id: "void",

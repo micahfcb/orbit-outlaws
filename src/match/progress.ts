@@ -1,9 +1,11 @@
-import type { Game, GameEvent } from "../sim/types.ts";
+import { levels } from "../catalog.ts";
+import type { Arena, Game, GameEvent } from "../sim/types.ts";
 
-/** The same three goals in every round, stored as one bit each. */
-export const STARS = { win: 1, rear: 2, rolling: 4 } as const;
+/** Three goals that never change, and the stage's own trick. Saved as one bit each. */
+export const STARS = { win: 1, rear: 2, rolling: 4, trick: 8 } as const;
 export type Goal = keyof typeof STARS;
-export const GOALS: Goal[] = ["win", "rear", "rolling"];
+export const GOALS: Goal[] = ["win", "rear", "rolling", "trick"];
+export const ALL_STARS = 15;
 export const countStars = (bits: number) =>
   GOALS.reduce((n, goal) => n + Number((bits & STARS[goal]) > 0), 0);
 
@@ -16,12 +18,15 @@ export type RoundStats = {
   knockouts: number;
   /** True when the child caused the newest knockout. */
   lastKnockoutMine: boolean;
+  /** The trick of the stage worked. */
+  trick: boolean;
 };
 export const freshStats = (): RoundStats => ({
   hits: 0,
   rears: 0,
   knockouts: 0,
   lastKnockoutMine: false,
+  trick: false,
 });
 
 /** Feed the events of one step. */
@@ -55,7 +60,25 @@ export function starsFor(game: Game, stats: RoundStats) {
   return (
     (endingOf(game) === "win" ? STARS.win : 0) |
     (stats.rears > 0 ? STARS.rear : 0) |
-    (me.hp > 0 && !me.fallen ? STARS.rolling : 0)
+    (me.hp > 0 && !me.fallen ? STARS.rolling : 0) |
+    (stats.trick ? STARS.trick : 0)
+  );
+}
+
+/**
+ * Where a winner goes next: onward through the catalog, first to a stage without any star,
+ * then to one that still has a star to give, then simply to the one after.
+ */
+export function nextArena(
+  from: Arena,
+  stars: Partial<Record<Arena, number>>,
+): Arena {
+  const at = levels.findIndex((l) => l.id === from),
+    onward = [...levels.slice(at + 1), ...levels.slice(0, at)].map((l) => l.id);
+  return (
+    onward.find((id) => !stars[id]) ??
+    onward.find((id) => stars[id] !== ALL_STARS) ??
+    onward[0]
   );
 }
 

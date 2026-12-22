@@ -2,13 +2,14 @@ import { useEffect, useRef, type ReactNode } from "react";
 import type { Prefs } from "../prefs.ts";
 import { arenaNames } from "../catalog.ts";
 import { GOALS } from "../match/progress.ts";
+import { trickOf } from "../match/tricks.ts";
 import { buildId } from "../shell.js";
 import {
   CarTop,
   GoalPicture,
-  goalWords,
   Icon,
   Star,
+  wordsOf,
   type IconName,
 } from "./Icon.tsx";
 import { LevelPicker } from "./LevelPicker.tsx";
@@ -104,7 +105,8 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 function Help() {
-  const { voice } = useServices();
+  const { voice } = useServices(),
+    trick = trickOf(usePref("arena"), usePref("walls"));
   return (
     <div className="help">
       <ol className="help-cards">
@@ -162,12 +164,12 @@ function Help() {
         {GOALS.map((goal) => (
           <button
             key={goal}
-            onClick={() => voice.say(goalWords[goal].spoken)}
-            aria-label={goalWords[goal].spoken}
+            onClick={() => voice.say(wordsOf(goal, trick).spoken)}
+            aria-label={wordsOf(goal, trick).spoken}
           >
             <Star on />
-            <GoalPicture goal={goal} />
-            <small>{goalWords[goal].short}</small>
+            <GoalPicture goal={goal} trick={trick} />
+            <small>{wordsOf(goal, trick).short}</small>
           </button>
         ))}
       </div>

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { Power } from "../sim/types.ts";
 import type { Goal } from "../match/progress.ts";
+import { trickWords, type Trick } from "../match/tricks.ts";
 
 /** Sticker icons: one bold filled shape with a dark edge, readable at thumb size. 64 x 64 grid. */
 const art = {
@@ -224,6 +225,21 @@ export function CarIcon({ className = "" }) {
     </svg>
   );
 }
+/** A toy car from the side, for pictures of drops. */
+export function SideCar({ x = 0, y = 0, turn = 0, rival = false }) {
+  return (
+    <g
+      className={`side-car ${rival ? "team-them" : "team-us"}`}
+      transform={`translate(${x} ${y}) rotate(${turn})`}
+    >
+      <path d="M-26 6q0-11 11-11h5q5-11 14-11 11 0 14 11l8 2q5 2 5 11v3h-57z" />
+      <path className="side-glass" d="M-6-6q4-6 10-6 7 0 9 6z" />
+      <circle cx="-14" cy="12" r="8" />
+      <circle cx="17" cy="12" r="8" />
+    </g>
+  );
+}
+
 const STAR =
   "M32 5 40.5 22.5 59.5 25 45.5 38.5 49 57.5 32 48.3 15 57.5 18.5 38.5 4.5 25 23.5 22.5z";
 export function Star({
@@ -245,8 +261,93 @@ export function Star({
     </svg>
   );
 }
-/** The three goals, always the same three pictures. */
-export function GoalPicture({ goal }: { goal: Goal }) {
+const SPARK =
+  "m0-24 4 13 12-8-6 13 13 6-13 6 6 13-12-8-4 13-4-13-12 8 6-13-13-6 13-6-6-13 12 8z";
+const Spark = ({ x = 0, y = 0, size = 1 }) => (
+  <path
+    className="landed-spark"
+    d={SPARK}
+    transform={`translate(${x} ${y}) scale(${size})`}
+  />
+);
+/** One picture per trick. Blue does it, red gets it. */
+const trickArt: Record<Trick, ReactNode> = {
+  // Down from a height, onto a rival.
+  dive: (
+    <>
+      <path className="trick-ground" d="M2 34h30q10 0 14 14l8 30H2z" />
+      <path className="trick-way" d="M20 22Q46-8 68 20" />
+      <SideCar x={66} y={26} turn={28} />
+      <SideCar x={90} y={64} rival />
+      <Spark x={86} y={42} size={0.7} />
+    </>
+  ),
+  // Over the arrows on the floor, into a rival.
+  pad: (
+    <>
+      <path
+        className="trick-pad"
+        d="M4 20h13l15 22-15 22H4l15-22zm22 0h13l15 22-15 22H26l15-22z"
+      />
+      <CarTop className="team-us" x={58} y={42} turn={90} size={0.85} />
+      <CarTop className="team-them" x={101} y={42} size={0.72} />
+      <Spark x={82} y={42} size={0.75} />
+    </>
+  ),
+  // Off the springy post, into a rival.
+  bounce: (
+    <>
+      <circle className="trick-post" cx="24" cy="24" r="15" />
+      <path
+        className="trick-ring"
+        d="M2 24a22 22 0 0 0 22 22M24 2A22 22 0 0 1 46 24"
+      />
+      <path className="trick-way" d="M14 78 32 48 54 54" />
+      <CarTop className="team-us" x={64} y={56} turn={100} size={0.8} />
+      <CarTop className="team-them" x={104} y={50} size={0.7} />
+      <Spark x={87} y={54} size={0.7} />
+    </>
+  ),
+  // The rival ends up on a block.
+  crash: (
+    <>
+      <path className="trick-block" d="m82 12 16-9 20 9v58l-20 10-16-10z" />
+      <path className="trick-edge" d="m82 12 17 9 19-9M99 21v58" />
+      <CarTop className="team-us" x={22} y={46} turn={90} size={0.75} />
+      <path className="trick-way" d="M44 26h14M42 66h16" />
+      <CarTop className="team-them" x={66} y={44} turn={64} size={0.8} />
+      <Spark x={85} y={34} size={0.8} />
+    </>
+  ),
+  // Away from the red floor while it drops.
+  flee: (
+    <>
+      <path className="trick-floor" d="M66 58h52v16H66z" />
+      <g className="trick-drop">
+        <path
+          className="trick-red"
+          d="m4 58 26-2-3 9 5 8-28 5zm34-2h22l-4 9 4 9-20 3 3-10z"
+        />
+      </g>
+      <path className="trick-way" d="M8 34h26M2 20h22" />
+      <SideCar x={76} y={36} turn={-6} />
+    </>
+  ),
+};
+export function TrickPicture({ trick }: { trick: Trick }) {
+  return (
+    <svg
+      className={`goal-picture trick-${trick}`}
+      viewBox="0 0 120 84"
+      aria-hidden="true"
+    >
+      {trickArt[trick]}
+    </svg>
+  );
+}
+/** Three goals keep their picture everywhere. The fourth shows the trick of the stage. */
+export function GoalPicture({ goal, trick }: { goal: Goal; trick: Trick }) {
+  if (goal === "trick") return <TrickPicture trick={trick} />;
   return (
     <svg
       className={`goal-picture goal-${goal}`}
@@ -279,8 +380,10 @@ export function GoalPicture({ goal }: { goal: Goal }) {
     </svg>
   );
 }
-export const goalWords: Record<Goal, { short: string; spoken: string }> = {
+const goalWords = {
   win: { short: "Win", spoken: "Win the round" },
   rear: { short: "Back bump", spoken: "Bump a rival from behind" },
   rolling: { short: "Still rolling", spoken: "Still rolling at the end" },
 };
+export const wordsOf = (goal: Goal, trick: Trick) =>
+  goal === "trick" ? trickWords[trick] : goalWords[goal];

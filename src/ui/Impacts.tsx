@@ -1,7 +1,8 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import type { Signal } from "../match/match.ts";
+import type { Trick } from "../match/tricks.ts";
 import { usePref, useServices, useSignal } from "./context.ts";
-import { CarTop, Icon, Star } from "./Icon.tsx";
+import { CarTop, Icon, SideCar, Star, TrickPicture } from "./Icon.tsx";
 import { counted } from "./probe.ts";
 
 type Struck = Extract<Signal, { kind: "struck" }>["how"];
@@ -11,21 +12,6 @@ const WEDGE: Record<Struck, { size: number; ms: number }> = {
   block: { size: 1, ms: 800 },
   bump: { size: 1, ms: 420 },
 };
-
-/** A toy car from the side, for pictures of drops. */
-export function SideCar({ x = 0, y = 0, turn = 0, rival = false }) {
-  return (
-    <g
-      className={`side-car ${rival ? "team-them" : "team-us"}`}
-      transform={`translate(${x} ${y}) rotate(${turn})`}
-    >
-      <path d="M-26 6q0-11 11-11h5q5-11 14-11 11 0 14 11l8 2q5 2 5 11v3h-57z" />
-      <path className="side-glass" d="M-6-6q4-6 10-6 7 0 9 6z" />
-      <circle cx="-14" cy="12" r="8" />
-      <circle cx="17" cy="12" r="8" />
-    </g>
-  );
-}
 
 /** Calm motion: appear, stay, leave. */
 const fade = (transform: string): Keyframe[] => [
@@ -50,7 +36,26 @@ export function Impacts() {
     landed = useRef<HTMLDivElement>(null),
     out = useRef<HTMLDivElement>(null),
     leap = useRef<HTMLDivElement>(null),
-    smash = useRef<HTMLDivElement>(null);
+    smash = useRef<HTMLDivElement>(null),
+    trickEl = useRef<HTMLDivElement>(null),
+    [trick, setTrick] = useState<Trick>("dive"),
+    live = useRef<{ rank: number; motion: Animation } | null>(null);
+  /** One sticker at a time. A smaller moment never pushes a bigger one away. */
+  const stick = (
+    rank: number,
+    el: HTMLElement | null,
+    ms: number,
+    size: number,
+    delay = 0,
+  ) => {
+    const now = live.current;
+    if (now && now.motion.playState === "running") {
+      if (now.rank > rank) return;
+      now.motion.cancel();
+    }
+    const motion = burst(el, ms, size, delay);
+    live.current = motion ? { rank, motion } : null;
+  };
   const burst = (el: HTMLElement | null, ms: number, size: number, delay = 0) =>
     el?.animate(
       calm
@@ -104,15 +109,28 @@ export function Impacts() {
     if (s.kind === "struckRival" && landed.current) {
       landed.current.dataset.how = s.how;
       landed.current.dataset.star = String(s.firstRear);
-      burst(
+      // The 3D burst has the first word, and the cars stay in view.
+      stick(
+        1,
         landed.current,
-        s.firstRear ? 1500 : 950,
-        s.how === "rear" ? 1 : 0.72,
+        s.firstRear ? 1500 : 900,
+        s.how === "rear" ? 1 : 0.78,
+        170,
       );
     }
     if (s.kind === "jump")
-      burst(s.smash ? smash.current : leap.current, s.smash ? 1500 : 1050, 1);
-    if (s.kind === "knockout") burst(out.current, 1300, 1, 260);
+      stick(
+        s.smash ? 3 : 1,
+        s.smash ? smash.current : leap.current,
+        s.smash ? 1500 : 1050,
+        1,
+        s.smash ? 170 : 0,
+      );
+    if (s.kind === "knockout") stick(2, out.current, 1300, 1, 260);
+    if (s.kind === "trick") {
+      setTrick(s.trick);
+      stick(4, trickEl.current, 2000, 1, 170);
+    }
   });
   return (
     <div className={`impacts impacts-${camera}`} aria-hidden="true">
@@ -176,6 +194,11 @@ export function Impacts() {
             d="m104 58 4 13 12-8-6 13 13 5-13 5 6 13-12-8-4 13-4-13-12 8 6-13-12-5 12-5-6-13 12 8z"
           />
         </svg>
+      </div>
+      <div className="leapt tricked" ref={trickEl}>
+        <Icon name="burst" className="landed-burst" />
+        <TrickPicture trick={trick} />
+        <Star on className="landed-star" />
       </div>
       <div className="knocked" ref={out}>
         <Icon name="burst" className="landed-burst" />

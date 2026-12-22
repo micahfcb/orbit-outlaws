@@ -1,7 +1,7 @@
 import type { Arena } from "./sim/types.ts";
 import { levels } from "./catalog.ts";
 import { LESSONS, type Lesson } from "./match/coach.ts";
-import { FIRST_CHALLENGE, countStars } from "./match/progress.ts";
+import { ALL_STARS, FIRST_CHALLENGE, countStars } from "./match/progress.ts";
 import { createStore } from "./store.js";
 
 export type Prefs = {
@@ -57,8 +57,8 @@ export function cleanPrefs(s: Partial<Prefs>, defaults: Prefs): Prefs {
   const stars: Prefs["stars"] = {};
   if (s.stars && typeof s.stars === "object")
     for (const [arena, bits] of Object.entries(s.stars))
-      if (known.has(arena) && whole(bits) & 7)
-        stars[arena as Arena] = whole(bits) & 7;
+      if (known.has(arena) && whole(bits) & ALL_STARS)
+        stars[arena as Arena] = whole(bits) & ALL_STARS;
   const pace = s.challenge;
   return {
     arena: known.has(String(s.arena)) ? (s.arena as Arena) : defaults.arena,

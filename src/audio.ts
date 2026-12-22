@@ -331,7 +331,7 @@ export class AudioRig implements MatchAudio {
       this.tone(210, 0.12, 0.16, { to: 170, type: "triangle" });
       return;
     }
-    const f = [659, 831, 988][index] ?? 988;
+    const f = [659, 831, 988, 1319][index] ?? 1319;
     this.duck(0.6, 0.35);
     this.tone(f, 0.55, 0.32, { type: "triangle" });
     this.tone(f * 2, 0.7, 0.18, { delay: 0.03 });
@@ -498,6 +498,20 @@ export class AudioRig implements MatchAudio {
       if (smash)
         this.tone(f / 2, 0.26, 0.1, { delay, type: "sawtooth", cutoff: 2600 });
     });
+  }
+  /** The trick of the stage worked: a quick climb, then a bell that rings on. */
+  trick() {
+    this.duck(0.3, 0.9);
+    [523, 698, 880, 1175].forEach((f, i) =>
+      this.tone(f, 0.16, 0.2, {
+        delay: 0.12 + i * 0.065,
+        type: "square",
+        cutoff: 3200,
+      }),
+    );
+    for (const f of [1397, 1760, 2093])
+      this.tone(f, 0.9, 0.12, { delay: 0.4, type: "triangle" });
+    this.hiss("highpass", 5200, 0.6, 0.12, { delay: 0.4 });
   }
   private bump(force: number, place: Place) {
     const pitch = 330 + Math.random() * 90;

@@ -1,13 +1,8 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { GOALS, STARS, type Ending } from "../match/progress.ts";
-import {
-  CarTop,
-  CarIcon,
-  GoalPicture,
-  goalWords,
-  Icon,
-  Star,
-} from "./Icon.tsx";
+import { CarTop, CarIcon, GoalPicture, Icon, Star, wordsOf } from "./Icon.tsx";
+import { levelOf } from "../catalog.ts";
+import { ArenaArt } from "./ArenaArt.tsx";
 import { useHud, usePref, useServices } from "./context.ts";
 import { counted } from "./probe.ts";
 
@@ -76,9 +71,11 @@ export function Result() {
     return () => timers.forEach(clearTimeout);
   }, [result, audio]);
   if (!result) return null;
-  const { ending, stars, fresh, stats, streak, sharper } = result;
+  const { ending, stars, fresh, stats, streak, sharper, trick } = result,
+    win = ending === "win",
+    next = levelOf(result.next);
   // The star to try for next beckons. The rear bump comes first: it wins rounds.
-  const next = (["rear", "rolling", "win"] as const).find(
+  const hope = (["rear", "trick", "rolling", "win"] as const).find(
     (goal) => !(stars & STARS[goal]),
   );
   return (
@@ -92,16 +89,16 @@ export function Result() {
             return (
               <button
                 key={goal}
-                className={`goal ${shown > i ? "shown" : ""} ${on ? "earned" : ""} ${fresh & STARS[goal] ? "fresh" : ""} ${shown === 3 && goal === next ? "next" : ""}`}
-                aria-label={`${goalWords[goal].spoken}: ${on ? "star earned" : "not yet"}`}
-                onClick={() => voice.say(goalWords[goal].spoken)}
+                className={`goal ${shown > i ? "shown" : ""} ${on ? "earned" : ""} ${fresh & STARS[goal] ? "fresh" : ""} ${shown === GOALS.length && goal === hope ? "next" : ""}`}
+                aria-label={`${wordsOf(goal, trick).spoken}: ${on ? "star earned" : "not yet"}`}
+                onClick={() => voice.say(wordsOf(goal, trick).spoken)}
               >
                 <span className="goal-star">
                   <Star on={false} />
                   {on && <Star on className="goal-star-won" />}
                 </span>
-                <GoalPicture goal={goal} />
-                <small>{goalWords[goal].short}</small>
+                <GoalPicture goal={goal} trick={trick} />
+                <small>{wordsOf(goal, trick).short}</small>
               </button>
             );
           })}
@@ -143,10 +140,45 @@ export function Result() {
           )}
         </div>
         <div className="result-actions">
-          <button className="btn-primary" onClick={match.play}>
-            <span>Again</span>
-            <Icon name="again" />
-          </button>
+          {win && (
+            <button
+              className="btn-primary next-stage"
+              aria-label={`Next arena: ${next.name}`}
+              onClick={match.playNext}
+            >
+              <span className="next-art">
+                <ArenaArt level={next} />
+              </span>
+              <span>Next</span>
+              <Icon name="play" />
+            </button>
+          )}
+          {win ? (
+            <button
+              className="secondary"
+              aria-label="Again"
+              onClick={match.play}
+            >
+              <Icon name="again" />
+            </button>
+          ) : (
+            <button className="btn-primary" onClick={match.play}>
+              <span>Again</span>
+              <Icon name="again" />
+            </button>
+          )}
+          {!win && (
+            <button
+              className="secondary next-stage"
+              aria-label={`Next arena: ${next.name}`}
+              onClick={match.playNext}
+            >
+              <span className="next-art">
+                <ArenaArt level={next} />
+              </span>
+              <Icon name="play" />
+            </button>
+          )}
           <button
             className="secondary"
             onClick={match.garage}

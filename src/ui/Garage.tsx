@@ -1,5 +1,5 @@
 import { vehicles, levelOf } from "../catalog.ts";
-import { countStars } from "../match/progress.ts";
+import { countStars, GOALS, STARS } from "../match/progress.ts";
 import { totalStars, type Prefs } from "../prefs.ts";
 import { ArenaArt } from "./ArenaArt.tsx";
 import { CarTop, Icon, Star } from "./Icon.tsx";
@@ -64,7 +64,7 @@ export function Garage({
           MOON LEAGUE
         </span>
         <span className="tally">
-          <span aria-label={`${totalStars(prefs.get())} of 36 stars`}>
+          <span aria-label={`${totalStars(prefs.get())} of 48 stars`}>
             <Star on />
             <strong>{totalStars(prefs.get())}</strong>
           </span>
@@ -128,9 +128,12 @@ export function Garage({
             <ArenaArt level={level} />
             <span className="option-foot">
               <strong>{level.name}</strong>
-              <span className="level-stars" aria-label={`${here} of 3 stars`}>
-                {[1, 2, 4].map((bit) => (
-                  <Star key={bit} on={((stars[arena] ?? 0) & bit) > 0} />
+              <span className="level-stars" aria-label={`${here} of 4 stars`}>
+                {GOALS.map((goal) => (
+                  <Star
+                    key={goal}
+                    on={((stars[arena] ?? 0) & STARS[goal]) > 0}
+                  />
                 ))}
               </span>
             </span>

@@ -1,3 +1,4 @@
+import { STARS } from "../src/match/progress.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createStore } from "../src/store.js";
@@ -47,7 +48,7 @@ test("broken saves are repaired field by field", () => {
       wins: "x",
       teams: "yes",
       challenge: 40,
-      stars: { lava: 15, moon: 7, ice: "2", frost: null },
+      stars: { lava: 31, moon: 7, ice: "2", frost: null },
       learned: ["steer", 4, "fly"],
     }),
   );
@@ -55,11 +56,17 @@ test("broken saves are repaired field by field", () => {
     [p.arena, p.vehicle, p.wins, p.teams, p.challenge],
     ["lava", 0, 0, true, 1],
   );
-  assert.deepEqual(p.stars, { lava: 7, ice: 2 });
-  assert.equal(totalStars(p), 4);
+  assert.deepEqual(p.stars, { lava: 15, ice: 2 });
+  assert.equal(totalStars(p), 5);
   assert.deepEqual(p.learned, ["steer"]);
   for (const bad of [null, "", "{", "[]", "null", '{"stars":[],"learned":{}}'])
     assert.equal(load(bad).arena, "lava");
+});
+test("stars saved before the fourth goal keep their meaning", () => {
+  const p = load('{"stars":{"lava":7,"ice":5}}');
+  assert.deepEqual(p.stars, { lava: 7, ice: 5 });
+  assert.deepEqual([STARS.win, STARS.rear, STARS.rolling], [1, 2, 4]);
+  assert.equal(totalStars(p), 5);
 });
 test("changes are saved and announced once", () => {
   let saved = 0,

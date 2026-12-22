@@ -90,7 +90,7 @@ function setup(
     run(2.6);
     assert.equal(match.hud().screen, "playing");
   };
-  return { world, match, prefs, run, start };
+  return { world, sim, match, prefs, run, start };
 }
 const emit = (game: Game, ...events: GameEvent[]) => {
   game.events = events;
@@ -245,7 +245,7 @@ test("a power that would do nothing says not now, and a used one does not", asyn
 });
 test("a drop is cheered once, and a drop that ends in a ram gets the bigger joy", async () => {
   const { world, match, run, start } = setup(
-    { arena: "crumble" },
+    { arena: "reactor" },
     undefined,
     getStage,
   );
@@ -339,4 +339,148 @@ test("the falling floor card shows for a moment, and longer for a child on that 
     run(4);
     assert.equal(match.hud().crumbling, still, `part ${phase}`);
   }
+});
+
+const ram = (over: Partial<GameEvent> = {}): GameEvent => ({
+  kind: "hit",
+  id: 4,
+  x: 0,
+  z: 0,
+  damage: 40,
+  panel: "rear",
+  sourceId: 0,
+  speed: 20,
+  ...over,
+});
+test("a good ram holds the world for a moment, and the clock loses nothing else", async () => {
+  const { world, match, run, start } = setup();
+  await start();
+  let due: GameEvent | null = ram();
+  world.script = (g) => {
+    if (due) emit(g, due);
+    due = null;
+  };
+  const frames = (n: number) => {
+    const before = world.steps;
+    run(n / 60);
+    return world.steps - before;
+  };
+  frames(1);
+  const time = match.round.current.time;
+  // Four frames of 16.7 ms: 70 ms are not over yet.
+  assert.equal(frames(4), 0);
+  assert.equal(match.round.current.time, time);
+  const dt = world.rendered.at(-1)!.dt;
+  assert.ok(dt > 0 && dt < 0.004, `the picture creeps on: ${dt}`);
+  // A press during the hold is not lost.
+  match.controls.firePower();
+  let asked = false;
+  world.script = () => (asked ||= !!match.controls.input.power);
+  const after = frames(12);
+  assert.ok(after >= 10 && after <= 12, `${after} steps after the hold`);
+  assert.ok(asked);
+  // The next one within 0.6 s runs through.
+  world.script = (g) => emit(g, ram());
+  assert.ok(frames(6) >= 5);
+});
+test("weak hits, hits on the child and calm mode never hold the world", async () => {
+  for (const [event, prefs] of [
+    [ram({ panel: "side", speed: 6 }), {}],
+    [ram({ id: 0, sourceId: 4 }), {}],
+    [ram({ damage: 0 }), {}],
+    [ram(), { reduced: true }],
+  ] as const) {
+    const { world, run, start } = setup(prefs);
+    await start();
+    world.script = (g) => emit(g, event);
+    const before = world.steps;
+    run(0.5);
+    assert.ok(world.steps - before >= 29, JSON.stringify([event, prefs]));
+  }
+});
+test("a win leads to the next stage, and its round is ready before the press", async () => {
+  const built: string[] = [];
+  const { world, match, prefs, run, start } = setup();
+  match.attach({
+    render() {},
+    prepare: (g) => (built.push(g.config.arena), Promise.resolve()),
+    dispose() {},
+  });
+  await start();
+  world.script = (g) => (g.winner = 0);
+  run(6);
+  assert.equal(match.hud().result?.next, "ice");
+  assert.deepEqual(built, ["lava", "ice"]);
+  assert.equal(match.round.current.config.arena, "lava");
+  world.script = () => {};
+  match.playNext();
+  assert.equal(prefs.get().arena, "ice");
+  assert.equal(match.round.current.config.arena, "ice");
+  assert.equal(match.round.current.time, 0);
+  // Again after a win still plays the same stage.
+  await Promise.resolve();
+  world.script = (g) => (g.winner = 0);
+  run(10);
+  match.play();
+  assert.equal(match.round.current.config.arena, "ice");
+});
+test("after a loss nothing is built ahead, and next still works", async () => {
+  const { world, match, run, start } = setup();
+  await start();
+  world.script = (g) => (g.winner = 1);
+  run(8);
+  match.playNext();
+  assert.equal(match.round.current.config.arena, "ice");
+});
+test("the trick is cheered once a round and earns its star", async () => {
+  const { world, match, prefs, run, start } = setup({ arena: "crumble" });
+  await start();
+  const seen: string[] = [];
+  match.onSignal((s) => {
+    if (s.kind === "trick") seen.push(`${s.trick} ${s.fresh}`);
+    if (s.kind === "jump") seen.push("jump");
+  });
+  world.script = (g) => emit(g, ram({ dive: 0.5 }));
+  run(0.5);
+  assert.deepEqual(seen, ["dive true"]);
+  world.script = (g) => (g.winner = 0);
+  run(0.1);
+  assert.equal(prefs.get().stars.crumble, 15);
+});
+test("without graphics the round waits, comes back paused, or offers a restart", async () => {
+  const { world, match, run, start } = setup();
+  await start();
+  match.context(true);
+  assert.equal(match.hud().screen, "paused");
+  const before = world.steps;
+  match.resume();
+  run(3);
+  assert.deepEqual([match.hud().screen, match.hud().error], ["paused", ""]);
+  match.context(false);
+  run(6);
+  assert.deepEqual([match.hud().screen, match.hud().error], ["paused", ""]);
+  assert.equal(world.steps, before);
+  match.resume();
+  assert.equal(match.hud().screen, "playing");
+  match.context(true);
+  run(5.5);
+  assert.notEqual(match.hud().error, "");
+  // Better late than never.
+  match.context(false);
+  assert.equal(match.hud().error, "");
+  assert.equal(match.hud().screen, "paused");
+});
+test("a round with a clock counts its last ten seconds, and only those", async () => {
+  const { match, run, start, sim } = setup();
+  sim.timeLeft = (g) => Math.max(0, 14 - g.time);
+  await start();
+  const seen: number[] = [];
+  match.subscribe(() => {
+    const n = match.hud().closing;
+    if (n && n !== seen.at(-1)) seen.push(n);
+  });
+  run(3);
+  assert.deepEqual(seen, []);
+  run(10.5);
+  assert.deepEqual(seen, [10, 9, 8, 7, 6, 5, 4, 3, 2, 1]);
 });

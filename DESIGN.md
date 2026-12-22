@@ -201,3 +201,26 @@ No stage is a plain circle any more. Each of the twelve has its own outline, ter
 - Cars follow hills, drop from ledges with a soft landing, bounce off solids without damage, and ram a little harder out of a drop or down a hill.
 - Main routes are at least 18 m wide, slopes at most 18 degrees, and the floor warns for 6 s before it falls.
 - `tests/stages.test.ts` checks every stage for these rules. The test page `dev/stage.html` shows any stage from any place.
+
+### Next stage, tricks and the held hit
+
+- **Next stage:** after a win the big button leads on, with the picture of the next stage, and Again is small. After a loss or a draw Again is big. `nextArena()` goes onward through `src/catalog.ts`: first to a stage without a star, then to one with a star left. The order of the catalog is therefore the journey: neighbours never ask for the same trick, until the collapse stages at the end.
+- The next stage is built 2 s into the winning result, after the stars have landed, so Next is as fast as Again.
+- **Fourth star:** saved bits are win 1, rear 2, rolling 4 and trick 8. The first three never change their meaning. `src/match/tricks.ts` gives each stage one of five tricks:
+
+| Trick  | Stages               | What counts                                                                                     |
+| ------ | -------------------- | ----------------------------------------------------------------------------------------------- |
+| pad    | lava, meteor, solar  | own ram within 4 s after a speed pad                                                            |
+| bounce | comet, core          | own ram within 4 s after a springy bumper                                                       |
+| dive   | crumble, glacier     | own ram out of a drop or down a hill (`dive` of 0.3 or more)                                    |
+| crash  | ice, reactor         | a rival slams into a block within 1.2 s after the child's ram; the round barrier does not count |
+| flee   | frost, eclipse, void | stand on the shaking floor, leave it, and still be in when it falls                             |
+
+- With walls the floor never falls, so `flee` becomes `crash` there.
+- A trick is a goal and not a gift: a scripted beginner should get it by accident in 10-40% of rounds. Measure again after a change of a stage.
+- A trick shows the same picture on the picker, in the countdown, in its cheer, on the result and in the help.
+- **Held hit:** the child's own ram stops the world for 70 ms on a rear, 40 ms on another strong hit, at most once in 0.6 s, and never with reduced motion. Only real time passes. Inputs wait, and effects creep on at 12% speed.
+- **Stickers** hang right under the row of cars, one at a time. They start 170 ms after the hit, so the 3D burst and the cars stay in view.
+- On short screens a stage card shows its trick, one sign and the stars, without a name.
+- A round with a clock (`timeLeft()`) shows a stopwatch in the row of cars for its last ten seconds, with the countdown sound.
+- A lost graphics context pauses the round. After 5 s without a picture the child gets the "Try again" screen.

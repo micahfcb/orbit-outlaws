@@ -1,9 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import type { Power } from "../sim/types.ts";
 import { GHOST_SECONDS, MAGNET, SHIELD_SECONDS } from "../sim/rules.ts";
-import { GoalPicture, CarIcon, CarTop, Icon } from "./Icon.tsx";
+import {
+  CarIcon,
+  CarTop,
+  GoalPicture,
+  Icon,
+  SideCar,
+  Star,
+  TrickPicture,
+} from "./Icon.tsx";
 import { DriveButtons } from "./DriveButtons.tsx";
-import { Impacts, SideCar } from "./Impacts.tsx";
+import { Impacts } from "./Impacts.tsx";
 import { Radar, radarMap } from "./Radar.tsx";
 import { floorState } from "../game.ts";
 import type { RadarMap } from "./stagePaint.ts";
@@ -15,6 +23,8 @@ import {
   useServices,
   useSignal,
 } from "./context.ts";
+import { STARS } from "../match/progress.ts";
+import { trickOf } from "../match/tricks.ts";
 import { counted } from "./probe.ts";
 
 const POWER_SECONDS = {
@@ -70,10 +80,32 @@ function Health() {
 }
 
 /** One little car per driver. A knocked-out car turns dark and gets a cross. */
+/** A stopwatch under the row of cars: the side with more cars wins when it is empty. */
+function Clock({ left }: { left: number }) {
+  return (
+    <svg className="crew-clock" viewBox="0 0 64 72">
+      <path className="clock-knob" d="M26 1h12v10H26zM52 10l7 7-6 6-7-7z" />
+      <circle className="clock-face" cx="32" cy="41" r="26" />
+      <circle
+        className="clock-left"
+        cx="32"
+        cy="41"
+        r="26"
+        pathLength="10"
+        strokeDasharray={`${left} 10`}
+        transform="rotate(-90 32 41)"
+      />
+      <text x="32" y="52" textAnchor="middle">
+        {left}
+      </text>
+    </svg>
+  );
+}
 export function Crew() {
   counted("Crew");
   const crew = useHud("crew"),
     teams = usePref("teams"),
+    closing = useHud("closing"),
     split = teams ? 4 : 1;
   const side = (from: number, to: number, team: string) => (
     <span className={`crew-side ${team}`}>
@@ -92,13 +124,14 @@ export function Crew() {
     [...crew.slice(from, to)].filter((s) => s === "o").length;
   return (
     <div
-      className={`crew ${teams ? "" : "crew-solo"}`}
+      className={`crew ${teams ? "" : "crew-solo"} ${closing ? "crew-closing" : ""}`}
       role="img"
       aria-label={`${working(0, split)} of your side working, ${working(split, 8)} rivals working`}
     >
       {side(0, split, "team-us")}
       <Icon name="bolt" className="crew-versus" />
       {side(split, 8, "team-them")}
+      {closing > 0 && <Clock key={closing} left={closing} />}
     </div>
   );
 }
@@ -254,14 +287,24 @@ function StageHint({ cue }: { cue: "jump" | "cover" }) {
 
 function Countdown() {
   counted("Countdown");
-  const count = useHud("count"),
-    known = usePref("learned");
+  const { match } = useServices(),
+    count = useHud("count"),
+    known = usePref("learned"),
+    earned = usePref("stars")[match.round.current.config.arena] ?? 0;
+  const { arena, walls } = match.round.current.config;
   return (
     <div className="countdown" aria-live="assertive">
       <strong key={count}>{count}</strong>
       {!known.includes("rear") && (
         <span className="countdown-goal">
-          <GoalPicture goal="rear" />
+          <Star on />
+          <GoalPicture goal="rear" trick="dive" />
+        </span>
+      )}
+      {known.includes("rear") && !(earned & STARS.trick) && (
+        <span className="countdown-goal">
+          <Star on />
+          <TrickPicture trick={trickOf(arena, walls)} />
         </span>
       )}
     </div>

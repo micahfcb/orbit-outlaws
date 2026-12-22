@@ -73,7 +73,7 @@ function Shell({ services }: { services: Services }) {
   useEffect(() => {
     let scene: ReturnType<typeof createScene>;
     try {
-      scene = createScene(canvas.current!);
+      scene = createScene(canvas.current!, { onContext: match.context });
     } catch (error) {
       console.error("Orbit Outlaws: 3D start failed", error);
       setFailure("Close other tabs, then try again.");
@@ -234,7 +234,7 @@ function Shell({ services }: { services: Services }) {
         <Garage ready={ready && !message} onDialog={setDialog} />
       )}
       {(screen === "countdown" || screen === "playing") && <BattleHud />}
-      {screen === "paused" && <Paused />}
+      {screen === "paused" && !message && <Paused />}
       {screen === "outro" && <Outro />}
       {screen === "result" && <Result />}
       {!ready && !message && (
