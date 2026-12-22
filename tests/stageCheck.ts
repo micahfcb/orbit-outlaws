@@ -280,6 +280,12 @@ export function measure(arena: Arena) {
     );
     say(Math.min(...others) >= 8, `${name} is too close to another`);
     const rivals = others.filter((_, j) => j < 4 !== k < 4);
+    // Nobody looks into the nose of a rival at the start.
+    starts.forEach((o, j) => {
+      const ahead = (o.x - s.x) * Math.sin(s.a) - (o.z - s.z) * Math.cos(s.a);
+      if (j < 4 !== k < 4 && ahead > others[j]! * 0.85)
+        say(others[j]! >= 20, `${name} has rival ${j} close in front`);
+    });
     return { run, room, rival: Math.min(...rivals) };
   });
   const mean = (from: number, key: "run" | "room" | "rival") =>

@@ -756,7 +756,7 @@ export const boulder: Sculpt = (kit, look, rand, h) => {
     crack: 0.5,
     gloss: 0.1,
   });
-  kit.rock([h * 0.6, h * 0.45, h * 0.52], 4, rand, 0.24, true);
+  kit.rock([h * 0.6, h * 0.45, h * 0.52], 5, rand, 0.2, false, 9);
 };
 export const mine: Sculpt = (kit, look, rand, h) => {
   // A drill rig and dish bolted to a giant asteroid

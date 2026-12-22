@@ -28,10 +28,9 @@ export const solar: Layout = {
     hill(...at(80, 60), 1.2, 12),
     bank(disc(...SUN, 70), 0.8, 10),
   ),
-  solids: [
-    round(...at(0, 59), 2.4, 5, "sunstone"),
-    ...twice("leftRight", [round(...at(-40, 59), 2.4, 5, "sunstone")]),
-  ],
+  solids: [...twice("leftRight", [round(...at(-40, 59), 2.4, 5, "sunstone")])],
+  // The slingshot: over the hill in the middle and out to the arc.
+  pads: [{ x: 0, z: 6, hx: 5, hz: 3, a: 0 }],
   lanes: [
     [
       ...arc(-80, 80, 57),

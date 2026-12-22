@@ -66,18 +66,43 @@ export function* buildEdges(
   for (const line of land.edges) {
     const on = follow(kit, line),
       { s } = line;
+    /** The low tier takes every second point, and simpler profiles. */
+    const coarse = s.filter((_, i) => !(i % 2) || i === s.length - 1);
+    let points = s;
     const strip = (from: P2, to: P2) => {
-      for (let i = 0; i + 1 < s.length; i++) {
-        on.mark((s[i] + s[i + 1]) / 2, seedAt(i));
-        const a = s[i],
-          b = s[i + 1];
+      for (let i = 0; i + 1 < points.length; i++) {
+        const a = points[i],
+          b = points[i + 1];
+        on.mark((a + b) / 2, seedAt(i));
         kit.quad([a, from[1], from[0]], [b, from[1], from[0]], [b, to[1], to[0]], [a, to[1], to[0]]);
       }
     };
     /** A profile from bottom to top, seen from the drop. */
-    const profile = (points: P2[]) => {
-      for (let i = 0; i + 1 < points.length; i++) strip(points[i], points[i + 1]);
+    const profile = (shape: P2[]) => {
+      for (let i = 0; i + 1 < shape.length; i++) strip(shape[i], shape[i + 1]);
     };
+    const hull = line.pit ? 0.15 : -2.2;
+    points = coarse;
+    kit.detail("low").paint({ color: look.groove, gloss: 0.35 });
+    profile([
+      [0.02, 0.05],
+      [-1.22, 0.02],
+    ]);
+    kit.paint({ color: look.rim, glow: 1 });
+    profile([
+      [0.42, 0.06],
+      [0.2, 0.24],
+      [-0.03, 0.02],
+    ]);
+    kit.paint({ color: look.side, crack: 0.8 });
+    profile([
+      [hull, -4.2],
+      [0.4, -1.4],
+      [0.55, -0.5],
+      [0.42, 0.06],
+    ]);
+    points = s;
+    kit.detail("fine");
 
     // The kerb on the floor speaks the same language in all arenas: dark, with bright slanted marks.
     kit.paint({ color: look.groove, gloss: 0.35 });
@@ -86,21 +111,6 @@ export function* buildEdges(
       [-1.18, 0.05],
       [-1.24, -0.03],
     ]);
-    const marks = Math.max(1, Math.round(line.length / 1.96)),
-      pitch = line.length / marks;
-    for (let i = 0; i < marks; i++) {
-      const a = (i + 0.5) * pitch;
-      on.mark(a, seedAt(i));
-      kit.paint({ color: look.rim, glow: 0.42 });
-      const w = 0.42,
-        k = 0.26;
-      kit.quad(
-        [a - w - k, 0.066, -0.24],
-        [a + w - k, 0.066, -0.24],
-        [a + w + k, 0.066, -0.98],
-        [a - w + k, 0.066, -0.98],
-      );
-    }
     // The lip: a glowing tube held by a dark metal kerb.
     kit.paint({ color: look.side, gloss: 0.5 });
     profile([
@@ -130,10 +140,27 @@ export function* buildEdges(
     ]);
     kit.paint({ color: look.side, crack: 1 });
     profile([
-      [line.pit ? 0.15 : -2.2, -4.2],
+      [hull, -4.2],
       [line.pit ? 0.35 : -0.2, -2.6],
       [0.38, -1.45],
     ]);
+    kit.detail("all");
+    yield;
+    const marks = Math.max(1, Math.round(line.length / 1.96)),
+      pitch = line.length / marks;
+    for (let i = 0; i < marks; i++) {
+      const a = (i + 0.5) * pitch;
+      on.mark(a, seedAt(i));
+      kit.paint({ color: look.rim, glow: 0.42 });
+      const w = 0.42,
+        k = 0.26;
+      kit.quad(
+        [a - w - k, 0.066, -0.24],
+        [a + w - k, 0.066, -0.24],
+        [a + w + k, 0.066, -0.98],
+        [a - w + k, 0.066, -0.98],
+      );
+    }
     // Lamps outside the drop give the edge height and rhythm, and read from far away.
     const block = (
       a: number,
@@ -171,6 +198,7 @@ export function* buildEdges(
         block(a, 0.4, 1.75, 2.0, 0.48, 0.95, 0.6);
       } else lamp(arena, look, kit, block, a, i);
     }
+    yield;
     if (walls) barrier(kit, look, line.length, profile);
     on.done();
     yield;
@@ -380,11 +408,16 @@ export function buildPads(
       normal.set(-m.x * c - m.z * n, -normal.y, -m.x * n + m.z * c);
     };
     const sheet = (x0: number, x1: number, z0: number, z1: number, y: number) => {
-      for (let i = 0; i < 4; i++) {
-        const a = z0 + ((z1 - z0) * i) / 4,
-          b = z0 + ((z1 - z0) * (i + 1)) / 4;
-        kit.quad([x0, y, a], [x1, y, a], [x1, y, b], [x0, y, b]);
-      }
+      // In small pieces, so a strip on a hill or in a hollow hugs the ground.
+      const across = Math.ceil((x1 - x0) / 1.6);
+      for (let i = 0; i < 4; i++)
+        for (let j = 0; j < across; j++) {
+          const a = z0 + ((z1 - z0) * i) / 4,
+            b = z0 + ((z1 - z0) * (i + 1)) / 4,
+            l = x0 + ((x1 - x0) * j) / across,
+            r = x0 + ((x1 - x0) * (j + 1)) / across;
+          kit.quad([l, y, a], [r, y, a], [r, y, b], [l, y, b]);
+        }
     };
     const { hx, hz } = p;
     kit.paint({ color: 0x10131f, gloss: 0.8 });
@@ -399,8 +432,12 @@ export function buildPads(
         w = hx * 0.78,
         y = 0.085;
       kit.paint({ color: i % 2 ? 0xbafcff : 0x46faff, glow: 1, pulse: Math.max(0.01, (i + 0.5) / rows) });
-      kit.quad([0, y, z], [w, y, z - w * 0.42], [w, y, z - w * 0.42 + t], [0, y, z + t]);
-      kit.quad([-w, y, z - w * 0.42], [0, y, z], [0, y, z + t], [-w, y, z - w * 0.42 + t]);
+      for (const side of [-1, 1])
+        for (let j = 0; j < 2; j++) {
+          const [l, r] = side > 0 ? [j, j + 1] : [-j - 1, -j],
+            at = (k: number, up: number): P3 => [(k * w) / 2, y, z - Math.abs(k) * w * 0.21 + up];
+          kit.quad(at(l, 0), at(r, 0), at(r, t), at(l, t));
+        }
     }
     // Two fins beside the strip, so it is seen from low down and from far.
     for (const side of [-1, 1])

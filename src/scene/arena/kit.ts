@@ -46,6 +46,7 @@ export class Kit {
   private c = new T.Vector3();
   private n = new T.Vector3();
   private e = new T.Vector3();
+  private flat = new T.Vector3();
   private bent = new T.Vector3();
   private paintState: Required<Paint> = {
     color: 0,
@@ -91,6 +92,12 @@ export class Kit {
     this.normalMatrix.getNormalMatrix(m);
     return this;
   }
+  /** Where each kind of triangle starts: 0 = low tier only, 1 = every tier, 2 = all but the low tier. */
+  private runs: [from: number, kind: number][] = [[0, 1]];
+  detail(kind: "low" | "all" | "fine") {
+    this.runs.push([this.count, kind === "low" ? 0 : kind === "all" ? 1 : 2]);
+    return this;
+  }
   /** See FIX. For rings and floaters: centre x, centre z (or y), kind, random. */
   move(x: number, y: number, kind: number, seed: number) {
     this.motion = [x, y, kind, seed];
@@ -113,67 +120,58 @@ export class Kit {
     this.uv = copy(this.uv, 2);
     this.fix = copy(this.fix, 4);
   }
-  private vertex(
-    p: T.Vector3,
-    n: T.Vector3,
-    u: number,
-    v: number,
-    localY: number,
-  ) {
+  private vertex(p: T.Vector3, n: T.Vector3, u: number, v: number, localY: number) {
     if (this.count >= this.size) this.grow();
     const i = this.count++,
-      s = this.paintState;
+      j = i * 4,
+      s = this.paintState,
+      { position, normal, tint, surf, uv, fix, motion, low, high } = this;
     if (this.bend) {
       p = this.bent.copy(p);
       this.bend(p, n);
     }
-    this.position.set([p.x, p.y, p.z], i * 3);
-    this.normal.set([n.x * 127, n.y * 127, n.z * 127, 0], i * 4);
-    const t =
-      s.y1 === s.y0
-        ? 0
-        : Math.max(0, Math.min(1, (localY - s.y0) / (s.y1 - s.y0)));
-    for (let k = 0; k < 3; k++)
-      this.tint[i * 4 + k] = byte(
-        this.low[k] + (this.high[k] - this.low[k]) * t,
-      );
-    this.tint[i * 4 + 3] = byte(s.glow);
-    this.surf.set(
-      [byte(s.crack), byte(s.pulse), byte(s.gloss), byte(s.clear)],
-      i * 4,
-    );
-    this.uv.set([u, v], i * 2);
-    this.fix.set(this.motion, i * 4);
+    position[i * 3] = p.x;
+    position[i * 3 + 1] = p.y;
+    position[i * 3 + 2] = p.z;
+    normal[j] = n.x * 127;
+    normal[j + 1] = n.y * 127;
+    normal[j + 2] = n.z * 127;
+    const t = s.y1 === s.y0 ? 0 : Math.max(0, Math.min(1, (localY - s.y0) / (s.y1 - s.y0)));
+    for (let k = 0; k < 3; k++) tint[j + k] = byte(low[k] + (high[k] - low[k]) * t);
+    tint[j + 3] = byte(s.glow);
+    surf[j] = byte(s.crack);
+    surf[j + 1] = byte(s.pulse);
+    surf[j + 2] = byte(s.gloss);
+    surf[j + 3] = byte(s.clear);
+    uv[i * 2] = u;
+    uv[i * 2 + 1] = v;
+    for (let k = 0; k < 4; k++) fix[j + k] = motion[k];
   }
   /** A flat triangle, counter-clockwise from outside. Optional smooth normals in local space. */
   tri(p: V3, q: V3, r: V3, np?: V3, nq?: V3, nr?: V3) {
-    const { a, b, c, n, e } = this;
-    a.set(...p).applyMatrix4(this.matrix);
-    b.set(...q).applyMatrix4(this.matrix);
-    c.set(...r).applyMatrix4(this.matrix);
-    n.subVectors(b, a).cross(e.subVectors(c, a)).normalize();
-    const flat = n.clone();
+    const { a, b, c, n, e, flat } = this;
+    a.set(p[0], p[1], p[2]).applyMatrix4(this.matrix);
+    b.set(q[0], q[1], q[2]).applyMatrix4(this.matrix);
+    c.set(r[0], r[1], r[2]).applyMatrix4(this.matrix);
+    flat.subVectors(b, a).cross(e.subVectors(c, a)).normalize();
     // Box projection of the detail texture from the dominant axis of the face.
-    const ax = Math.abs(n.x),
-      ay = Math.abs(n.y),
-      az = Math.abs(n.z);
-    const project = (o: T.Vector3): [number, number] =>
-      ay > ax && ay > az
-        ? [o.x, o.z]
-        : [ax > az ? o.z : o.x, o.y / this.paintState.tall];
-    const list: [T.Vector3, V3, V3 | undefined][] = [
-      [a, p, np],
-      [b, q, nq],
-      [c, r, nr],
-    ];
-    for (const [o, local, smooth] of list) {
+    const ax = Math.abs(flat.x),
+      ay = Math.abs(flat.y),
+      az = Math.abs(flat.z),
+      top = ay > ax && ay > az;
+    for (let k = 0; k < 3; k++) {
+      const o = k === 0 ? a : k === 1 ? b : c,
+        smooth = k === 0 ? np : k === 1 ? nq : nr;
       if (smooth)
-        n.set(...smooth)
-          .applyMatrix3(this.normalMatrix)
-          .normalize();
+        n.set(smooth[0], smooth[1], smooth[2]).applyMatrix3(this.normalMatrix).normalize();
       else n.copy(flat);
-      const [u, v] = project(o);
-      this.vertex(o, n, u, v, local[1]);
+      this.vertex(
+        o,
+        n,
+        top || ax <= az ? o.x : o.z,
+        top ? o.z : o.y / this.paintState.tall,
+        (k === 0 ? p : k === 1 ? q : r)[1],
+      );
     }
     return this;
   }
@@ -364,6 +362,7 @@ export class Kit {
     rand: () => number,
     rough = 0.3,
     smooth = false,
+    craters = 0,
   ) {
     const g = new T.IcosahedronGeometry(1, detail);
     const p = g.getAttribute("position");
@@ -373,6 +372,12 @@ export class Kit {
       rand() * 4 - 2,
       rand() * 6,
     ]);
+    const dents = Array.from({ length: craters }, () => {
+      const y = rand() * 1.6 - 0.8,
+        a = rand() * TAU,
+        r = Math.sqrt(1 - y * y);
+      return [Math.sin(a) * r, y, Math.cos(a) * r, 0.22 + rand() * 0.26];
+    });
     const at = (i: number): V3 => {
       const x = p.getX(i),
         y = p.getY(i),
@@ -386,6 +391,11 @@ export class Kit {
             rough) /
           (1 + j);
       });
+      for (const [u, v, q, wide] of dents) {
+        const d = Math.hypot(x - u, y - v, z - q) / wide;
+        if (d < 1) s -= 0.2 * wide * (1 - d * d * d);
+        else if (d < 1.35) s += 0.25 * wide * (1.35 - d);
+      }
       return [x * s * size[0], y * s * size[1], z * s * size[2]];
     };
     for (let i = 0; i < p.count; i += 3) {
@@ -413,29 +423,47 @@ export class Kit {
     ]);
   }
 
+  /** The parts of one tier lie in one row, see drawFor(). */
   geometry() {
     const g = new T.BufferGeometry(),
-      n = this.count;
-    g.setAttribute(
-      "position",
-      new T.BufferAttribute(this.position.slice(0, n * 3), 3),
-    );
-    g.setAttribute(
-      "normal",
-      new T.BufferAttribute(this.normal.slice(0, n * 4), 4, true),
-    );
-    g.setAttribute(
-      "aTint",
-      new T.BufferAttribute(this.tint.slice(0, n * 4), 4, true),
-    );
-    g.setAttribute(
-      "aSurf",
-      new T.BufferAttribute(this.surf.slice(0, n * 4), 4, true),
-    );
-    g.setAttribute("aUv", new T.BufferAttribute(this.uv.slice(0, n * 2), 2));
-    g.setAttribute("aFix", new T.BufferAttribute(this.fix.slice(0, n * 4), 4));
+      n = this.count,
+      parts: [number, number][] = [],
+      size = [0, 0, 0];
+    for (let kind = 0; kind < 3; kind++)
+      this.runs.forEach(([from, k], i) => {
+        const to = this.runs[i + 1]?.[0] ?? n;
+        if (k !== kind || to === from) return;
+        parts.push([from, to]);
+        size[kind] += to - from;
+      });
+    const put = (
+      name: string,
+      from: Float32Array | Int8Array | Uint8Array,
+      k: number,
+      unit = false,
+    ) => {
+      const to = new (from.constructor as new (n: number) => typeof from)(n * k);
+      let at = 0;
+      for (const [a, b] of parts) {
+        to.set(from.subarray(a * k, b * k), at);
+        at += (b - a) * k;
+      }
+      g.setAttribute(name, new T.BufferAttribute(to, k, unit));
+    };
+    put("position", this.position, 3);
+    put("normal", this.normal, 4, true);
+    put("aTint", this.tint, 4, true);
+    put("aSurf", this.surf, 4, true);
+    put("aUv", this.uv, 2);
+    put("aFix", this.fix, 4);
+    g.userData.size = size;
     return g;
   }
+}
+/** Limits the draw to what this tier needs. */
+export function drawFor(g: T.BufferGeometry, low: boolean) {
+  const size = g.userData.size as number[] | undefined;
+  if (size) g.setDrawRange(low ? 0 : size[0], size[1] + (low ? size[0] : size[2]));
 }
 
 /** Builds a placement: position, turn around y, tilt, and scale. */

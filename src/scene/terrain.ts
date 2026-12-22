@@ -73,8 +73,30 @@ function cross(
     }
     if (hit.near >= hit.far) return null;
   }
-  return hit.far > 0 ? hit : null;
+  // A car that touches the thing is not behind it when the view leads away from it.
+  return hit.far > (hit.near < 0 ? 1.2 : 0) ? hit : null;
 }
+
+/** Holds the place until the first round. Building a real stage takes time, and it may be the wrong one. */
+const NOWHERE: Stage = {
+  arena: "lava",
+  bounds: { minX: -1, maxX: 1, minZ: -1, maxZ: 1 },
+  outlines: [],
+  ledges: [],
+  solids: [],
+  pads: [],
+  lanes: [],
+  grid: {
+    x0: -1,
+    z0: -1,
+    step: 2,
+    nx: 2,
+    nz: 2,
+    edge: new Float32Array(4),
+    height: new Float32Array(4),
+    phase: new Uint8Array(4),
+  },
+};
 
 function createTerrain() {
   const data = new Uint16Array(WIDE * DEEP * 4);
@@ -87,7 +109,7 @@ function createTerrain() {
   );
   picture.minFilter = picture.magFilter = T.LinearFilter;
   const box = new T.Vector4();
-  let stage: Stage = getStage("lava"),
+  let stage = NOWHERE,
     config: Config | null = null,
     outer = 0,
     inner = 0;
@@ -242,6 +264,18 @@ function createTerrain() {
         }
       }
       return sight;
+    },
+    /** Metres to the first solid that is too tall for the slope `most`. The cheap part of `view`. */
+    free(x: number, eye: number, z: number, dx: number, dz: number, reach: number, most: number) {
+      let free = Infinity;
+      if (self.round) return free;
+      for (const s of stage.solids) {
+        const h = cross(s, 0.8, x, z, dx, dz);
+        if (!h || h.near >= Math.min(reach, free)) continue;
+        const d = Math.max(h.near, 0.1);
+        if (heightAt(stage, s.x, s.z) + s.h + 0.5 - eye > most * d) free = d;
+      }
+      return free;
     },
     /** Moves a point out of any solid it is in or nearly in. */
     pushOut(p: T.Vector3, room: number) {

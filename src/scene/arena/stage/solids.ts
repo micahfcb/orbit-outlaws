@@ -360,25 +360,33 @@ const crystal: Draw = ({ kit, look, s, rand, put }) => {
   }
 };
 const rock: Draw = ({ kit, look, s, rand, put }) => {
-  // Fused boulders: a wide foot that fills the solid, and a crown that leans
+  // A crown of broken slabs that lean out of a wide foot, with ore glowing in the middle
   const r = s.hx,
     { h } = s;
   const layer = (k: number, y: number, wob: number, turn: number) =>
-    Kit.ring(12, (i) => r * k * (1 - wob * (((i * 5) % 7) / 7)), y, turn);
-  kit.paint({ color: look.rock, color2: look.rock2, y0: -0.2, y1: h, crack: 0.35, gloss: 0.15 });
-  kit.loft([layer(1, SKIRT, 0, 0), layer(1, h * 0.16, 0.06, 0.03), layer(0.96, h * 0.42, 0.16, 0.1), layer(0.78, h * 0.68, 0.24, 0.2), layer(0.46, h * 0.9, 0.3, 0.3), layer(0.16, h, 0.2, 0.36)]);
-  for (let i = 0; i < 5; i++) {
-    const a = (i / 5) * TAU + rand(),
-      k = 0.2 + rand() * 0.16;
-    put([Math.sin(a) * r * (0.94 - k), h * 0.05, Math.cos(a) * r * (0.94 - k), rand() * 6], () => kit.rock([r * k, r * k * 1.1, r * k], 1, rand, 0.2));
+    Kit.ring(11, (i) => r * k * (1 - wob * (((i * 5) % 7) / 7)), y, turn);
+  const stone = { color: look.rock, color2: look.rock2, gloss: 0.15 };
+  kit.paint({ ...stone, y0: -0.2, y1: h * 0.5, crack: 0.8 });
+  kit.loft([layer(1, SKIRT, 0, 0), layer(1, h * 0.14, 0, 0), layer(0.95, h * 0.24, 0.12, 0.05), layer(0.62, h * 0.36, 0.2, 0.12)]);
+  const slabs = 7;
+  for (let i = 0; i < slabs; i++) {
+    const a = ((i + rand() * 0.4) / slabs) * TAU,
+      tall = h * (i % 3 === 0 ? 1.05 : 0.55 + rand() * 0.25),
+      w = r * (0.24 + rand() * 0.07),
+      cut = tall * (0.14 + rand() * 0.16);
+    kit.paint({ ...stone, y0: 0, y1: tall, crack: 0.45 });
+    put([Math.sin(a) * r * 0.68, h * 0.08, Math.cos(a) * r * 0.68, a, 1, -0.12 - rand() * 0.14], () => {
+      const ring = (k: number, y: number, slope = 0) =>
+        Kit.ring(6, (n) => w * k * (n % 2 ? 1 : 0.84), y, 0.4).map(([x, , z]): [number, number, number] => [x, y + z * slope, z]);
+      kit.loft([ring(1.05, 0), ring(1.12, tall * 0.35), ring(0.94, tall - cut, 0.5), ring(0.7, tall, 0.75)]);
+    });
   }
-  // Ore that catches the eye
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 5; i++) {
     const a = i * 2.4 + 0.4,
-      y = h * (0.3 + 0.1 * i),
-      d = r * (0.9 - i * 0.12);
-    kit.paint({ color: look.accent, color2: 0xffffff, y0: 0, y1: 1.4, clear: 0.9, gloss: 1, glow: 0.35 });
-    put([Math.sin(a) * d, y, Math.cos(a) * d, a, 1, 0.75], () => kit.crystal(0.7 + rand() * 0.6, 0.2, rand, 5));
+      d = i ? r * 0.34 : 0,
+      tall = h * (i ? 0.6 + 0.25 * rand() : 1.05);
+    kit.paint({ color: look.accent, color2: 0xffffff, y0: 0, y1: tall * 1.3, clear: 1, gloss: 1, glow: 0.45 });
+    put([Math.sin(a) * d, h * 0.3, Math.cos(a) * d, a, 1, i ? 0.3 : 0], () => kit.crystal(tall, r * (i ? 0.16 : 0.24), rand, 5));
   }
 };
 const cottage: Draw = ({ kit, look, s, n, rand, put }) => {

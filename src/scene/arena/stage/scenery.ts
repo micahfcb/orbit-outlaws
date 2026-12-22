@@ -151,6 +151,7 @@ export function* buildScenery(
       kit.place(
         at(o.x, o.y * 0.8 - (set.sink ?? 0) - rand() * 1.5, o.z, a + Math.PI + (rand() - 0.5) * 0.5),
       );
+      kit.detail(k && i % 3 === 2 ? "fine" : "all");
       if (set.island) S.island(kit, look, rand, h * set.island);
       set.draw(kit, look, rand, h);
       yield;
@@ -175,7 +176,7 @@ export function* buildScenery(
     const a = Math.atan2(b.x - cx, b.z - cz),
       h = Math.min(b.d * 0.8, 9);
     const kit = kitAt(a);
-    kit.place(at(b.x, near(b.x, b.z).y * 0.8 - 3.5 - rand() * 2, b.z, rand() * TAU));
+    kit.detail("all").place(at(b.x, near(b.x, b.z).y * 0.8 - 3.5 - rand() * 2, b.z, rand() * TAU));
     S.island(kit, look, rand, h * 0.62);
     small.draw(kit, look, rand, h);
     yield;
@@ -202,7 +203,7 @@ export function* buildScenery(
     };
     for (let i = 0; i < steps; i += 4) {
       const kit = kitAt(((i + 2) / steps) * TAU);
-      kit.place(at(0, 0, 0));
+      kit.detail("all").place(at(0, 0, 0));
       const run = (o: number, up: number) => Array.from({ length: 5 }, (_, k) => point(i + k, o, up));
       kit.paint({ color: look.rock, color2: look.rock2, y0: 0, y1: 10, gloss: 1 });
       kit.tube(run(-1.1, 0), 0.2, 4).tube(run(1.1, 0.35), 0.2, 4);
@@ -222,7 +223,7 @@ export function* buildScenery(
       kit = kitAt(a);
     const y = i % 4 === 0 ? S.between(rand, 2, 11) : S.between(rand, -13, -2.5);
     const s = i % 4 === 0 ? S.between(rand, 0.4, 1.1) : S.between(rand, 0.8, 2.8);
-    kit.place(at(o.x, y, o.z, rand() * 6)).move(o.x, y, FIX.float, o.z);
+    kit.detail(i % 4 === 0 ? "all" : "fine").place(at(o.x, y, o.z, rand() * 6)).move(o.x, y, FIX.float, o.z);
     kit.paint({ color: look.rock, color2: look.rock2, y0: -1, y1: 1, crack: 0.8, clear: icy ? 0.6 : 0, gloss: icy ? 0.8 : 0.2 });
     if (arena === "crumble" || arena === "reactor" || arena === "core") kit.box(s * 1.7, s * 0.5, s * 1.4, s * 0.12);
     else kit.rock([s, s * 0.75, s * 0.85], 1, rand, 0.25);

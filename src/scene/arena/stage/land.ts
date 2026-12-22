@@ -10,6 +10,8 @@ import { random } from "../../paint";
 
 /** A vertical difference above this between two grid points may be a ledge. */
 const JUMP = 0.35;
+/** Steeper than any ramp or hill, per metre: a small crease where a ledge runs out. It is painted as level. */
+const CREASE = 0.27;
 /** Distances further than this do not matter to any pattern. */
 const FAR = 12;
 
@@ -453,6 +455,7 @@ export function* survey(
         n = -step(i, -nx);
       gx[i] = e === e ? (w === w ? (e + w) / 2 : e) : w === w ? w : 0;
       gz[i] = s === s ? (n === n ? (s + n) / 2 : s) : n === n ? n : 0;
+      if ([e, w, s, n].some((d) => Math.abs(d) > CREASE)) gx[i] = gz[i] = 0;
       let bend = 0;
       for (const o of [2, -2, 2 * nx, -2 * nx]) {
         const d = h[i + o] - h[i];
@@ -1028,8 +1031,9 @@ export function* survey(
           Math.abs(gx[i]) + Math.abs(gz[i]) < 0.03 && Math.abs(crest[i]) > 0.05;
         // A sign lies on level floor or right on top. Half on a slope it would look broken.
         const r = Math.round(Math.min(6.5, room * 0.75)),
-          round = [r, -r, r * nx, -r * nx].map((o) => Math.abs(h[i + o] - h[i]));
-        if (!top && Math.max(...round) > 0.12) continue;
+          d = Math.round(r * 0.7),
+          round = [r, r * nx, d + d * nx, d - d * nx].flatMap((o) => [h[i + o] - h[i], h[i - o] - h[i]]);
+        if (!top && Math.max(...round.map(Math.abs)) > 0.05) continue;
         list.push({
           x: px(i),
           z: pz(i),

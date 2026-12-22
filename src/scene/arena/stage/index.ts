@@ -6,7 +6,7 @@ import type { Part, PartContext, PartFrame, View } from "../../contract";
 import { battleSun } from "../../light";
 import { SKIES } from "../../skies";
 import { createMotes } from "../air";
-import { Kit } from "../kit";
+import { drawFor, Kit } from "../kit";
 import { LOOKS } from "../looks";
 import { applyLook } from "../shared";
 import { createSurfaceBaker } from "../surface";
@@ -280,6 +280,7 @@ export function createStagePart(context: PartContext): Part {
         fine.uniforms.uEnv.value = context.environment();
       }
       const rich = quality.tier === "high";
+      for (const m of [body, blocks, ...scenery]) drawFor(m.geometry, isLow);
       body.material = shards.material = rich ? bodyFine : bodyLow;
       const x = poses[focus * 3],
         z = poses[focus * 3 + 1];

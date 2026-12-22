@@ -203,4 +203,4 @@ No stage is a plain circle any more. Each of the twelve has its own outline, ter
 - A stage has outlines (outer and pits), a height grid, ledges, solids, pads, lanes, eight fair starts and, on some, phases of floor that fall. One height per point: no road over another road.
 - Cars follow hills, drop from ledges with a soft landing, bounce off solids without damage, and ram a little harder out of a drop or down a hill.
 - Main routes are at least 18 m wide, slopes at most 18 degrees, and the floor warns for 6 s before it falls.
-- `tests/stages.test.ts` checks every stage for these rules. `dev/stages.ts` draws the overhead maps.
+- `tests/stages.test.ts` checks every stage for these rules. The test page `dev/stage.html` shows any stage from any place.

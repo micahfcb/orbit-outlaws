@@ -13,10 +13,10 @@ import { FALL, type StageUniforms } from "./shared";
  * on top and covers few pixels: light and shadow of the cars, and explosion light.
  * These programs are the same in every arena.
  */
-const WIDTH = 2048,
-  HEIGHT = 1536;
+/** Points of the picture. They are shared out over the shape of the stage: about 5 cm each. */
+const AREA = 5.5e6;
 /** The picture is painted in strips, one per pause, so no frame carries it all. */
-const STRIPS = 8;
+const STRIPS = 14;
 
 const FLOOR_VERTEX = /* glsl */ `
 #include <common>
@@ -166,7 +166,7 @@ export function createLowFloor(
 ) {
   // three.js then uses the programs of the visible canvas: film curve and sRGB numbers.
   const target = Object.assign(
-    new T.WebGLRenderTarget(WIDTH, HEIGHT, {
+    new T.WebGLRenderTarget(1, 1, {
       colorSpace: T.SRGBColorSpace,
       minFilter: T.LinearMipmapLinearFilter,
       magFilter: T.LinearFilter,
@@ -236,12 +236,17 @@ export function createLowFloor(
     ) {
       const mine = ++job,
         b = land.stage.bounds,
-        room = 0.6;
+        room = 0.6,
+        wide = b.maxX - b.minX + room * 2,
+        deep = b.maxZ - b.minZ + room * 2,
+        scale = Math.min(Math.sqrt(AREA / (wide * deep)), 4096 / Math.max(wide, deep)),
+        height = Math.round(deep * scale);
+      target.setSize(Math.round(wide * scale), height);
       map.value.set(
         b.minX - room,
         b.minZ - room,
-        1 / (b.maxX - b.minX + room * 2),
-        1 / (b.maxZ - b.minZ + room * 2),
+        1 / wide,
+        1 / deep,
       );
       sheen.value.setHex(look.sheen).multiplyScalar(0.6 * look.reflect);
       painting?.dispose();
@@ -269,7 +274,8 @@ export function createLowFloor(
         m.uniforms.uEnv.value = environment();
         target.texture.generateMipmaps = i === STRIPS - 1;
         target.scissorTest = true;
-        target.scissor.set(0, (i * HEIGHT) / STRIPS, WIDTH, HEIGHT / STRIPS);
+        const from = Math.floor((i * height) / STRIPS);
+        target.scissor.set(0, from, target.width, Math.floor(((i + 1) * height) / STRIPS) - from);
         into(() => renderer.render(easel, eye));
         target.scissorTest = false;
         await pause();

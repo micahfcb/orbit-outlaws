@@ -131,12 +131,12 @@ export function settleHeights(game: Game, stage: Stage) {
       c.y = Math.min(floor, before + 0.15);
       h.vy = clamp((c.y - before) / DT, -9, 9);
     }
-    h.high = Math.max(c.y, h.high - 1.2 * DT);
+    h.high = Math.max(c.y, h.high - DT);
   }
 }
 
 /** How much force a car brings from a hill or a drop, 0 to 1. */
 export const diveOf = (c: Car, h: Hidden) =>
-  clamp((h.high - c.y - 0.5) / 2, 0, 1);
+  clamp((h.high - c.y - 0.4) / 1.6, 0, 1);
 /** Higher or lower than this, two cars do not touch. */
 export const apart = (a: Car, b: Car) => Math.abs(a.y - b.y) > 1.4;

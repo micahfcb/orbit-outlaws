@@ -47,6 +47,8 @@ export const eclipse: Layout = {
       round(...at(345, 50), 2.4, 4, "rock"),
     ]),
   ],
+  // The moon shot: over either bridge to the small moon.
+  pads: twice("topBottom", [{ x: 4, z: -19, hx: 4, hz: 3, a: 1.92 }]),
   lanes: [
     [
       at(270, 42),

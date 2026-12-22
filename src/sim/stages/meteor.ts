@@ -36,6 +36,8 @@ export const meteor: Layout = {
       round(-37, -3, 2.6, 3, "rock"),
     ]),
   ],
+  // Down into a bowl, over the dune behind it.
+  pads: twice("leftRight", [{ x: -29, z: 8, hx: 4.5, hz: 3, a: 0.05 }]),
   lanes: [
     [
       [0, -22],

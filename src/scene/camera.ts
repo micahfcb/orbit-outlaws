@@ -18,6 +18,10 @@ const EYE = 0.6;
 const STEEP = 1.25;
 /** Below this distance to a building the camera also looks for a free side. */
 const TIGHT = 6;
+/** The chase view stays at least this far from the car, if need be upward. */
+const NEAREST = 7.6;
+/** Directions, in radians beside the view, in which the camera feels for buildings. */
+const FEELERS = [0, 0.1, -0.1, 0.22, -0.22, 0.38, -0.38, 0.6, -0.6];
 /** World seconds into the outro. The panel comes after 2.6 s, of which up to 0.85 s run at 0.3x. */
 const PANEL_SOON = 1.7;
 
@@ -474,9 +478,19 @@ export function createCameraRig() {
         }
       }
     }
-    aside = ease(aside, swing, swing ? 5 : 1.6, dt);
-    room = ease(room, Math.min(free - 0.2, back + 4), free < room ? 12 : 2.5, dt);
+    // A steady walk round the car, never a leap.
+    aside += clamp(ease(aside, swing, swing ? 5 : 1.6, dt) - aside, -2.4 * dt, 2.4 * dt);
     a += aside;
+    // The room there really is. Rays to both sides see a corner before the view gets there, so the
+    // camera comes closer at a steady speed and is never pushed round to the other side.
+    free = Infinity;
+    for (const near of FEELERS)
+      free = Math.min(
+        free,
+        terrain.free(x, eye, z, -Math.sin(a + near), Math.cos(a + near), back + 2, STEEP) +
+          Math.abs(near) * 9,
+      );
+    room = ease(room, Math.min(free - 0.2, back + 4), free < room ? 9 : 2.5, dt);
     const slope = (up - EYE) / back;
     over = ease(over, Math.max(0, climb - slope), climb - slope > over ? 7 : 4, dt);
     if (over > 0.001) {
@@ -486,9 +500,13 @@ export function createCameraRig() {
       up = EYE + reachOut * Math.sin(angle);
     }
     if (room < back) {
-      const near = Math.max(room, 2.8);
+      const near = Math.max(room, 1);
       // Closer, but not as low: half of the height stays, so the road ahead stays in the picture.
-      up = Math.min(EYE + near * STEEP, EYE + (up - EYE) * (0.5 + (0.5 * near) / back));
+      // Right in front of a building the view goes up, or the car would fill the screen.
+      up = Math.max(
+        Math.min(EYE + near * STEEP, EYE + (up - EYE) * (0.5 + (0.5 * near) / back)),
+        EYE + Math.sqrt(Math.max(0, NEAREST * NEAREST - near * near)),
+      );
       back = near;
     }
     camera.fov =
