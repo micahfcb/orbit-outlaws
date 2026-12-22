@@ -18,6 +18,7 @@ function setup(
     rendered: [] as { view: string; focus: number; dt: number }[],
     steps: 0,
     renderFails: 0,
+    floor: { fallen: 0, warning: 0 },
   };
   const sim: Sim = {
     createGame: (config) => ({
@@ -54,7 +55,7 @@ function setup(
       game.events = [];
       world.script(game);
     },
-    floorState: () => ({ fallen: 0, warning: 0 }),
+    floorState: () => world.floor,
   };
   const silent = new Proxy({}, { get: () => () => {} }) as MatchAudio;
   const prefs = createPrefs({
@@ -283,4 +284,59 @@ test("a drop is cheered once, and a drop that ends in a ram gets the bigger joy"
   };
   run(1);
   assert.deepEqual(joys, [false, true]);
+});
+
+test("jump cheers stay special: they rest in between and stop after four", async () => {
+  const { match, run, start } = setup(
+    { arena: "crumble" },
+    undefined,
+    getStage,
+  );
+  await start();
+  const at: number[] = [],
+    game = match.round.current,
+    me = game.cars[0];
+  match.onSignal((s) => s.kind === "jump" && at.push(game.time));
+  Object.assign(me, { x: 0, z: 40, y: 0 });
+  for (let i = 0; i < 30; i++) {
+    me.y = 3;
+    run(0.05);
+    me.air = true;
+    run(0.2);
+    me.air = false;
+    me.y = 0;
+    run(2.75);
+  }
+  assert.equal(at.length, 4);
+  for (let i = 1; i < 4; i++) assert.ok(at[i] - at[i - 1] >= 8);
+});
+test("the falling floor card shows for a moment, and longer for a child on that part", async () => {
+  const stage = getStage("crumble"),
+    { grid: g } = stage;
+  const spot = (phase: number) => {
+    for (let i = 0; i < g.phase.length; i++)
+      if (g.phase[i] === phase && g.edge[i] > 4)
+        return {
+          x: g.x0 + (i % g.nx) * g.step,
+          z: g.z0 + Math.floor(i / g.nx) * g.step,
+        };
+    throw new Error("no such part");
+  };
+  for (const [phase, still] of [
+    [0, false],
+    [1, true],
+  ] as const) {
+    const { world, match, run, start } = setup(
+      { arena: "crumble" },
+      undefined,
+      getStage,
+    );
+    await start();
+    Object.assign(match.round.current.cars[0], spot(phase));
+    world.floor.warning = 1;
+    run(1);
+    assert.equal(match.hud().crumbling, true);
+    run(4);
+    assert.equal(match.hud().crumbling, still, `part ${phase}`);
+  }
 });

@@ -15,7 +15,7 @@ function finish(stage: Stage) {
   const level = levelOf(stage.arena);
   cards.set(stage.arena, {
     picture: paintCard(stage, level),
-    traits: traitsOf(stage, level.traits.includes("slippery")),
+    traits: traitsOf(stage, !!level.slippery),
   });
   for (const listener of [...listeners]) listener();
 }

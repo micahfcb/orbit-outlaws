@@ -384,6 +384,7 @@ export function createMatch(deps: {
     if (car.id !== 0) return;
     if (kind === "leap") coach.done("jump");
     if (kind === "land" && size >= JUMP && car.hp > 0) {
+      coach.done("jump");
       landed = round.current.time;
       cheer = true;
     }

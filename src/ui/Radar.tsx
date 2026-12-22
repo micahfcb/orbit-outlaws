@@ -108,6 +108,28 @@ function ring(
   c.lineWidth = width;
   c.stroke();
 }
+/** More than this many metres higher or lower, a rival cannot be rammed. */
+const LEVEL = 1.4,
+  /** Radar units. About 26 m: farther rivals need no mark yet. */
+  NEARBY = 45;
+/** A small roof over a rival on a higher floor, or a small V under one on a lower floor. */
+function levelMark(
+  c: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  up: 1 | -1,
+) {
+  c.beginPath();
+  c.moveTo(x - 7, y - up * 11);
+  c.lineTo(x, y - up * 17);
+  c.lineTo(x + 7, y - up * 11);
+  c.strokeStyle = INK;
+  c.lineWidth = 7;
+  c.stroke();
+  c.strokeStyle = WHITE;
+  c.lineWidth = 3.2;
+  c.stroke();
+}
 const spot = { x: 0, y: 0 };
 const blink = matchMedia("(prefers-reduced-motion: reduce)");
 function drawStage(
@@ -196,6 +218,11 @@ function draw(
     c.fill();
     c.stroke();
     c.restore();
+    if (!friend && d < NEARBY && car.hp > 0) {
+      const rise = match.heights[car.id] - match.heights[id];
+      if (Math.abs(rise) > LEVEL)
+        levelMark(c, 80 + dx, 80 + dy, rise > 0 ? 1 : -1);
+    }
     if (hit.left > 0 && hit.id === car.id) {
       c.beginPath();
       c.arc(80 + dx * pull, 80 + dy * pull, 11, 0, Math.PI * 2);
@@ -206,16 +233,16 @@ function draw(
   }
   if (hit.left > 0) hit.left--;
   c.beginPath();
-  c.moveTo(80, 67);
-  c.lineTo(90, 91);
-  c.lineTo(80, 86);
-  c.lineTo(70, 91);
+  c.moveTo(80, 65);
+  c.lineTo(92, 93);
+  c.lineTo(80, 87);
+  c.lineTo(68, 93);
   c.closePath();
   c.fillStyle = WHITE;
   c.strokeStyle = INK;
-  c.lineWidth = 2.5;
-  c.fill();
+  c.lineWidth = 7;
   c.stroke();
+  c.fill();
   c.restore();
   ring(c, 76, "#444d70", 3);
 }

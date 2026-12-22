@@ -86,3 +86,30 @@ test("the stage hints show once each, after the controls are known", () => {
   assert.ok(shown > 150 && shown < 220, `${shown} frames`);
   assert.deepEqual(learned, ["cover"]);
 });
+
+test("a stage hint that another lesson interrupts does not come back", () => {
+  const stage = getStage("meteor"),
+    block = stage.solids[0],
+    me = {
+      x: block.x + 9,
+      z: block.z,
+      y: 0,
+      a: 0,
+      hp: 100,
+      freeze: 0,
+      fuel: 0,
+    };
+  const game = {
+    time: 9,
+    cars: [{ ...me, power: null }],
+  } as unknown as Game;
+  const coach = createCoach(["steer", "rear", "turbo"], () => {}, stage);
+  const seen: string[] = [];
+  for (let i = 0; i < 900; i++) {
+    if (i === 60) game.cars[0].power = "shield";
+    const cue = coach.update(game, 0, true, 1 / 60) ?? "-";
+    if (cue !== seen.at(-1)) seen.push(cue);
+  }
+  assert.equal(seen.filter((c) => c === "cover").length, 1, seen.join());
+  assert.ok(seen.includes("power"));
+});

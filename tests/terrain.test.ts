@@ -111,10 +111,7 @@ test("the crest of a hill makes no leap, and without a stage nothing happens", (
 });
 test("every stage says what is special about it in one to three pictures", () => {
   const traits = Object.fromEntries(
-    levels.map((l) => [
-      l.id,
-      traitsOf(getStage(l.id), l.traits.includes("slippery")),
-    ]),
+    levels.map((l) => [l.id, traitsOf(getStage(l.id), !!l.slippery)]),
   );
   for (const [arena, t] of Object.entries(traits))
     assert.ok(t.length >= 1 && t.length <= 3, `${arena} has ${t.length}`);
