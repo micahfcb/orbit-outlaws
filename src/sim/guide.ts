@@ -5,7 +5,7 @@
 import { groundOf, towardRoom, type Ground } from "./ground.ts";
 import { clamp, facing, lerp } from "./maths.ts";
 import { edgeRisk, openWay, rescue, steerTo, wayOff } from "./pilot.ts";
-import { challengeOf, CURB, SHOVE_DECAY } from "./rules.ts";
+import { challengeOf, CURB, LEVELS, SHOVE_DECAY } from "./rules.ts";
 import type { Grid } from "./stage.ts";
 import { blend } from "./stages/build.ts";
 import { stateOf } from "./state.ts";
@@ -80,7 +80,8 @@ function ownDoing(
       car.x + h.kickX / SHOVE_DECAY,
       car.z + h.kickZ / SHOVE_DECAY,
     );
-    own = clamp(left / 2 + 0.5, 0, 1);
+    const { brace = 0 } = LEVELS[game.config.arena];
+    own = clamp((left + brace) / 2 + 0.5, 0, 1);
   }
   if (game.time - h.pulledAt > 0.3) return own;
   // A pull only explains a fall over the edge it points to.
@@ -90,7 +91,7 @@ function ownDoing(
 }
 
 const best = { room: 0, away: 1 };
-/** The better one of a way round to the left and one to the right. */
+/** The better one of a way round to the left and one to the right, or the `wanted` one. */
 function wayOut(
   game: Game,
   car: Car,
@@ -98,6 +99,7 @@ function wayOut(
   edge: Float32Array,
   steer: number,
   thrust: number,
+  wanted = 0,
 ) {
   const hidden = stateOf(game).cars[car.id];
   const look = (side: number) =>
@@ -105,7 +107,12 @@ function wayOut(
   const { room: left, side } = look(-1),
     { room: right } = look(1);
   best.room = Math.max(left, right);
-  if (Math.abs(left - right) > 0.5) best.away = left > right ? -1 : 1;
+  // The way off a falling part comes first, as long as there is room for the turn.
+  const there = wanted < 0 ? left : right;
+  if (wanted && there > CURB.margin + 1) {
+    best.room = there;
+    best.away = wanted;
+  } else if (Math.abs(left - right) > 0.5) best.away = left > right ? -1 : 1;
   // Both are equal. Away from the nearest edge, or with the nose at it, as the driver likes.
   else if (Math.abs(side) > 0.45) best.away = Math.sign(side);
   else if (hidden.guide) best.away = hidden.guide;
@@ -130,16 +137,17 @@ function curb(
   // On a part that is about to fall, the curb shows the way off it.
   const off = wayOff(car, ground);
   if (off) steer = steerTo(car, off.x, off.z);
+  const wanted = off ? Math.sign(steer) : 0;
   const { edge } = off ? ground.now : ground.next;
   const view = hidden.curb;
   if (game.time >= view.until || game.time < view.until - 0.2) {
     view.thrust = 1;
     if (car.boosting) {
-      const { room } = wayOut(game, car, grid, edge, steer, 1);
+      const { room } = wayOut(game, car, grid, edge, steer, 1, wanted);
       view.thrust = clamp((room - CURB.margin) / CURB.soft, 0, 1);
     }
     const share = lerp(1, view.thrust, strength);
-    const { room, away } = wayOut(game, car, grid, edge, steer, share);
+    const { room, away } = wayOut(game, car, grid, edge, steer, share, wanted);
     view.room = room;
     view.away = away;
     // Far from trouble a look now and then is enough.

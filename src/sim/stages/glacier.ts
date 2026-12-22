@@ -15,13 +15,13 @@ const ground: Height = (x, z) => (z < 0 ? upper(x, z) : lower(x, z));
 const S: Point[] = [
   [46, -43],
   [-34, -43],
-  [-56, -33],
-  [-56, -21.5],
+  [-54, -33],
+  [-54, -21.5],
   [-56, -10],
   [-34, 0],
   [34, 0],
   [56, 10],
-  [56, 21.5],
+  [54, 21.5],
   [56, 33],
   [34, 43],
   [-46, 43],
@@ -30,7 +30,7 @@ export const glacier: Layout = {
   arena: "glacier",
   floor: melt(
     7,
-    road(S, [13, 13, 17.5, 18, 17.5, 13, 13, 17.5, 18, 17.5, 13, 13]),
+    road(S, [13, 13, 18, 20, 18, 13, 13, 18, 20, 18, 13, 13]),
     disc(47, -43, 17),
     disc(-47, 43, 17),
     box(22, -21.5, 8, 14),
@@ -38,8 +38,8 @@ export const glacier: Layout = {
   ),
   ground,
   regions: [
-    { shape: box(-75, -37, 20, 15), height: () => TOP },
-    { shape: box(75, 6, 20, 15), height: () => MIDDLE },
+    { shape: box(-75, -37, 24, 15), height: () => TOP },
+    { shape: box(75, 6, 24, 15), height: () => MIDDLE },
   ],
   solids: [
     round(0, 0, 3, 5, "ice"),
@@ -48,10 +48,12 @@ export const glacier: Layout = {
       round(48, -44, 3, 6, "ice"),
     ]),
   ],
-  // Off the jump on the outside of each bend, always downhill.
+  // Along the straight to the outside of each bend, and there off the jump, downhill.
   pads: [
-    { x: -64, z: -32, hx: 4.5, hz: 3, a: 2.5 },
-    { x: 64, z: 11, hx: 4.5, hz: 3, a: -2.5 },
+    { x: -31, z: -42, hx: 3.5, hz: 3, a: -1.5 },
+    { x: 30, z: 4, hx: 3.5, hz: 3, a: 1.6 },
+    { x: -62, z: -32, hx: 5.5, hz: 3, a: 2.5 },
+    { x: 62, z: 11, hx: 5.5, hz: 3, a: -2.5 },
   ],
   lanes: [
     [

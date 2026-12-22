@@ -231,7 +231,8 @@ export function measure(arena: Arena) {
     const name = `${s.style} at ${Math.round(s.x)}, ${Math.round(s.z)}`;
     const rim = rimOf(s);
     const edge = Math.min(...rim.map(([x, z]) => edgeOf(g.edge, x, z)));
-    say(edge >= 7.6, `${name}: ${edge.toFixed(1)} m to the edge`);
+    // Clear of the edge, or right on it as a rail.
+    say(edge >= 7.6 || edge < 0.3, `${name}: ${edge.toFixed(1)} m to the edge`);
     const ledge = Math.min(...rim.map(([x, z]) => near(ledgePoints, x, z)));
     say(ledge >= 7.6, `${name}: ${ledge.toFixed(1)} m to a ledge`);
     for (const o of solids.slice(k + 1)) {

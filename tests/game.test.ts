@@ -878,7 +878,7 @@ test("a shove, a shockwave or a magnet still takes the player over the edge at c
 
 test("a new driver gets a breather after a hit", () => {
   let hits = 0;
-  for (let seed = 0; seed < 48; seed++) {
+  for (let seed = 0; seed < 144; seed++) {
     const arena = ARENAS[seed % 12]!;
     const g = createGame({
       arena,
@@ -899,7 +899,7 @@ test("a new driver gets a breather after a hit", () => {
       }
     }
   }
-  assert.ok(hits <= 4, `${hits} quick second hits in 48 rounds`);
+  assert.ok(hits <= 12, `${hits} quick second hits in 144 rounds`);
 });
 
 test("challenge changes drivers, never speed or damage", () => {

@@ -12,7 +12,7 @@ export const crumble: Layout = {
   floor: melt(
     6,
     box(-20, -30, 50, 21, 0, 2),
-    box(0, 0, 31, 50, 0, 2),
+    box(0, 0, 34, 50, 0, 2),
     box(20, 30, 50, 21, 0, 2),
   ),
   ground: flat,
@@ -22,7 +22,11 @@ export const crumble: Layout = {
   ]),
   solids: [
     block(0, 0, 2.5, 2.5, 0, 9, "crane"),
-    ...twice("turn", [block(-52, -30, 2.6, 6, 0, 3, "container")]),
+    ...twice("turn", [
+      block(-52, -30, 2.6, 6, 0, 3, "container"),
+      block(33.1, -16.5, 1.5, 4.5, 0, 3, "container"),
+      block(33, -7.5, 1.5, 4.5, 0, 3, "container"),
+    ]),
   ],
   lanes: [
     [
@@ -60,9 +64,9 @@ export const crumble: Layout = {
     start(-22, 4, -21, 40),
   ]),
   falls: [
-    pair(-80, -30, 22, 27),
-    pair(-52, -30, 6.01, 27),
-    pair(-23, -48, 23.01, 10),
-    pair(20, -48, 20, 10),
+    pair(-80, -30, 21, 27),
+    pair(-57, -30, 2.01, 27),
+    pair(-27.5, -54, 27.51, 10),
+    pair(20, -54, 20, 10),
   ],
 };

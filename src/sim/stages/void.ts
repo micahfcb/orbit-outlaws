@@ -1,13 +1,21 @@
 /** Void Collapse: five broken slabs whirl round a tower, two high, two low, one level. */
 import type { Point } from "../stage.ts";
 import { ease, flat, type Region } from "./height.ts";
-import { DEG, polar, round, start, turned, type Layout } from "./layout.ts";
+import {
+  block,
+  DEG,
+  polar,
+  round,
+  start,
+  turned,
+  type Layout,
+} from "./layout.ts";
 import {
   box,
   cut,
+  disc,
   join,
   melt,
-  polygon,
   road,
   sector,
   type Shape,
@@ -28,35 +36,28 @@ const bridge = (i: number, half = 7.8) =>
   road([p(i, 56, 8), p(i + 1, 54, -8)], half);
 const wide = (i: number) => bridge(i, 14);
 
-/** Half of the near end of a high or low slab is a ramp, the other half stays a step. */
-const ramp = (y: number, i: number, side: number): Region => ({
-  shape: box(...p(i, 33, side), 7.3, 8, i * 72 * DEG),
+/** The near end of a slab slopes to the plaza over a width of 2 * `half`. */
+const ramp = (y: number, i: number, side: number, half: number): Region => ({
+  shape: box(...p(i, 33, side), half, 8, i * 72 * DEG),
   height: (x, z) => {
     const [ux, uz] = polar(i * 72, 1);
     return y * ease((x * ux + z * uz - 25) / 15);
   },
 });
 /** Slab i and the next one with their bridge, at their own height. */
-const pair = (y: number, i: number): Region[] => [
-  {
-    shape: join(slab(i, 25, 80, 17), bridge(i), slab(i + 1, 25, 80, 17)),
-    height: () => y,
-  },
-  ramp(y, i, -7),
-  ramp(y, i + 1, 7),
-];
-const pentagon = polygon(
-  [0, 1, 2, 3, 4].map((i) => polar(36 + i * 72, 27)),
-  3,
-);
+const pair = (i: number): Shape =>
+  join(slab(i, 25, 80, 17), bridge(i), slab(i + 1, 25, 80, 17));
+/** Closes the corner between the two high slabs, where cars slid along the step into a hole. */
+const corner = disc(...polar(108, 41), 14);
+const plaza = disc(0, 0, 30);
 const piece = (i: number) =>
-  cut(0, sector(0, 0, i * 72 - 29, i * 72 + 43), pentagon);
+  cut(0, sector(0, 0, i * 72 - 29, i * 72 + 43), plaza);
 
 export const voidStage = turned(20, {
   arena: "void",
   floor: melt(
     4,
-    pentagon,
+    plaza,
     slab(0, 0, 64),
     slab(1, 0, 65),
     slab(2, 0, 65),
@@ -64,9 +65,19 @@ export const voidStage = turned(20, {
     slab(4, 0, 65),
     bridge(1),
     bridge(3),
+    corner,
   ),
   ground: flat,
-  regions: [...pair(HIGH, 1), ...pair(LOW, 3)],
+  regions: [
+    // The high pair keeps a step to jump off beside each ramp.
+    { shape: join(pair(1), corner), height: () => HIGH },
+    ramp(HIGH, 1, -9, 9.5),
+    ramp(HIGH, 2, 9, 9.5),
+    // The low pair is all ramp, so that nobody is trapped below when it falls.
+    { shape: pair(3), height: () => LOW },
+    ramp(LOW, 3, 0, 19),
+    ramp(LOW, 4, 0, 19),
+  ],
   solids: [round(0, 0, 5, 14, "tower")],
   lanes: [
     [
