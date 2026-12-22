@@ -2,8 +2,10 @@
 import {
   AIR_GRIP,
   DT,
+  FROZEN_SLIDE,
   GRAVITY,
   LEVELS,
+  roughness,
   SHOVE_DECAY,
   SLOPE,
   SPEED,
@@ -105,8 +107,10 @@ export function drive(
   c.x = body.x;
   c.z = body.z;
   if (stopped) {
-    c.vx *= 0.86;
-    c.vz *= 0.86;
+    // A frozen car stands, but a shove still sends it sliding. Not so for a new driver.
+    const slide = FROZEN_SLIDE * (c.id === 0 ? roughness(game.config) : 1);
+    c.vx = lerp(c.vx, h.kickX, 0.14) - h.kickX * 0.14 * (1 - slide);
+    c.vz = lerp(c.vz, h.kickZ, 0.14) - h.kickZ * 0.14 * (1 - slide);
   }
 }
 

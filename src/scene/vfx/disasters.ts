@@ -2,13 +2,17 @@ import * as T from "three";
 import type { GameEvent } from "../../sim/types";
 import { PALETTE } from "./kit";
 import type { Kit } from "./kit";
+import { knock, LEAD } from "../knock";
 import { terrain } from "../terrain";
 import { base } from "./pool";
 import { CELL, look } from "./sprites";
 import { STREAM } from "./streams";
 
-const BLAST = look({ cell: CELL.star, mode: "pop", size: [0.5, 1], life: 0.2, power: 2.2, color: 0xff5a08, fade: 0xffc21e, additive: 0 });
-const FLASH = look({ cell: CELL.flare, mode: "pop", size: [0.5, 1], life: 0.22, power: 3, color: 0xffe2a0 });
+const BLAST = look({ cell: CELL.star, mode: "back", size: [0.5, 1], life: 0.2, power: 2.2, color: 0xff5a08, fade: 0xffc21e, additive: 0 });
+const FLASH = look({ cell: CELL.flare, mode: "back", size: [0.5, 1], life: 0.22, power: 3, color: 0xffe2a0 });
+const CROWN = look({ cell: CELL.rays, mode: "back", size: [0.6, 1.5], life: 0.42, power: 2, color: 0xffc648 });
+const MEDAL = look({ cell: CELL.star, mode: "back", size: [0.4, 1], life: 0.36, power: 1.9, color: 0xff6a08, fade: 0xffdc3c, additive: 0 });
+const STREAMER = look({ cell: CELL.streak, mode: "streak", size: [0.8, 0.4], vary: 0.3, life: [0.9, 1.5], power: 2.6, color: 0xffd84a, fade: 0xff5a10, drag: 0.7, gravity: 14, floor: true });
 const SPARK = look({ cell: CELL.streak, mode: "streak", size: [0.36, 0.2], vary: 0.5, life: [0.4, 1], power: 2.8, color: 0xffb640, fade: 0xff3d08, drag: 1.5, gravity: 14, floor: true });
 const SMOKE = look({ cell: [CELL.puffA, CELL.puffB], size: [1, 2.9], vary: 0.3, life: [0.7, 1.15], color: 0x8a7ca6, fade: 0x3c3858, power: 0.6, additive: 0, alpha: 0.72, drag: 2.2, gravity: -2.4, spin: 0.12, floor: true });
 const SCORCH = look({ cell: CELL.scorch, mode: "flat", size: [11, 12], life: 9, color: 0x06050c, power: 1, additive: 0, alpha: 0.8 });
@@ -84,13 +88,55 @@ export function createDisasters(kit: Kit) {
       kit.decals.emit(HOT_SPOT, x, 0.05, z);
     }
     kit.lights.flash(x, 1.8, z, PALETTE.orange, 4 * w, 15, 0.9);
+    if (e.sourceId === 0 && !own) knockout(x, z);
+  }
+
+  /** The child finished a rival: gold on top of the blast, and streamers after the car that flies up. */
+  function knockout(x: number, z: number) {
+    base.lead = LEAD;
+    kit.sparks.emit(CROWN, x, 2.4, z, 0, 0, 0, { scale: 10, rot: 0.2 });
+    kit.sparks.emit(MEDAL, x, 2.4, z, 0, 0, 0, { scale: 10, rot: -0.2 });
+    kit.rings.emit(x, 0.08, z, { from: 1.5, to: 17, band: 3.4, life: 0.8, color: PALETTE.gold, power: 1.7, wall: 2, rough: true });
+    kit.rings.emit(x, 0.08, z, { from: 0.8, to: 10, band: 1.6, life: 0.6, color: PALETTE.white, power: 1.4, delay: 0.1 });
+    for (let i = kit.some(22), n = i; i > 0; i--) {
+      const a = (i / n) * 6.28 + Math.random() * 0.2, v = 7 + Math.random() * 7;
+      kit.sparks.emit(STREAMER, x, 1.4, z, Math.sin(a) * v, 9 + Math.random() * 7, Math.cos(a) * v, { tint: i % 3 ? undefined : color });
+    }
+    // Two body plates fly past the lens, one on each side.
+    const { camera } = kit.frame,
+      dx = camera.position.x - x, dz = camera.position.z - z,
+      d = Math.hypot(dx, dz) || 1;
+    if (!kit.reduced)
+      for (const s of [-1, 1])
+        kit.solids.toss(x, 1.2, z, (dx / d) * 15 - (dz / d) * s * 5, 9.5, (dz / d) * 15 + (dx / d) * s * 5, {
+          life: 1.6, size: [0.95, 1.5, 0.2], taper: 0.5, color: s < 0 ? PALETTE.pearl : color, heat: 0.5, drag: 0.4,
+        });
+    kit.lights.flash(x, 3, z, PALETTE.gold, 2.4, 18, 0.9);
+    base.lead = 0;
+  }
+
+  /** Fire and smoke behind a car that a knockout threw into the air. */
+  function comets() {
+    for (const c of kit.frame.game.cars) {
+      const k = knock.cars[c.id];
+      if (k.kind !== "fly" || c.fallen || kit.reduced) continue;
+      const p = kit.anchors[c.id], x = p.x + k.x, z = p.y + k.z;
+      base.y = p.w + k.y;
+      const r = () => Math.random() - 0.5;
+      for (let i = kit.often(70); i > 0; i--)
+        kit.sparks.emit(LICK, x + r(), 0.6 + r(), z + r(), r() * 2, -1, r() * 2, { scale: 1.5 });
+      for (let i = kit.often(40); i > 0; i--)
+        kit.sparks.emit(SPARK, x + r(), 0.7, z + r(), r() * 7, 1 + r() * 6, r() * 7);
+      for (let i = kit.often(26); i > 0; i--)
+        kit.smoke.emit(PLUME, x + r(), 0.6, z + r(), r(), 0.4, r(), { scale: 1.1, alpha: 0.45 });
+    }
   }
 
   /** Thin smoke and embers from a wreck that still drives. */
   function smoulder() {
     const { game, poses, focus } = kit.frame;
     for (const c of game.cars) {
-      if (c.hp > 0 || c.fallen) continue;
+      if (c.hp > 0 || c.fallen || knock.cars[c.id].kind === "fly") continue;
       kit.fromCar(c.id);
       const own = c.id === focus,
         a = poses[c.id * 3 + 2],
@@ -288,6 +334,7 @@ export function createDisasters(kit: Kit) {
       whole = terrain.fallen;
       creak();
       smoulder();
+      comets();
       pillars();
     },
     clear() {

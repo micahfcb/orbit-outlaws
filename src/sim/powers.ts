@@ -19,10 +19,14 @@ const distance = (a: Car, b: Car) => Math.hypot(a.x - b.x, a.z - b.z);
 const reachable = (car: Car, other: Car) =>
   !other.fallen && other.team !== car.team && other.ghost <= 0;
 
-export function rollPower(car: Car, random: () => number): Power {
+/** Powers that only help to last longer. */
+const KEEPERS: readonly Power[] = ["repair", "shield", "ghost"];
+/** `late`: near the end of a long round there are powers for the attack only. */
+export function rollPower(car: Car, random: () => number, late = false): Power {
   const pick = () => POWERS[Math.floor(random() * POWERS.length)];
   let power = pick();
-  while (car.hp <= 0 && power === "repair") power = pick();
+  while (late ? KEEPERS.includes(power) : car.hp <= 0 && power === "repair")
+    power = pick();
   return power;
 }
 

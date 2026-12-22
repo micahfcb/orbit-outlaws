@@ -1,7 +1,15 @@
 /** Contact between cars: who is hurt, who is shoved, and one event per contact. */
 import { clamp, facing } from "./maths.ts";
 import { apart, diveOf } from "./motion.ts";
-import { CARS, DAMAGE, DIVE_BONUS, RADIUS, WRECK_DAMAGE } from "./rules.ts";
+import {
+  CARS,
+  DAMAGE,
+  DIVE_BONUS,
+  RADIUS,
+  roughness,
+  TURBO_RAM,
+  WRECK_DAMAGE,
+} from "./rules.ts";
 import { creditShove, emit, stateOf } from "./state.ts";
 import type { Car, Game, Panel } from "./types.ts";
 
@@ -143,12 +151,20 @@ export function resolveContacts(game: Game) {
       const force =
         (shieldA || shieldB ? Math.max(12, impulse) : impulse) *
         (1 + DIVE_BONUS * dive);
+      if (!headOn && a.team !== b.team) {
+        if (bFront && b.boosting) shareA *= turboRam(game, a);
+        if (aFront && a.boosting) shareB *= turboRam(game, b);
+      }
       push(a, cars[i], -nx * force * shareA, -nz * force * shareA);
       push(b, cars[j], nx * force * shareB, nz * force * shareB);
       creditShove(game, a, b);
       creditShove(game, b, a);
     }
 }
+
+/** How much farther a ram in turbo throws this car. New drivers feel no difference. */
+const turboRam = (game: Game, victim: Car) =>
+  1 + TURBO_RAM * (victim.id === 0 ? roughness(game.config) : 1);
 
 function push(
   c: Car,

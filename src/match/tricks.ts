@@ -16,9 +16,9 @@ export type Trick = "dive" | "pad" | "bounce" | "crash" | "flee";
 /** From this much `dive` on, a ram counts as straight out of a drop or down a steep hill. */
 export const DIVE = 0.3;
 /** Seconds after a pad or a bumper in which a ram still counts. */
-const FRESH = 4,
+const FRESH = 3,
   /** Seconds a rammed rival may slide before it slams into something. */
-  SLIDE = 1.2;
+  SLIDE = 0.9;
 
 const TRICKS: Record<Arena, Trick> = {
   lava: "pad",

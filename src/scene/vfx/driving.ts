@@ -5,6 +5,7 @@ import { CHANNELS, PALETTE } from "./kit";
 import type { Kit } from "./kit";
 import type { RibbonLook } from "./ribbons";
 import { CELL, look } from "./sprites";
+import { knock } from "../knock";
 import { terrain } from "../terrain";
 import { base } from "./pool";
 
@@ -51,6 +52,8 @@ export function createDriving(kit: Kit) {
       fx = Math.sin(p.z), fz = -Math.cos(p.z),
       first = c.id * CHANNELS,
       moving = Math.hypot(c.vx, c.vz),
+      // A car that a hard ram threw drags a burning track on the two channels of its turbo.
+      dragged = knock.cars[c.id].hard,
       working = c.hp > 0 && !c.fallen && c.ghost <= 0;
     kit.team(c.id, team);
     // Everything here happens at the tail, which is lower than the middle on the way up a hill.
@@ -58,7 +61,7 @@ export function createDriving(kit: Kit) {
 
     if (working && c.boosting && moving > 2) {
       if (!wasBoosting[c.id]) ignite(c, p.x, p.y, fx, fz);
-      for (let k = 0; k < 2; k++) {
+      for (let k = 0; k < 2 && !dragged; k++) {
         const s = k ? 0.83 : -0.83;
         kit.ribbons.extend(first + k, p.x - fx * 1.95 - fz * s, base.y + 0.8, p.y - fz * 1.95 + fx * s, fx, fz, trail);
       }
@@ -68,14 +71,13 @@ export function createDriving(kit: Kit) {
           kit.sparks.emit(JET, p.x - fx * 2 - fz * s, 0.8, p.y - fz * 2 + fx * s, c.vx * 0.5 - fx * 7 + (Math.random() - 0.5) * 2, Math.random() * 1.6, c.vz * 0.5 - fz * 7 + (Math.random() - 0.5) * 2, { tint: team });
         }
     } else {
-      kit.ribbons.stop(first);
-      kit.ribbons.stop(first + 1);
+      for (let k = 0; k < 2 && !dragged; k++) kit.ribbons.stop(first + k);
     }
     wasBoosting[c.id] = working && c.boosting ? 1 : 0;
 
     // Sideways speed across the tyres is a skid.
     const slip = Math.abs(c.vx * -fz + c.vz * fx),
-      grounded = !c.fallen && !c.air && c.ghost <= 0 && kit.overFloor(p.x, p.y);
+      grounded = !c.fallen && !c.air && c.ghost <= 0 && knock.cars[c.id].y < 0.12 && kit.overFloor(p.x, p.y);
     const marks = grounded && moving > 4 && (slip > (icy ? 2.4 : 1.6) || (c.boosting && working));
     for (let k = 0; k < 2; k++) {
       const s = k ? 1.15 : -1.15, channel = first + 2 + k;
@@ -84,7 +86,7 @@ export function createDriving(kit: Kit) {
         continue;
       }
       const x = p.x - fx * 1.1 - fz * s, z = p.y - fz * 1.1 + fx * s;
-      kit.ribbons.extend(channel, x, base.y, z, fx, fz, icy ? scratch : rubber);
+      kit.ribbons.mark(channel, x, base.y, z, icy ? scratch : rubber);
     }
     if (!grounded || moving < 4) return;
     const side = Math.random() < 0.5 ? -1.15 : 1.15,
@@ -131,17 +133,18 @@ export function createDriving(kit: Kit) {
           kit.sparks.emit(RISE, 1.4, 0.3, Math.random() * 6.28, 0, 2.6, 2, { anchor: id, tint: PALETTE.gold });
         return;
       }
+      kit.team(id, team);
       for (let i = kit.some(34), n = i; i > 0; i--)
         kit.sparks.emit(SURGE, 4.6 + Math.random() * 1.4, 0.2 + Math.random() * 2.8, (i / n) * 12.56, -2.6, (Math.random() - 0.5) * 0.6, 1.1, {
-          anchor: id, tint: i % 3 ? PALETTE.cyan : PALETTE.gold, delay: Math.random() * 0.16,
+          anchor: id, tint: i % 3 ? team : PALETTE.gold, delay: Math.random() * 0.16,
         });
-      kit.rings.emit(0, 0.07, 0, { from: 6, to: 1.5, band: 1.3, life: 0.5, color: PALETTE.cyan, power: 1.5, anchor: id, steady: true });
+      kit.rings.emit(0, 0.07, 0, { from: 6, to: 1.5, band: 1.3, life: 0.5, color: team, power: 1.5, anchor: id, steady: true });
       kit.rings.emit(0, 0.07, 0, { from: 1.6, to: 4.6, band: 1.2, life: 0.45, color: PALETTE.gold, power: 1.6, wall: 1.1, anchor: id, delay: 0.5 });
-      kit.sparks.emit(SURGE_POP, 0, 1.2, 0, 0, 0, 0, { anchor: id, tint: PALETTE.cyan, scale: 6, delay: 0.48, rot: 0 });
+      kit.sparks.emit(SURGE_POP, 0, 1.2, 0, 0, 0, 0, { anchor: id, tint: team, scale: 6, delay: 0.48, rot: 0 });
       kit.sparks.emit(SURGE_BOLT, 0, 2.7, 0, 0, 1.4, 0, { anchor: id, scale: 2.1, delay: 0.5, rot: 0.15 });
       for (let i = kit.some(12); i > 0; i--)
         kit.sparks.emit(RISE, 1.5, 0.4, Math.random() * 6.28, 0.6, 3.2, 1.5, { anchor: id, tint: PALETTE.gold, delay: 0.5 });
-      kit.lights.flash(0, 1.4, 0, PALETTE.cyan, 2, 8, 0.7, id, 0.44, 0.08);
+      kit.lights.flash(0, 1.4, 0, team, 2, 8, 0.7, id, 0.44, 0.08);
     },
     clear() {
       wasBoosting.fill(0);

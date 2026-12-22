@@ -50,6 +50,7 @@ import { createLight } from "./light";
 import { createQuality } from "./quality";
 import { floorState, getStage } from "../game";
 import { createSky } from "./sky";
+import { knock } from "./knock";
 import { terrain } from "./terrain";
 import "./tone";
 
@@ -236,7 +237,10 @@ export function createEngine(
     arena.root.visible = vfx.root.visible = !isMenu;
 
     // The camera moves first, so every part sees this frame's view.
-    if (!isMenu) terrain.use(frame.game);
+    if (!isMenu) {
+      terrain.use(frame.game);
+      knock.update(frame, dt, rig.camera.position);
+    }
     rig.update(frame, dt, width, height);
     Object.assign(partFrame, frame);
     partFrame.dt = dt;

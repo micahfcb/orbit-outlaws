@@ -55,6 +55,12 @@ function follow(kit: Kit, line: Line, base: number[] = line.y) {
 }
 const seedAt = (i: number) => ((i * 0.618034) % 1) * 0.9 + 0.05;
 
+/** White means "you can drop here". The line round the floor is warm and means "stop". */
+const LEDGE = 0xeef8ff;
+
+/** Height of the glowing line round the floor. Tall enough to be the clearest line 30 m away. */
+const LIP = 0.42;
+
 /** The edge of the platform: kerb, glowing lip, hull, lamps, and the barriers of Wreck It. */
 export function* buildEdges(
   kit: Kit,
@@ -63,6 +69,7 @@ export function* buildEdges(
   land: Land,
   walls: boolean,
 ): Generator<void> {
+  const edge = look.edge ?? look.rim;
   for (const line of land.edges) {
     const on = follow(kit, line),
       { s } = line;
@@ -97,12 +104,12 @@ export function* buildEdges(
       [0.02, 0.05],
       [-1.22, 0.02],
     ]);
-    kit.paint({ color: look.rim, glow: 1 });
+    kit.paint({ color: edge, glow: 1 });
     hidden = true;
     profile([
-      [0.42, 0.06],
-      [0.2, 0.24],
-      [-0.03, 0.02],
+      [0.46, 0.06],
+      [0.26, LIP],
+      [-0.06, 0.02],
     ]);
     hidden = false;
     kit.paint({ color: look.side, crack: 0.8 });
@@ -130,13 +137,13 @@ export function* buildEdges(
       [0.46, 0.1],
       [0.36, 0.1],
     ]);
-    kit.paint({ color: look.rim, glow: 1 });
+    kit.paint({ color: edge, glow: 1 });
     hidden = true;
     profile([
-      [0.4, 0.17],
-      [0.2, 0.25],
-      [0, 0.17],
-      [-0.03, 0],
+      [0.42, LIP - 0.12],
+      [0.22, LIP],
+      [0, LIP - 0.12],
+      [-0.05, 0],
     ]);
     hidden = false;
     // Fascia, a second line of light, then the hull tapering into the dark.
@@ -165,7 +172,7 @@ export function* buildEdges(
       const a = (i + 0.5) * pitch;
       if (under(a, -0.6, 0.7)) continue;
       on.mark(a, seedAt(i));
-      kit.paint({ color: look.rim, glow: 0.42 });
+      kit.paint({ color: edge, glow: 0.5 });
       const w = 0.42,
         k = 0.26;
       kit.quad(
@@ -214,7 +221,7 @@ export function* buildEdges(
       } else lamp(arena, look, kit, block, a, i);
     }
     yield;
-    if (walls) barrier(kit, look, line.length, profile);
+    if (walls) barrier(kit, look, edge, line.length, profile);
     on.done();
     yield;
   }
@@ -275,6 +282,7 @@ function lamp(arena: Arena, look: Look, kit: Kit, block: Block, a: number, i: nu
 function barrier(
   kit: Kit,
   look: Look,
+  edge: number,
   length: number,
   profile: (p: P2[]) => void,
 ) {
@@ -288,7 +296,7 @@ function barrier(
   ];
   for (let i = 0; i < pads; i++) {
     const white = i % 2;
-    kit.paint({ color: white ? 0xf2f4ff : look.rim, color2: white ? 0xffffff : look.rim, y1: 1, gloss: 0.7 });
+    kit.paint({ color: white ? 0xf2f4ff : edge, color2: white ? 0xffffff : edge, y1: 1, gloss: 0.7 });
     for (let f = 0; f < faces; f++) {
       const a = ((i + f / faces) / pads) * length + (f ? 0 : 0.05),
         b = ((i + (f + 1) / faces) / pads) * length - (f === faces - 1 ? 0.05 : 0);
@@ -300,7 +308,7 @@ function barrier(
       }
     }
   }
-  kit.paint({ color: look.rim, glow: 1 });
+  kit.paint({ color: edge, glow: 1 });
   profile([
     [0.7, 1.02],
     [0.66, 1.2],
@@ -354,13 +362,13 @@ export function buildLedges(kit: Kit, arena: Arena, look: Look, land: Land) {
     for (let i = 0; i < n; i++) {
       const a = ((i + 0.5) / n) * line.length;
       top.mark(a, seedAt(i));
-      kit.paint({ color: 0xffd84a, glow: 0.55, pulse: 0.5 });
+      kit.paint({ color: LEDGE, glow: 0.55, pulse: 0.5 });
       // An arrow head that points over the edge
       const y = 0.068;
       kit.quad([a, y, -0.22], [a + 0.62, y, -0.82], [a + 0.62, y, -1.14], [a, y, -0.56]);
       kit.quad([a - 0.62, y, -0.82], [a, y, -0.22], [a, y, -0.56], [a - 0.62, y, -1.14]);
     }
-    kit.paint({ color: 0xffd84a, glow: 0.9 });
+    kit.paint({ color: LEDGE, glow: 0.9 });
     strip([0.16, -0.1], [0.14, 0.1]);
     strip([0.14, 0.1], [-0.06, 0.1]);
     strip([-0.06, 0.1], [-0.06, 0]);

@@ -3,7 +3,7 @@ import { THEMES } from "../../art/themes";
 import type { Arena } from "../../sim/types";
 import { SKIES } from "../skies";
 import { ATLAS, VIEW } from "./atlas";
-import { VERTEX_HEAD, type CarUniforms } from "./material";
+import { SIEVE, VERTEX_HEAD, type CarUniforms } from "./material";
 import { SLOT } from "./slots";
 
 /**
@@ -166,7 +166,7 @@ uniform sampler2D uAtlas;
 uniform vec3 uSlotColor[16];
 uniform vec3 uPearl, uTeam, uHorizon, uAbove;
 uniform vec4 uHealth, uGlow;
-uniform float uTime, uFall, uSeamLight, uNeon;
+uniform float uTime, uFall, uSeamLight, uNeon, uVeil;
 uniform vec3 uReveal;
 varying vec2 vArt;
 varying vec4 vPaint;
@@ -181,6 +181,9 @@ void main() {
     vec3 c = mix(vec3(0.42, 0.30, 1.0), vec3(0.62, 0.92, 1.0), edge) * (0.22 + 1.9 * edge * edge + 0.35 * scan);
     gl_FragColor = vec4(c, 0.10 + 0.75 * edge * edge + 0.10 * scan);
   #else
+    #ifdef CAR_CUT
+      ${SIEVE}
+    #endif
     vec4 art = texture2D(uAtlas, vArt);
     float worn = uHealth.x, wreck = uHealth.y, glow = vWhat.y, coat = vLight.a, paint = max(vPaint.a, 0.0), metal = max(-vPaint.a, 0.0);
     vec3 color = vPaint.rgb, extra = vec3(0.0);
@@ -276,5 +279,43 @@ export function createLiteMaterial(uniforms: CarUniforms, light: LiteLight, kind
     transparent: kind === "glass" || kind === "ghost",
     depthWrite: kind !== "glass",
     side: kind === "glass" ? T.DoubleSide : T.FrontSide,
+  });
+}
+
+/** Metres from the middle of a car to its nearest point, seen from any side. */
+const REACH = 2.6;
+/**
+ * The followed car where something covers it: a flat shape in its team colour with a bright outline.
+ * It is drawn after the stage and the cars, and only where something is nearer than the whole car, so
+ * the car never covers itself.
+ */
+export function createSeenMaterial(uniforms: CarUniforms) {
+  return new T.ShaderMaterial({
+    name: "car-seen",
+    uniforms,
+    vertexShader: /* glsl */ `
+      ${VERTEX_HEAD}
+      varying vec3 vN, vV;
+      void main() {
+        vec3 p = position, n = normal;
+        carWarp(p, n);
+        vec4 world = modelMatrix * vec4(p, 1.0), v = viewMatrix * world;
+        vN = mat3(modelMatrix) * n; vV = cameraPosition - world.xyz;
+        gl_Position = projectionMatrix * v;
+        float near = (viewMatrix * modelMatrix * vec4(0.0, 0.6, 0.0, 1.0)).z + ${REACH};
+        vec4 front = projectionMatrix * vec4(0.0, 0.0, min(near, -0.6), 1.0);
+        gl_Position.z = front.z / front.w * gl_Position.w;
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uTeam;
+      varying vec3 vN, vV;
+      void main() {
+        float edge = 1.0 - abs(dot(normalize(vN), normalize(vV)));
+        gl_FragColor = vec4(uTeam * 0.5 + (uTeam * 0.9 + 0.35) * smoothstep(0.45, 0.8, edge), 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+    depthFunc: T.GreaterDepth,
+    depthWrite: false,
   });
 }

@@ -32,14 +32,16 @@ export function createPowers(kit: Kit) {
   const magnetPulse = new Float32Array(CAR_COUNT);
   const ghostStep = new Float32Array(CAR_COUNT);
   const wasFrozen = new Uint8Array(CAR_COUNT);
+  const side = new T.Color();
 
-  /** Plates fly in from all sides and lock into a dome. */
+  /** Plates fly in from all sides and lock into a dome, in the colour of the car's side. */
   function shield(id: number) {
-    kit.hexes.emit("snap", id, PALETTE.cyan, 1.7, 0.85, 2.5);
-    kit.rings.emit(0, 0.07, 0, { from: 5, to: 2.3, band: 1, life: 0.3, color: PALETTE.cyan, power: 1.3, anchor: id, steady: true });
-    kit.rings.emit(0, 0.07, 0, { from: 2.4, to: 4.4, band: 0.9, life: 0.4, color: PALETTE.cyan, power: 1.6, wall: 1, anchor: id, delay: 0.32 });
-    kit.sparks.emit(FLARE, 0, 1.9, 0, 0, 0, 0, { tint: PALETTE.cyan, scale: 5, anchor: id, delay: 0.32, rot: 0 });
-    kit.lights.flash(0, 1.6, 0, PALETTE.cyan, 2, 8, 0.6, id, 0.28);
+    const own = kit.team(id, side);
+    kit.hexes.emit("snap", id, own, 1.7, 0.85, 2.5, kit.rival(id));
+    kit.rings.emit(0, 0.07, 0, { from: 5, to: 2.3, band: 1, life: 0.3, color: own, power: 1.3, anchor: id, steady: true });
+    kit.rings.emit(0, 0.07, 0, { from: 2.4, to: 4.4, band: 0.9, life: 0.4, color: own, power: 1.6, wall: 1, anchor: id, delay: 0.32 });
+    kit.sparks.emit(FLARE, 0, 1.9, 0, 0, 0, 0, { tint: own, scale: 5, anchor: id, delay: 0.32, rot: 0 });
+    kit.lights.flash(0, 1.6, 0, own, 2, 8, 0.6, id, 0.28);
   }
 
   /** The start of the pull. The field itself is drawn in update() while Car.magnet lasts. */
@@ -107,11 +109,12 @@ export function createPowers(kit: Kit) {
   /** Crystals burst from the floor around the car that is frozen. */
   function encase(id: number, x: number, z: number) {
     kit.fromCar(id);
-    const count = kit.some(13);
+    const own = id === kit.frame.focus,
+      count = kit.some(own ? 9 : 13);
     for (let i = 0; i < count; i++) {
       const a = (i / count) * 6.28 + Math.random() * 0.3,
         s = Math.sin(a), c = Math.cos(a), r = 1.9 + Math.random() * 0.5,
-        tall = 1.5 + Math.random() * 1.5;
+        tall = own ? 0.7 + Math.random() * 0.5 : 1.5 + Math.random() * 1.5;
       kit.solids.spike(x + s * r, z + c * r, s * 0.6, 1, c * 0.6, {
         life: 1.5 + Math.random() * 0.5, size: [0.62, tall, 0.62], taper: 0.92, color: PALETTE.frost, delay: 0.1 + Math.random() * 0.1,
       });

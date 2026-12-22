@@ -20,10 +20,10 @@ const LIBRARY = /* glsl */ `
 struct Surface { vec3 albedo; float rough; float metal; vec3 glow; vec2 tilt; float ao; };
 const float TAU=6.2831853;
 vec2 gP; vec2 gW; float gPix; vec3 gV; float gMotion; vec4 t1; vec4 t2;
-float gEdge,gLane,gRun,gWall,gH,gSteep,gWe,gWl,gWn,gWh; vec2 gSlope; vec3 gSign;
+float gDim,gHill,gGully; float gEdge,gLane,gRun,gWall,gH,gSteep,gWe,gWl,gWn,gWh; vec2 gSlope; vec3 gSign;
 float hash(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 /** Coverage of a line of half width hw at distance d, for a pixel w metres wide. */
-float ln(float d,float hw,float w){ w=max(w,1e-4); return clamp((hw-d)/w+.5,0.,1.)*min(1.,2.*hw/w); }
+float ln(float d,float hw,float w){ w=max(w,1e-4); return clamp((hw-d)/w+.5,0.,1.)*min(1.,2.*hw/w)*gDim; }
 /** 1 where d is above zero, with a border one pixel wide. */
 float ov(float d,float w){ return clamp(d/max(w,1e-4)+.5,0.,1.); }
 void paint(inout Surface s,vec3 c,float k,float wear){
@@ -81,6 +81,13 @@ void terraces(inout Surface s,float step,vec3 lip,float k){
   float line=ln(abs(f-.92)*step,.06*step,gWh);
   s.albedo=mix(s.albedo,s.albedo*rise,on); float foot=max(exp(-f*8.),1.-j)*on*clamp(1.4-w*2.,0.,1.); s.albedo=mix(s.albedo*(1.-.75*foot),lip,line*on*.85); s.ao*=1.-.6*foot; s.glow*=1.-.6*foot;
 }
+/** The flank of a hill: gullies run down it, dark and light by turns. No line follows its height. */
+void flank(inout Surface s,vec3 low,vec3 high,float k){
+  float a=gHill*k; if(a<=0.) return;
+  s.albedo=mix(s.albedo,mix(low,high,gGully)*(.75+.5*t1.b),a); s.ao*=1.-.35*a*(1.-gGully);
+}
+/** Something that flows down the gullies, 0..1. */
+float stream(float from,float speed){ return gHill*smoothstep(from,from+.16,gGully)*(.62+.38*sin(gH*4.+t2.b*9.+uTime*speed*gMotion)); }
 /** A field of impact craters, at most one per cell. xy = tilt of the ground, z = brightness. */
 vec3 craters(float cell,float seed){
   vec2 i=floor(gP/cell); float h=hash(i+seed),h2=fract(h*17.3),k=.15+.17*h2;
@@ -117,7 +124,8 @@ const DESIGN: Record<Arena, string> = {
     s.albedo*=1.-.72*t1.a; s.ao*=1.-.5*t1.a; s.glow+=molten(t1.a,vec3(.8,.3,.05))*lit*.72;
     s.albedo=mix(s.albedo,vec3(.16,.05,.035),smoothstep(.0,.35,t1.a)*(1.-t1.a)*.6);
     s.glow+=uAccent*glass*pow(t2.a,3.)*.05+uGlow*heat*heat*.05;
-    terraces(s,.6,uTone*3.4,1.); s.glow+=uGlow*ln(abs(fract(gH/.6-.1)-.02)*.6,.11*max(gSteep,.05),gWh)*smoothstep(.035,.075,gSteep)*(.35+.65*smoothstep(.35,.7,t2.b+.2*t1.b))*.9*beat;
+    // Its flanks are cinders. Lava runs down the gullies
+    flank(s,uGroove*2.,uTone*1.5,.8); float top=smoothstep(4.1,4.8,gH),run=max(stream(.6,1.6),0.); s.glow+=molten(clamp(t1.a*1.4,0.,1.),vec3(1.,.42,.08))*top*1.6*beat; s.albedo*=1.-.5*top; s.albedo*=1.-.8*run; s.rough=mix(s.rough,.5,run); s.glow+=molten(clamp(run*1.25,0.,1.),vec3(1.,.42,.08))*1.15;
     // A dark steel track set into the rock
     float in1=ln(abs(gLane),1.75,gWl),lip=rail(1.75,.09);
     if(in1>0.){ float f=abs(laneCell(4.5)),d=min(2.25-f,1.75-abs(gLane)),j=ln(d,.035,gPix);
@@ -129,7 +137,8 @@ const DESIGN: Record<Arena, string> = {
   ice: /* glsl */ `
     vec4 d1=below(.5,.115),d2=below(1.9,.062);
     // Snow lies on the mounds, clear dark ice shows between them
-    float up=smoothstep(.15,1.5,gH),snow=smoothstep(.5,.72,t2.b*.62+up*.5+.1*(t1.b-.5)+smoothstep(4.,0.,gEdge)*.2);
+    float up=smoothstep(.15,1.5,gH),snow=smoothstep(.5,.72,t2.b*.62+up*.5+.1*(t1.b-.5));
+    float cap=smoothstep(.35,1.3,gH+gGully*.7-.3)*(1.-.7*gHill*smoothstep(.42,.22,gGully)); snow=max(snow*(1.-gHill),cap);
     float deep=smoothstep(.57,.72,d2.b)*.6+smoothstep(.58,.71,t2.b)*.4;
     s.albedo=mix(uBase*.16,uTone*.62,deep*deep);
     s.albedo+=uSheen*(d2.a*.12*(.4+deep)+d1.a*.24); s.glow+=uGlow*(d2.a*.05+d1.a*.03);
@@ -138,13 +147,14 @@ const DESIGN: Record<Arena, string> = {
     if(gSign.z>0.){ float q=length(gSign.xy),R=gSign.z; blue*=ov(q-R,w); m=max(m,max(ln(abs(q-R*.93),.16,w),ln(star(gSign.xy,R*.62,6.,.36),0.,w))); }
     s.albedo=mix(s.albedo,uGlow*.55+.04,clamp(m,0.,1.)*.62); s.albedo=mix(s.albedo,uAccent*.5,blue*.6);
     s.albedo=mix(s.albedo,uPaint*(.34+.2*up),clamp(t1.a*.3+snow*(.45+.5*t1.b),0.,1.));
-    terraces(s,.4,uPaint*.8,.8);
+    s.albedo=mix(s.albedo,mix(uBase*1.3,uTone*1.5,gGully),gHill*(1.-cap)*.6);
+    s.albedo=mix(s.albedo,vec3(.62,.8,.92)*(.8+.3*t1.b),cap*.75);
     s.rough=mix(uRough,.82,clamp(snow+t1.a*.7,0.,1.)); s.tilt*=.45+snow;`,
   crumble: /* glsl */ `
     float rust=smoothstep(.69,.76,t2.b),deck=smoothstep(2.4,2.9,gH);
     s.albedo=mix(uBase*1.25,uTone*1.3,t1.b*.7+.35*deck)*(.85+.35*t2.b+.4*deck); s.metal=.5;
     float id=plates(s,bricks(vec2(6.4,3.2),0.),.045,.13,1.),flat1=1.-smoothstep(.03,.07,gSteep);
-    if(id>.72){ // tread plate
+    if(id>.72&&gPix<.25){ // tread plate
       vec2 q=vec2(gP.x+gP.y,gP.x-gP.y)*2.6; vec2 c=fract(q)-.5; float alt=mod(floor(q.x)+floor(q.y),2.);
       vec2 e=alt<1.?c:c.yx; float d=length(e*vec2(1.,3.2)); float k=1.-smoothstep(.2,.34,d); k*=clamp(.25/gPix,0.,1.)*step(d,.5);
       s.albedo*=1.+.55*k; s.tilt+=normalize(e+1e-4)*k*.12; }
@@ -177,7 +187,8 @@ const DESIGN: Record<Arena, string> = {
     float ray=max(max(trim(2.4,.3),trim(3.1,.08)),max(rail(1.5,.16),laneArrows(9.,1.3)));
     if(gSign.z>0.){ float q=length(gSign.xy),R=gSign.z,a=atan(gSign.x,gSign.y); float x=abs(fract(a*16./TAU)-.5)*TAU*q/16.;
       ray=max(ray*ov(q-R,gPix),max(ln(abs(q-R*.95),.22,gPix),ln(x,mix(.75,0.,smoothstep(R*.35,R*.88,q)),gPix)*ov(q-R*.35,gPix)*ov(R*.88-q,gPix))); ray=max(ray,ln(abs(q-R*.26),.2,gPix)); }
-    terraces(s,.42,uTone,.9); float hill=rungs(.42,.15); ray=max(ray,hill);
+    // Sun hills: beaten metal with bright rays that run down from the top
+    s.albedo*=mix(1.,mix(.5,1.6,gGully),gHill); float hill=gHill*smoothstep(.74,.8,gGully); ray=max(ray,hill*.8);
     s.albedo=mix(s.albedo,uPaint*vec3(.6,.5,.42)*(.7+.4*t1.b),ray*(1.-.6*t1.a)*.85); s.rough=mix(s.rough,.24,ray); s.metal=mix(s.metal,.9,ray);
     s.glow+=uGlow*ray*(.05+.35*exp(-gEdge*.4)+.12*hill);`,
   glacier: /* glsl */ `
@@ -203,7 +214,9 @@ const DESIGN: Record<Arena, string> = {
     s.tilt+=(c1.xy*1.1+c2.xy*.8*sharp)*calm; s.albedo*=mix(1.,c1.z*mix(1.,c2.z,sharp),calm); s.ao*=mix(1.,min(1.,c1.z),.6*calm);
     s.glow+=uAccent*smoothstep(.75,1.,t1.a)*smoothstep(.54,.64,t2.b)*(1.-pit)*(1.-top)*.22;
     s.glow+=uGlow*t1.a*(.35*smoothstep(.62,.5,t2.b)*.5+.8*pit);
-    terraces(s,.4,uPaint*.5,1.); s.glow+=uGlow*rungs(.4,.09)*pit*.6;
+    // Loose scree on the flanks, pale dust along the rims, ore veins that glow down in the bowls
+    flank(s,uGroove*1.6,mix(uTone*1.7,vec3(.5,.42,.4),top*.6),.8); s.tilt+=(t1.rg-.5)*1.2*gHill;
+    s.albedo=mix(s.albedo,vec3(.62,.52,.46)*(.7+.5*t1.b),clamp(vMore.y*1.5,0.,.85)); s.albedo*=1.-.65*smoothstep(.1,.6,-vMore.y); s.glow+=uGlow*stream(.74,.5)*pit*.7;
     float k=max(laneDashes(0.,.2,6.,.5),laneArrows(18.,1.7)); paint(s,uPaint*.6,k,.85);
     if(gSign.z>0.){ float q=length(gSign.xy),R=gSign.z,x=min(abs(gSign.x),abs(gSign.y)); float m=max(ln(abs(q-R*.9),.28,gPix),ln(x,.2,gPix)*ov(q-R*.5,gPix)*ov(R*.8-q,gPix)); m=max(m,ln(star(gSign.xy,R*.36,4.,.36),0.,gPix)); paint(s,uPaint*.6,m,.85); s.glow+=uAccent*ln(abs(q-R*.9),.07,gPix)*.3; }`,
   reactor: /* glsl */ `
@@ -229,26 +242,30 @@ const DESIGN: Record<Arena, string> = {
     // Night sky under glass: drifting colour, stars that twinkle, and bands that echo the outline
     float neb=smoothstep(.42,.72,t2.b); s.albedo=mix(s.albedo,uTone*vec3(.7,.95,1.7),neb*.55); s.glow+=mix(uRim,uAccent,t1.b)*neb*neb*.045;
     float band=abs(fract(gEdge/6.4)-.5)-.25; s.albedo*=mix(.72,1.28,ov(band*6.4,gWe)); s.glow+=uRim*ln(abs(band)*6.4,.035,gWe)*.16*step(1.,gEdge);
-    for(int i=0;i<2;i++){ float z=i==0?.42:1.1; vec2 c=gP*z,id0=floor(c); float h=hash(id0+7.*float(i)),h2=hash(id0+31.);
-      float d=length(c-id0-.2-.6*vec2(h,h2))/z; s.glow+=mix(vec3(.8,.9,1.),uAccent,h2)*(ln(d,.02+.05*h2,gPix)+.12*exp(-d*7.))*(.35+.65*sin(uTime*(1.+2.*h)+h2*40.)*.5+.3)*step(i==0?.8:.9,h)*(i==0?1.1:.7); }
+    if(gPix<.45){ vec2 c=gP*.5,id0=floor(c); float h=hash(id0),h2=fract(h*41.7),d=length(c-id0-.2-.6*vec2(fract(h*13.1),h2))*2.;
+      s.glow+=mix(vec3(.8,.9,1.),uAccent,h2)*(ln(d,.03+.05*h2,gPix)+.12*exp(-d*7.))*(.65+.35*sin(uTime*(1.+2.*h)+h2*40.))*step(.72,h); }
     // Sweeping two-tone speed graphics that follow the road
     float l=abs(gLane),sweep=fract(gRun/18.+l*.1),b1=smoothstep(0.,gWn*.06+.004,sweep)*(1.-smoothstep(.4,.404+gWn*.06,sweep))*ln(l,4.6,gWl);
     s.albedo=mix(s.albedo,uTone*1.5,b1*.7);
     vec4 g=bricks(vec2(14.,9.),.3); s.albedo=mix(s.albedo,uGroove,ln(g.x,.03,gPix)*.8);
     // Lane lights that race ahead of the cars
-    for(int i=0;i<3;i++){ float k=rail(1.3+1.7*float(i),.09); s.albedo=mix(s.albedo,uPaint*.4,k); s.glow+=uRim*k*(.14+1.5*runner(36.,.5+.12*float(i),7.)); }
+    float no=clamp(floor((l-.45)/1.7),0.,2.),k=ln(abs(l-1.3-1.7*no),.09,gWl); s.albedo=mix(s.albedo,uPaint*.4,k); s.glow+=uRim*k*(.14+1.5*runner(36.,.5+.12*no,7.));
     float t=trim(2.6,.12); s.glow+=mix(uRim,uAccent,.6)*t*.5;
-    terraces(s,.36,uPaint*.5,.9); float r=rungs(.36,.1); s.glow+=uRim*r*(.22+.8*pow(fract(gH*.7-uTime*.6*gMotion),5.));
+    // Hills carry star dust that streams down their flanks
+    flank(s,uBase*.6,uTone*1.9,.65); float r=stream(.7,2.2); s.glow+=mix(uRim,uAccent,.35)*r*r*smoothstep(.66,1.,gGully)*.6;
     if(gSign.z>0.){ float q=length(gSign.xy),R=gSign.z; vec2 c=sin(gSign.xy*3.456); float ck=ov(c.x*c.y,gPix*3.4); paint(s,mix(uGroove,uPaint*.42,ck),ln(q,R*.95,gPix)*ov(q-R*.62,gPix),.4); paint(s,uPaint*.5,ln(star(gSign.xy,R*.5,5.,.45),0.,gPix),.3); }`,
   eclipse: /* glsl */ `
     float up=smoothstep(.2,2.2,gH),pit=smoothstep(-.2,-1.5,gH);
     s.albedo=mix(uBase*1.7,uTone*2.2,t1.b*.5+.2*t2.b+up*.8)*(1.-.45*pit); s.metal=.3; s.tilt*=.35;
     vec4 g=hexes(5.2); float w=gPix,id=plates(s,g,.035,.12,.4);
+    // The high table is a small moon: pale dust and craters
+    float moon=smoothstep(3.4,5.2,gH); if(moon>0.){ vec3 c1=craters(7.,3.),c2=craters(2.6,11.); s.albedo=mix(s.albedo,vec3(.36,.33,.47)*(.6+.8*t2.b)*c1.z*mix(1.,c2.z,clamp(.35/w,0.,1.)),moon*.85); s.tilt+=(c1.xy+c2.xy*.6)*moon; s.rough=mix(s.rough,.85,moon); s.metal*=1.-moon; }
     // Neon in the seams, with light travelling out from the middle of the world
     float wave=pow(.5+.5*sin(length(gP)*.3-uTime*1.5*gMotion+floor(id*6.)),8.);
-    s.glow+=uRim*ln(g.x,.03,w)*(.22+1.1*wave)+uGlow*exp(-g.x*4.)*wave*.07+uGlow*t1.a*step(.8,id)*(.04+.4*wave);
-    // Orbits ring every hill and hollow
-    terraces(s,.5,uPaint*.4,1.); float r=rungs(.5,.08); s.glow+=mix(uRim,uAccent,up)*r*(.35+.5*pow(fract(gH*.5-uTime*.35*gMotion),4.));
+    s.glow+=uRim*ln(g.x,.03,w)*(1.-moon)*(.22+1.1*wave)+uGlow*exp(-g.x*4.)*wave*.07+uGlow*t1.a*step(.8,id)*(.04+.4*wave);
+    // Hills are black glass with light in the gullies, and a corona along the crest
+    flank(s,uBase*.5,uTone*3.2,.85); s.rough=mix(s.rough,.2,gHill*.7); float r=exp(-abs(gGully-.55)*16.)*gHill; s.glow*=1.-.7*gHill; s.glow+=uRim*r*(.3+.7*pow(.5+.5*sin(gH*2.4+uTime*1.6*gMotion),3.));
+    s.glow+=uAccent*smoothstep(.25,.9,vMore.y)*up*.3;
     // Crescents mark the lane
     float f=laneCell(9.),v=gLane,c=max(length(vec2(f,v))-1.35,1.25-length(vec2(f+.62,v)));
     paint(s,uPaint*.4,ln(c,0.,w),.2); s.glow+=uRim*ln(c,0.,w)*.2+uAccent*trim(2.4,.07)*.35;
@@ -274,13 +291,14 @@ const DESIGN: Record<Arena, string> = {
   frost: /* glsl */ `
     // Frost stars on clear violet ice, a second layer deep inside, and snow on everything high
     vec4 d1=below(1.2,.055); float up=smoothstep(.2,1.6,gH),bowl=smoothstep(-.2,-1.4,gH);
-    float drift=smoothstep(.0,.05,t2.b-.55+.3*(t1.b-.5)+smoothstep(4.5,0.,gEdge)*.16+up*.35-bowl*.4);
+    float drift=smoothstep(.0,.05,t2.b-.55+.3*(t1.b-.5)+up*.45*mix(1.,1.7*gGully,gHill)-bowl*.4);
     s.albedo=mix(uBase*.28,uBase*1.05,clamp((t2.b-.38)*3.,0.,1.))+uGlow*d1.a*(.1+.15*bowl);
     s.albedo=mix(s.albedo,uTone*(1.+.25*up),clamp(t1.a*.38+drift*(.42+.4*up),0.,1.)); s.rough=mix(.12,.66,clamp(t1.a+drift,0.,1.));
     s.tilt*=.5+drift; s.glow+=uPaint*t1.a*.03; float w=gPix;
     // Sledge tracks lead round the village
     float tr=max(rail(1.15,.17),ln(abs(gLane),1.3,gWl)*ln(abs(laneCell(1.2)),.1,gWn)*.5); s.albedo=mix(s.albedo,uGroove*1.6,tr*.7); s.ao*=1.-.4*tr;
-    terraces(s,.4,uPaint*.85,.8); s.glow+=uGlow*rungs(.4,.1)*bowl*.4;
+    // Wind has combed the drifts: blue ice in the furrows, clean snow on top
+    flank(s,uBase*.8,uPaint*.9,.55); s.albedo=mix(s.albedo,uPaint*.85,clamp(vMore.y*1.3,0.,.6)*up);
     if(gSign.z>0.){ float R=gSign.z,q=length(gSign.xy),a=abs(fract(atan(gSign.x,gSign.y)*6./TAU)-.5)*TAU/6.; vec2 o=vec2(cos(a),sin(a))*q/R; float k=ln(o.y*R,.17,w)*step(o.x,.92);
       for(int i=0;i<3;i++){ vec2 b=o-vec2(.36+float(i)*.2,0.); float L=.22-float(i)*.05,t=clamp(dot(b,vec2(.5,.866)),0.,L); k=max(k,ln(length(b-vec2(.5,.866)*t)*R,.13,w)); }
       s.albedo=mix(s.albedo,uPaint*.62,k*.65); s.rough=mix(s.rough,.3,k); s.glow+=uGlow*k*.09; }`,
@@ -371,10 +389,10 @@ uniform vec4 uCarX[2],uCarZ[2],uCarTurn[8];
 uniform vec4 uFlashPos[4];
 uniform vec3 uFlashColor[4];
 uniform vec4 uSpot[4];
-uniform vec4 uEdge,uWarn;
+uniform vec4 uWarn;
 uniform vec3 uSun;
 uniform vec3 uSunColor;
-uniform vec3 uBase,uTone,uGroove,uPaint,uRim,uGlow,uAccent,uSkyLight,uGroundLight,uSheen,uHaze;
+uniform vec3 uBase,uTone,uGroove,uPaint,uRim,uLip,uGlow,uAccent,uSkyLight,uGroundLight,uSheen,uHaze;
 uniform vec2 uScale;
 uniform float uRough,uReflect,uEnvGain,uSpill;
 ${LIBRARY}
@@ -391,8 +409,14 @@ void main(){
     gWh*=2.; gWe*=2.; gWl*=2.; gWn*=2.;
   #endif
   vec3 up=normalize(vUp); gSlope=up.xz/up.y; gSteep=length(gSlope);
+  // Near an edge every line of the floor steps back, so the edge is the clearest one.
+  gDim=mix(.6,1.,smoothstep(5.,9.,gEdge));
+  gHill=smoothstep(.06,.17,gSteep); gGully=.5;
   gSign=vec3(0.);
-  for(int i=0;i<4;i++){ vec2 o=gP-uSpot[i].xy; if(dot(o,o)<uSpot[i].z*uSpot[i].z){ float c=cos(uSpot[i].w),n=sin(uSpot[i].w); gSign=vec3(o.x*c+o.y*n,o.y*c-o.x*n,uSpot[i].z); } }
+  // Four signs at once: most of the floor lies in none of them.
+  vec4 qx=gP.x-vec4(uSpot[0].x,uSpot[1].x,uSpot[2].x,uSpot[3].x),qz=gP.y-vec4(uSpot[0].y,uSpot[1].y,uSpot[2].y,uSpot[3].y),qr=vec4(uSpot[0].z,uSpot[1].z,uSpot[2].z,uSpot[3].z);
+  vec4 inside=step(qx*qx+qz*qz+1e-4,qr*qr);
+  if(dot(inside,vec4(1.))>0.){ float a=dot(inside,vec4(uSpot[0].w,uSpot[1].w,uSpot[2].w,uSpot[3].w)),c=cos(a),n=sin(a); vec2 o=vec2(dot(inside,qx),dot(inside,qz)); gSign=vec3(o.x*c+o.y*n,o.y*c-o.x*n,dot(inside,qr)); }
   if(gSign.z>0.) gLane=99.;
   #ifdef BAKE
     // Painted from above for the low tier: a viewer who looks along the floor, like the chase camera.
@@ -403,11 +427,13 @@ void main(){
   gV=V;
   t1=texture2D(uSurface,gP*uScale.x);
   t2=texture2D(uSurface,vec2(gP.y,-gP.x)*uScale.y+.37);
+  if(gHill>0.){ float a=atan(gSlope.x,gSlope.y),q=t2.b*2.4+gH*.3+dot(gP,vec2(-gSlope.y,gSlope.x))/gSteep*.16; gGully=.5+(.3*sin(a*7.+1.7*sin(a*3.+q*1.3)+q)+.2*sin(a*15.+q*2.7))*(.55+.9*t2.b); }
   Surface s=Surface(uBase,uRough,0.,vec3(0.),(t1.rg-.5)*1.1,1.);
   s.tilt+=(t2.rg-.5)*.25;
   s.tilt*=clamp(.5/max(gPix,.02),.15,1.);
   {${DESIGN[arena]}}
-  s.glow+=uRim*uSpill*exp(-max(gEdge,0.)*.62)*.3*(.25+s.albedo*2.);
+  s.glow*=mix(.6,1.,smoothstep(4.,9.,gEdge)); s.albedo*=mix(.62,1.,smoothstep(1.,6.,gEdge));
+  s.glow+=uLip*uSpill*exp(-max(gEdge,0.)*.62)*.3*(.25+s.albedo*2.); gDim=1.;
 
   float danger=0.;
   if(vShard.x>.5){
@@ -443,21 +469,21 @@ void main(){
   vec2 toSun=L.xz/max(L.y,.35)*.75;
   // Four cars at a time: most of the floor has none of them near.
   for(int k=0;k<2;k++){
-  vec4 ax=vWorld.x-uCarX[k],az=vWorld.z-uCarZ[k],qq=ax*ax+az*az; if(min(min(qq.x,qq.y),min(qq.z,qq.w))>50.) continue;
+  vec4 ax=vWorld.x-uCarX[k],az=vWorld.z-uCarZ[k],qq=ax*ax+az*az; if(min(min(qq.x,qq.y),min(qq.z,qq.w))>40.) continue;
   for(int n=0;n<4;n++){
-    float q=qq[n]; if(q>50.) continue;
-    int i=k*4+n; vec4 c=uCarPose[i]; vec2 o=vec2(ax[n],az[n]); c.w*=min(1.,2.5-q*.05);
+    float q=qq[n]; if(q>40.) continue;
+    int i=k*4+n; vec2 o=vec2(ax[n],az[n]);
     // A car in the air, or on another level, gives this place little shadow and light.
-    c.w*=clamp(1.3-abs(uCarHeight[i]-vWorld.y)*.55,0.,1.);
-    vec4 turn=uCarTurn[i]; float cs=turn.x,sn=turn.y;
-    vec2 l=vec2(o.x*cs+o.y*sn,o.x*sn-o.y*cs),e=max(abs(l)-vec2(.9,1.3),0.);
-    ao*=1.-.86*c.w*exp(-dot(e,e)*2.4);
-    vec4 g=uCarGlow[i];
-    pool+=g.rgb*g.w*c.w*(exp(-q*.17)*1.05+exp(-q*.045)*.16);
-      o+=toSun; l=vec2(o.x*cs+o.y*sn,o.x*sn-o.y*cs); e=max(abs(l)-vec2(1.,1.4),0.);
-      shade*=1.-.62*c.w*exp(-dot(e,e)*1.6);
-      vec2 vd=turn.zw; o-=toSun; float al=dot(o,vd),ac=dot(o,vec2(-vd.y,vd.x));
-      streak+=g.rgb*g.w*c.w*smoothstep(.2,1.8,al)*exp(-max(al,0.)*.34-ac*ac*.55);
+    float on=uCarPose[i].w*min(1.,4.-q*.1)*clamp(1.3-abs(uCarHeight[i]-vWorld.y)*.55,0.,1.);
+    vec4 turn=uCarTurn[i];
+    vec3 g=uCarGlow[i].rgb*uCarGlow[i].w*on;
+    if(q<18.){
+      vec2 l=vec2(o.x*turn.x+o.y*turn.y,o.x*turn.y-o.y*turn.x),e=max(abs(l)-vec2(.9,1.3),0.);
+      ao*=1.-.86*on*exp(-dot(e,e)*2.4); o+=toSun; l=vec2(o.x*turn.x+o.y*turn.y,o.x*turn.y-o.y*turn.x); e=max(abs(l)-vec2(1.,1.4),0.);
+      shade*=1.-.62*on*exp(-dot(e,e)*1.6); o-=toSun;
+    }
+    pool+=g*(exp(-q*.17)*1.05+exp(-q*.045)*.16);
+    float al=dot(o,turn.zw); if(al>.2){ float ac=dot(o,vec2(-turn.w,turn.z)); streak+=g*smoothstep(.2,1.8,al)*exp(-al*.34-ac*ac*.55); }
   }}
   #endif
   #ifdef USE_SHADOWMAP
@@ -465,19 +491,20 @@ void main(){
   #endif
   // Hills must read: slopes that face the light are much brighter, ridges catch it, hollows sink.
   vec2 sun2=normalize(L.xz); float lean=-dot(gSlope,sun2),bend=vMore.y;
-  float relief=clamp(1.+lean*5.2,.3,2.2)*(1.+.7*max(bend,0.)-.75*max(-bend,0.));
-  vec3 ambient=mix(uGroundLight*.35,uSkyLight,.5+.5*N.y)*.62*mix(1.,relief,.65);
+  float relief=clamp(1.+lean*(lean>0.?3.6:5.2),.2,2.1)*(1.+.6*max(bend,0.)-.7*max(-bend,0.));
+  vec3 ambient=mix(uGroundLight*.35,uSkyLight,.5+.5*N.y)*.62*mix(1.,relief,.78);
   vec3 f0=mix(vec3(.05),s.albedo,s.metal);
   float fres=pow(1.-ndv,5.); vec3 F=f0+(max(vec3(1.-s.rough),f0)-f0)*fres;
   vec3 H=normalize(L+V); float nh=max(dot(N,H),0.);
   float a2=s.rough*s.rough; a2*=a2; float dn=nh*nh*(a2-1.)+1.; float D=a2/(3.14159*dn*dn+1e-5);
   vec3 refl=reflect(-V,N);
+  // Rough ground mirrors nothing. It only takes the colour of the sky.
+  vec3 env=mix(uSheen,uSkyLight*.35,smoothstep(0.,.75,refl.y))*.42;
   #ifdef ENVMAP_TYPE_CUBE_UV
-    vec3 env=textureCubeUV(uEnv,refl,s.rough).rgb*uEnvGain;
-    // The painted sun would wash the floor out, so bright sky is compressed.
-    env/=1.+1.3*max(env.r,max(env.g,env.b));
-  #else
-    vec3 env=mix(uSheen,uSkyLight*.35,smoothstep(0.,.75,refl.y))*.42;
+    float mirror=smoothstep(.64,.5,s.rough);
+    if(mirror>0.){ vec3 sky=textureCubeUV(uEnv,refl,s.rough).rgb*uEnvGain;
+      // The painted sun would wash the floor out, so bright sky is compressed.
+      env=mix(env,sky/(1.+1.3*max(sky.r,max(sky.g,sky.b))),mirror); }
   #endif
   vec3 diffuse=s.albedo*(1.-s.metal*.6);
   vec3 col=diffuse*(ambient*ao+uSunColor*ndl*shade*relief*.33);
@@ -488,7 +515,7 @@ void main(){
   vec3 catchLight=diffuse*1.5+.035;
   col+=pool*catchLight*(.35+.65*ao)+streak*(F*2.2+.02)*(1.-s.rough);
   #ifndef BAKE
-  for(int i=0;i<4;i++){
+  if(uFlashPos[0].w+uFlashPos[1].w+uFlashPos[2].w+uFlashPos[3].w>.01) for(int i=0;i<4;i++){
     vec4 f=uFlashPos[i]; if(f.w<.01) continue; vec3 to=f.xyz-vWorld; float k=1.-clamp(dot(to,to)/(f.w*f.w+1e-3),0.,1.);
     col+=uFlashColor[i]*k*k*(diffuse*1.6+.05+F*.4);
   }

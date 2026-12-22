@@ -18,7 +18,8 @@ const PINK = new T.Color(0xff5cc8);
 
 /** What the stage does to a car: a landing, a knock against a wall, a springy bumper, a speed pad. */
 export function createPlaces(kit: Kit) {
-  const dust = new T.Color();
+  const dust = new T.Color(),
+    side = new T.Color();
 
   /** Touching down throws a ring of dust, wider after a longer drop. */
   function land(e: GameEvent) {
@@ -89,6 +90,7 @@ export function createPlaces(kit: Kit) {
 
   /** A speed pad: bright lines shoot past the car and a wave runs out behind it. */
   function pad(e: GameEvent) {
+    kit.team(e.id, side);
     const a = kit.anchors[e.id].z,
       fx = Math.sin(a), fz = -Math.cos(a),
       w = kit.weight(e.id, undefined, e.x, e.z);
@@ -96,12 +98,12 @@ export function createPlaces(kit: Kit) {
       const s = (Math.random() < 0.5 ? -1 : 1) * (1.1 + Math.random() * 1.5),
         ahead = 1 + Math.random() * 4, v = 14 + Math.random() * 10;
       kit.sparks.emit(RUSH, fx * ahead - fz * s, 0.15 + Math.random() * 1.5, fz * ahead + fx * s, -fx * v, 0, -fz * v, {
-        anchor: e.id, delay: Math.random() * 0.4, tint: i % 3 ? PALETTE.cyan : PALETTE.gold,
+        anchor: e.id, delay: Math.random() * 0.4, tint: i % 3 ? side : PALETTE.gold,
       });
     }
-    kit.rings.emit(e.x, 0.07, e.z, { from: 1.2, to: 5.5, band: 1.5, life: 0.4, color: PALETTE.cyan, power: 1.5, wall: 0.6 });
-    kit.sparks.emit(FLARE, -fx * 1.8, 0.8, -fz * 1.8, 0, 0, 0, { anchor: e.id, scale: 5 * w, tint: PALETTE.cyan, rot: 0 });
-    kit.lights.flash(0, 0.8, 0, PALETTE.cyan, 1.7 * w, 8, 0.5, e.id);
+    kit.rings.emit(e.x, 0.07, e.z, { from: 1.2, to: 5.5, band: 1.5, life: 0.4, color: side, power: 1.5, wall: 0.6 });
+    kit.sparks.emit(FLARE, -fx * 1.8, 0.8, -fz * 1.8, 0, 0, 0, { anchor: e.id, scale: 5 * w, tint: side, rot: 0 });
+    kit.lights.flash(0, 0.8, 0, side, 1.7 * w, 8, 0.5, e.id);
   }
 
   return { land, thud, bounce, pad };

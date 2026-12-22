@@ -138,7 +138,7 @@ export class Solids {
     gravity: number,
     drag: number,
   ) {
-    const born = this.clock + (s.delay ?? 0),
+    const born = this.clock + (s.delay ?? 0) - base.lead,
       d = this.pool.data;
     let o = this.pool.next(born + s.life);
     d[o++] = x;

@@ -76,17 +76,17 @@ export function createGlowMaterial(uniforms: StageUniforms) {
     fragmentShader: /* glsl */ `
       #include <common>
       varying vec4 vG; varying vec3 vNear;
-      uniform vec3 uRim,uGlow; uniform vec4 uEdge,uWarn; uniform float uTime;
+      uniform vec3 uLip,uGlow; uniform vec2 uRise; uniform vec4 uWarn; uniform float uTime;
       void main(){
         vec3 c;
-        if(vG.y<.5) c=uRim*vG.z*vG.z*(.13+1.5*uEdge.w);
+        if(vG.y<.5) c=uLip*vG.z*vG.z*(.13+1.5*uRise.y);
         else if(vG.y>1.5) c=uGlow*vG.z*vG.z*(.2+.05*sin(uTime*1.3+vG.x*.1));
         else {
           // Hexagon fence: faint until a car comes near, then it lights up around it
           vec2 q=vec2(vG.x,vG.w*1.6); q.x+=mod(floor(q.y),2.)*.5; vec2 f=abs(fract(q)-.5);
           float cell=smoothstep(.36,.5,max(f.x,f.y)),near=clamp(dot(vNear,vec3(.5)),0.,1.);
           float sweep=pow(.5+.5*sin(vG.x*.35-uTime*1.6*uWarn.w),12.);
-          c=uRim*vG.z*(.05+.2*cell+.12*sweep)+vNear*vG.z*(.15+1.1*cell)+uRim*near*vG.z*.25;
+          c=uLip*vG.z*(.05+.2*cell+.12*sweep)+vNear*vG.z*(.15+1.1*cell)+uLip*near*vG.z*.25;
         }
         gl_FragColor=vec4(c,1.);
         #include <tonemapping_fragment>

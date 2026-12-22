@@ -15,6 +15,8 @@ const MODES = {
   /** x, y, z are radius, height, angle around the anchor. Velocity likewise. */
   orbit: 4,
   orbitStreak: 5,
+  /** Like pop, but behind the cars: they stand out against it. */
+  back: 6,
 } as const;
 
 type Range = number | [number, number];
@@ -59,7 +61,7 @@ class Look {
     ).multiplyScalar(power);
     this.code = MODES[spec.mode ?? "facing"] * 16 +
       (spec.floor ? 128 : 0) +
-      (spec.mode === "pop" && spec.fade !== undefined ? 256 : 0);
+      ((spec.mode === "pop" || spec.mode === "back") && spec.fade !== undefined ? 256 : 0);
   }
 }
 export const look = (spec: SpriteLook) => new Look(spec);
@@ -89,7 +91,7 @@ varying vec3 vHot;
 vec3 path(float age, float mode) {
   float k = a5.z, move = abs(k) < .01 ? age : (1. - exp(-k * age)) / k;
   vec3 p = a0.xyz + a1.xyz * move;
-  if (mode > 3.5) p = vec3(sin(p.z) * p.x, p.y, cos(p.z) * p.x);
+  if (mode == 4. || mode == 5.) p = vec3(sin(p.z) * p.x, p.y, cos(p.z) * p.x);
   else p.y -= k > .01 ? a5.w * (age - move) / k : .5 * a5.w * age * age;
   return p + anchored(a5.y);
 }
@@ -128,7 +130,7 @@ void main() {
     v.xy += vec2(along.y, -along.x) * corner.x * width + along * corner.y * width;
     gl_Position = projectionMatrix * v;
   } else {
-    if (mode == 3.) {
+    if (mode == 3. || mode == 6.) {
       fade = 1. - smoothstep(.72, 1., t);
       size = mix(a2.x, a2.y, outBack(min(1., t * 3.6))) * (1. + t * .12);
     }
@@ -144,6 +146,8 @@ void main() {
     } else {
       vec4 v = viewMatrix * vec4(p, 1.);
       if (mode == 3.) v.xyz *= 1. - 2.6 / max(4., -v.z);
+      // Away from the lens at the same size on the screen.
+      if (mode == 6.) { float far = 1. + 4.8 / max(4., -v.z); v.xyz *= far; corner *= far; }
       // Never more than half the picture's height, so a hit cannot blind the cockpit view.
       corner *= min(1., -v.z * .5 / max(size, .01));
       // Smoke clears well before the lens, light only right at it.
@@ -244,7 +248,7 @@ export class Sprites {
     vz = 0,
     options = NONE,
   ) {
-    const born = this.clock + (options.delay ?? 0),
+    const born = this.clock + (options.delay ?? 0) - base.lead,
       life = options.life ?? between(spec.life),
       vary = spec.vary ?? 0,
       scale = (options.scale ?? 1) * (1 + (Math.random() * 2 - 1) * vary),

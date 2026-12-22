@@ -7,19 +7,20 @@ export function createArenaUniforms(shared: SharedUniforms) {
   const color = () => ({ value: new T.Color() });
   return {
     ...shared,
-    /** Outer radius now, inner radius, rise of the rim furniture 0..1, collapse flare 0..1. */
-    uEdge: { value: new T.Vector4(40, 0, 1, 0) },
-    /** Per collapse ring from the outside: seconds since it fell (below 0 = whole), warning 0..1. */
+    /** After a collapse: how far the lamps of the new edge have risen 0..1, and its flash 0..1. */
+    uRise: { value: new T.Vector2(1, 0) },
+    /** Per part of the floor that can fall: seconds since it fell (below 0 = whole), warning 0..1. */
     uRing: {
       value: Array.from({ length: 4 }, () => new T.Vector4(-1, 0, 0, 0)),
     },
-    /** Warning radius (0 = none), progress 0..1, pulse 0..1, 1 = motion allowed. */
+    /** The part that shakes now (0 = none), progress 0..1, pulse 0..1, 1 = motion allowed. */
     uWarn: { value: new T.Vector4(0, 0, 0, 1) },
     uBase: color(),
     uTone: color(),
     uGroove: color(),
     uPaint: color(),
     uRim: color(),
+    uLip: color(),
     uGlow: color(),
     uAccent: color(),
     uSkyLight: color(),
@@ -37,6 +38,7 @@ export function applyLook(u: ArenaUniforms, look: Look) {
   u.uGroove.value.setHex(look.groove);
   u.uPaint.value.setHex(look.paint);
   u.uRim.value.setHex(look.rim);
+  u.uLip.value.setHex(look.edge ?? look.rim);
   u.uGlow.value.setHex(look.glow);
   u.uAccent.value.setHex(look.accent);
   u.uSkyLight.value.setHex(look.sky);

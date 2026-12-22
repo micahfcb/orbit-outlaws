@@ -7,6 +7,7 @@ import { createImpacts } from "./impacts";
 import { createKit } from "./kit";
 import { createPlaces } from "./places";
 import { createPowers } from "./powers";
+import { knock } from "../knock";
 
 /**
  * Everything that happens for a moment: contacts, powers, wrecks, falls, turbo, charge, victory.
@@ -41,10 +42,18 @@ export function createVfxPart({ shared, renderer }: PartContext): Part {
     }
   }
 
+  /** A rival that a knockout threw into the air hits the floor. */
+  function comeDown(id: number) {
+    const p = kit.anchors[id];
+    kit.fromCar(id);
+    places.land({ kind: "land", id, x: p.x, z: p.y, speed: 14 });
+  }
+
   return {
     root: kit.root,
     sync(_game, view) {
       kit.clear();
+      impacts.clear();
       powers.clear();
       disasters.clear();
       driving.clear();
@@ -57,6 +66,8 @@ export function createVfxPart({ shared, renderer }: PartContext): Part {
       kit.begin(frame);
       for (const e of frame.events) react(e);
       driving.update();
+      impacts.update();
+      for (const k of knock.cars) if (k.landed) comeDown(knock.cars.indexOf(k));
       powers.update();
       disasters.update();
       celebration.update();

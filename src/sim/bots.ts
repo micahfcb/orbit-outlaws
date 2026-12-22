@@ -18,16 +18,16 @@ import {
   wayOff,
 } from "./pilot.ts";
 import { freezeTarget } from "./powers.ts";
-import { challengeOf, CHARGE_SECONDS, SPEED, TURN } from "./rules.ts";
+import { challengeOf, CHARGE_SECONDS, DT, SPEED, TURN } from "./rules.ts";
 import { blend } from "./stages/build.ts";
-import { stateOf } from "./state.ts";
+import { stateOf, STRIDE, TRAIL } from "./state.ts";
 import type { Car, Game, Input } from "./types.ts";
 
 /**
  * lap: the opening. meet: the first hello, across the player's nose. hunt: straight for the
  * place where the rival will be. flank: wide round its armoured nose. roam: to some place.
  * peel: away after a bump. break: out of an endless chase. tease: just ahead of the player,
- * tail first.
+ * tail first. show: into the player's view, then along ahead of it.
  */
 type Plan =
   | "lap"
@@ -37,7 +37,8 @@ type Plan =
   | "roam"
   | "peel"
   | "break"
-  | "tease";
+  | "tease"
+  | "show";
 export type Mind = {
   /** Set by the collision code; the bot then peels off. */
   bumped: boolean;
@@ -69,6 +70,8 @@ export type Mind = {
   rescue: number | null;
   checkAt: number;
   boost: boolean;
+  /** It takes it easy: no faster than this. */
+  cruise: number;
   /** When it will press the power button, or 0 before it has decided to. */
   pressAt: number;
   heldSince: number;
@@ -96,21 +99,23 @@ export function createMind(random: () => number): Mind {
     rescue: null,
     checkAt: 0,
     boost: false,
+    cruise: Infinity,
     pressAt: 0,
     heldSince: -1,
   };
 }
 
 /** Seconds of clear road at the start. */
-const LAP = 2.2;
+const LAP = 1;
 /** The first rival comes to say hello about now, not sooner. */
-const HELLO = 4.5;
+const HELLO = 3;
 /** The first friendly meeting should have happened by now. */
 const MEETING = 16;
 
 const drive: Input = { steer: 0, turbo: false, tap: false, power: false };
 const distance = (a: Car, b: Car) => Math.hypot(a.x - b.x, a.z - b.z);
 const works = (c: Car) => !c.fallen && c.hp > 0;
+const rolls = (c: Car) => Math.hypot(c.vx, c.vz) > 4;
 
 /** Extra skill of low-challenge rivals on open floors, at full curb. */
 const CURB_SPIRIT = 0.55;
@@ -199,6 +204,20 @@ const gentleness = (game: Game) =>
   clamp((0.5 - challengeOf(game.config)) / 0.3, 0, 1);
 
 /**
+ * Guests: not before `from`. They come after `unseen` seconds with nobody in view, or after
+ * `idle` seconds without a ram of the player, `lead` seconds ahead of it, and stay for `stay`.
+ * In view they roll at `cruise` metres per second, looking for somebody.
+ */
+const SHOW = {
+  from: 1,
+  unseen: 2.5,
+  idle: 3,
+  lead: 1.4,
+  stay: 6,
+  cruise: 8,
+} as const;
+
+/**
  * After each hit a new driver gets a breather: the rivals busy themselves elsewhere. It
  * gets shorter from 35 s and is gone at 50 s, so that rounds come to an end.
  */
@@ -206,6 +225,81 @@ const BREATHER_SECONDS = 5;
 const breather = (game: Game) =>
   game.time - stateOf(game).playerHurtAt <
   BREATHER_SECONDS * gentleness(game) * clamp((50 - game.time) / 15, 0, 1);
+
+/** What counts as in view: this far, and this near the middle of the picture. */
+const VIEW = { far: 35, cos: 0.75 } as const;
+const inView = (player: Car, c: Car) =>
+  distance(c, player) < VIEW.far &&
+  facing(player.a, c.x - player.x, c.z - player.z) > VIEW.cos;
+/**
+ * Keeps something happening for the player. When no rival was in view for a while, or a new
+ * driver has not rammed anybody for a while, the rival that can be there first drives into
+ * view and along ahead, tail or side first. It drives as well as ever, so it must be caught.
+ */
+export function inviteGuest(game: Game) {
+  const s = stateOf(game),
+    now = game.time;
+  const player = game.cars[0];
+  if (Math.floor(now / STRIDE) !== Math.floor((now - DT) / STRIDE)) {
+    s.trailAt = (s.trailAt + 1) % TRAIL;
+    s.trailSize = Math.min(TRAIL, s.trailSize + 1);
+    s.trail[s.trailAt * 2] = player.x;
+    s.trail[s.trailAt * 2 + 1] = player.z;
+  }
+  if (now < s.playerLooksAt) return;
+  s.playerLooksAt = now + 0.1;
+  const guest = game.cars[s.guest];
+  if (guest && (!works(guest) || now > s.guestUntil || !works(player)))
+    s.guest = -1;
+  // Nobody shows off to a player who does not steer.
+  if (!works(player) || now - s.cars[0].steeredAt > SHOW.idle * 2) return;
+  let seen = false;
+  for (const c of game.cars)
+    if (c.team !== player.team && works(c) && inView(player, c)) seen = true;
+  if (seen) s.playerSawAt = now;
+  if (
+    s.guest >= 0 ||
+    now < SHOW.from ||
+    weary(game) > (game.config.walls ? 0 : 0.99)
+  )
+    return;
+  const eager = clamp((0.75 - challengeOf(game.config)) / 0.5, 0, 1);
+  const lonely = now - s.playerSawAt > lerp(9, SHOW.unseen, eager);
+  const idle =
+    gentleness(game) > 0 &&
+    now - Math.max(s.playerHitAt, s.guestUntil, 0) >
+      SHOW.idle / gentleness(game);
+  if (!lonely && !idle) return;
+  let soonest = Infinity;
+  for (const c of game.cars) {
+    if (c.team === player.team || !works(c) || c.freeze > 0) continue;
+    if (s.cars[c.id].mind.plan === "peel") continue;
+    const time = entrance(game, c, player);
+    if (time < soonest) {
+      soonest = time;
+      s.guest = c.id;
+    }
+  }
+  s.guestUntil = now + Math.min(soonest, 5) + SHOW.stay;
+}
+
+/** Seconds until a car can be ahead of the player. The place is left in `seen`. */
+function entrance(game: Game, c: Car, player: Car): number {
+  const { grid, next } = groundOf(game);
+  const detour =
+    roadLength(next.nav, c.x, c.z, player.x, player.z) /
+    Math.max(1, distance(c, player));
+  const speed = c.fuel > 0 ? 16 : SPEED.normal;
+  for (let time = 0.5; ; time += 0.5) {
+    after(game, player, Math.min(time + SHOW.lead, 2.4));
+    const d = Math.hypot(seen.x - c.x, seen.z - c.z) * detour;
+    if (
+      time >= 5 ||
+      (d <= time * speed && blend(grid, next.free, seen.x, seen.z) > 2)
+    )
+      return time;
+  }
+}
 
 /** How many rivals may go for the player at the same time. */
 function playerCap(game: Game) {
@@ -355,9 +449,16 @@ function choosePlan(
   const now = game.time;
   if (now < LAP + mind.phase * 1.5) {
     if (greets(game, c)) mind.plan = "meet";
-    return;
+    if (stateOf(game).guest !== c.id) return;
   }
   if (mind.plan === "peel" && now < mind.planUntil) return;
+  if (stateOf(game).guest === c.id) {
+    mind.plan = "show";
+    mind.target = 0;
+    mind.targetUntil = mind.chaseFrom = now;
+    return;
+  }
+  if (mind.plan === "show") mind.planUntil = now;
   // Two equal cars can circle each other forever. One drives off and comes back.
   let left = 0;
   for (const e of game.cars) if (works(e)) left++;
@@ -424,10 +525,11 @@ function choosePlan(
 }
 
 /** Before the first charge and in a breather nobody rams a new driver by accident on the way to somebody else. */
-function givesWay(game: Game, c: Car): boolean {
+function givesWay(game: Game, c: Car, mind: Mind): boolean {
   const player = game.cars[0];
   return (
     (breather(game) ||
+      mind.plan === "show" ||
       game.time < HELLO - 1 ||
       (game.time < CHARGE_SECONDS && challengeOf(game.config) < 0.75)) &&
     c.team !== player.team &&
@@ -438,8 +540,60 @@ function givesWay(game: Game, c: Car): boolean {
 }
 
 const seen = { x: 0, z: 0 };
+/**
+ * How many places back on its trail the player was here before, driving the same way.
+ * 0 = it does not drive laps.
+ */
+function lapOf(game: Game): number {
+  const s = stateOf(game);
+  if (s.lapAt === s.trailAt) return s.lap;
+  s.lapAt = s.trailAt;
+  s.lap = 0;
+  const { trail, trailSize } = s;
+  const at = (back: number) => ((s.trailAt - back + TRAIL) % TRAIL) * 2;
+  const k = at(0),
+    was = at(1);
+  const dx = trail[k] - trail[was],
+    dz = trail[k + 1] - trail[was + 1];
+  if (Math.hypot(dx, dz) < 3) return 0;
+  let least = 9;
+  for (let back = 6; back < trailSize - 5; back++) {
+    const o = at(back),
+      before = at(back + 1);
+    const same =
+      (trail[o] - trail[before]) * dx + (trail[o + 1] - trail[before + 1]) * dz;
+    const gap = Math.hypot(trail[o] - trail[k], trail[o + 1] - trail[k + 1]);
+    // It has to be the same road for a while, not one crossing.
+    const old = at(back + 4),
+      then = at(4);
+    const road = Math.hypot(
+      trail[old] - trail[then],
+      trail[old + 1] - trail[then + 1],
+    );
+    if (same > 0 && gap < least && road < 9) {
+      least = gap;
+      s.lap = back;
+    }
+  }
+  return s.lap;
+}
 /** Where a car will be soon, given that everybody follows the open road. */
 function after(game: Game, e: Car, seconds: number) {
+  if (e.id === 0 && weary(game) === 1) {
+    // Late in a round the rivals know the player's laps.
+    const lap = lapOf(game),
+      s = stateOf(game),
+      ahead = Math.min(seconds / STRIDE, lap),
+      whole = Math.min(lap - 1, Math.floor(ahead));
+    if (lap) {
+      const k = ((s.trailAt - lap + whole + TRAIL) % TRAIL) * 2,
+        l = ((s.trailAt - lap + whole + 1 + TRAIL) % TRAIL) * 2,
+        part = ahead - whole;
+      seen.x = s.trail[k] + (s.trail[l] - s.trail[k]) * part;
+      seen.z = s.trail[k + 1] + (s.trail[l + 1] - s.trail[k + 1]) * part;
+      return seen;
+    }
+  }
   const future = foresee(game, e, groundOf(game));
   const t = clamp(seconds / BEAT, 0, BEATS),
     k = Math.min(BEATS - 1, Math.floor(t)),
@@ -451,6 +605,10 @@ function after(game: Game, e: Car, seconds: number) {
   return seen;
 }
 
+/** Late in a long round: after the player in full turbo. At normal speed nobody catches it. */
+const storms = (game: Game, c: Car, target: Car) =>
+  target.id === 0 && c.fuel > 0 && weary(game) === 1 && rolls(target);
+
 /** Seconds until a car can meet another one, if both keep going. The place is left in `seen`. */
 function meetingTime(game: Game, c: Car, target: Car): number {
   const { nav } = groundOf(game).next;
@@ -458,13 +616,31 @@ function meetingTime(game: Game, c: Car, target: Car): number {
   const detour =
     roadLength(nav, c.x, c.z, target.x, target.z) /
     Math.max(1, distance(c, target));
+  const speed = storms(game, c, target) ? SPEED.turbo : SPEED.normal;
   let time = 0.25;
   for (; time < 6; time += 0.25) {
     after(game, target, time);
     const d = Math.hypot(seen.x - c.x, seen.z - c.z) * detour;
-    if (d <= time * SPEED.normal) break;
+    if (d <= time * speed) break;
   }
   return time;
+}
+
+/**
+ * Late in a long round: the first place on the player's lap where a rival can be in time,
+ * left in `seen`. Returns the speed that brings it there together with the player. A player
+ * who does not drive laps is met where the open road leads.
+ */
+function cutOff(game: Game, c: Car, player: Car): number {
+  const { nav } = groundOf(game).next;
+  const horizon = Math.min(lapOf(game) * STRIDE, 14);
+  for (let time = 1; time <= horizon; time += STRIDE) {
+    after(game, player, time);
+    const road = roadLength(nav, c.x, c.z, seen.x, seen.z);
+    if (road < (time - 0.6) * 15) return Math.max(6, road / time);
+  }
+  meetingTime(game, c, player);
+  return Infinity;
 }
 
 /** Picks a place to drive to. A car that starts or roams likes to go on straight ahead. */
@@ -505,6 +681,7 @@ function aim(
 ) {
   const target = game.cars[mind.target];
   const { grid, next } = ground;
+  mind.cruise = Infinity;
   let x: number, z: number;
   const roams =
     !target ||
@@ -523,13 +700,30 @@ function aim(
     const fx = Math.sin(target.a),
       fz = -Math.cos(target.a);
     const nose = facing(target.a, c.x - target.x, c.z - target.z);
-    if (mind.plan === "tease") {
+    if (target.id === 0 && d > 10 && weary(game) === 1 && rolls(target)) {
+      // A player in full turbo is never caught from behind. Cut the corner and meet it.
+      mind.cruise = cutOff(game, c, target);
+      ({ x, z } = seen);
+    } else if (mind.plan === "tease") {
       // Drive along just ahead of the player, tail first.
       // Weaving costs it ground, so a chaser at normal speed catches up.
       const ahead = after(game, target, 0.5);
       const weave = Math.sin(game.time * 3.2 + mind.phase * 6) * 6;
       x = ahead.x + fx * 14 - fz * weave;
       z = ahead.z + fz * 14 + fx * weave;
+    } else if (mind.plan === "show") {
+      // Into view from the side or from behind, with room. Then along the road of the player,
+      // ahead of it, weaving, so that a straight chase wins ground.
+      if (inView(target, c)) {
+        mind.cruise = SHOW.cruise;
+        const on = after(game, target, Math.min(d / SPEED.normal + 1.2, 6));
+        const weave = Math.sin(game.time * 2.6 + mind.phase * 6) * 7;
+        x = on.x - fz * weave;
+        z = on.z + fx * weave;
+      } else {
+        entrance(game, c, target);
+        ({ x, z } = seen);
+      }
     } else if (mind.plan === "meet") {
       // Cross just in front of the player, so either car can make the bump. All cars are
       // equally fast, so it has to cut the corner: whoever follows never arrives.
@@ -554,7 +748,7 @@ function aim(
     }
   }
   if (!roams) mind.trip = null;
-  if (mind.plan !== "meet" && givesWay(game, c)) {
+  if (mind.plan !== "meet" && givesWay(game, c, mind)) {
     const player = game.cars[0];
     x = c.x * 2 - player.x;
     z = c.z * 2 - player.z;
@@ -576,6 +770,25 @@ function aim(
     cos = Math.cos(slip);
   mind.goal.x = c.x + dx * cos - dz * sin;
   mind.goal.z = c.z + dx * sin + dz * cos;
+  if (target?.id === 0 && weary(game) === 1) passWrecks(game, c, mind.goal);
+}
+
+/** Moves the goal beside a wreck that lies in the way. */
+function passWrecks(game: Game, c: Car, goal: { x: number; z: number }) {
+  const way = Math.hypot(goal.x - c.x, goal.z - c.z) || 1,
+    fx = (goal.x - c.x) / way,
+    fz = (goal.z - c.z) / way;
+  let nearest = Math.min(way, 14);
+  for (const e of game.cars) {
+    if (e.hp > 0 || e.fallen) continue;
+    const ahead = (e.x - c.x) * fx + (e.z - c.z) * fz,
+      right = (e.z - c.z) * fx - (e.x - c.x) * fz;
+    if (ahead < 0 || ahead > nearest || Math.abs(right) > 3.6) continue;
+    nearest = ahead;
+    const side = right > 0 ? -4.6 : 4.6;
+    goal.x = e.x - fz * side;
+    goal.z = e.z + fx * side;
+  }
 }
 
 const TRIES = [0, -0.5, 0.5, -1, 1];
@@ -644,6 +857,20 @@ function wantsTurbo(
   if (target && mind.plan === "meet" && c.fuel > 0 && random() < weary(game))
     return (
       distance(c, target) > 5 &&
+      facing(c.a, mind.goal.x - c.x, mind.goal.z - c.z) > 0.9
+    );
+  if (target && storms(game, c, target))
+    return (
+      mind.cruise > SPEED.normal &&
+      distance(c, target) > 4 &&
+      facing(c.a, mind.goal.x - c.x, mind.goal.z - c.z) > 0.8
+    );
+  // Overtaking the player to get into its view.
+  if (target && mind.plan === "show")
+    return (
+      c.fuel > 0 &&
+      !inView(target, c) &&
+      Math.hypot(mind.goal.x - c.x, mind.goal.z - c.z) > 12 &&
       facing(c.a, mind.goal.x - c.x, mind.goal.z - c.z) > 0.9
     );
   if (!target || c.fuel <= 0 || (mind.plan !== "hunt" && mind.plan !== "flank"))

@@ -1,5 +1,6 @@
 import * as T from "three";
 import type { Car, GameEvent } from "../../sim/types";
+import { knock } from "../knock";
 import { terrain } from "../terrain";
 import type { CarUniforms } from "./material";
 import { MODELS } from "./models";
@@ -25,6 +26,8 @@ export const FALL_SECONDS = 1.4;
 const FLIGHT_SECONDS = 1.5;
 /** Height the body rolls around. */
 const AXLE = 0.42;
+/** Height of the point a flying car turns over. */
+const WAIST = 0.75;
 
 class Spring {
   value = 0;
@@ -45,6 +48,7 @@ const quaternion = new T.Quaternion(),
   axis = new T.Vector3(),
   up = new T.Vector3(0, 1, 0),
   offset = new T.Vector3(),
+  waist = new T.Vector3(),
   scale = new T.Vector3(),
   matrix = new T.Matrix4(),
   inverse = new T.Matrix4();
@@ -95,16 +99,22 @@ export class CarMotion {
   private riseX = 0;
   private riseZ = 0;
   private flying = false;
+  /** The hop of a ram was in the air in the last frame. */
+  private hopping = false;
+  /** Extra heading while a blow turns the car. The shadow turns with it. */
+  turn = 0;
+  /** How far the car is opened because it stands in front of the followed one, 0 to 1. */
+  veil = 0;
   /** Highest point of the present flight. */
   private top = 0;
 
-  constructor(readonly uniforms: CarUniforms, public model: number) {}
+  constructor(readonly uniforms: CarUniforms, public model: number, private id: number) {}
 
   reset() {
     this.fresh = true;
     this.fall = -1;
-    this.lift = 0;
-    this.flying = false;
+    this.lift = this.turn = 0;
+    this.flying = this.hopping = false;
     for (const s of [this.roll, this.pitch, this.heave, this.squash]) s.reset();
     this.wear = this.wreck = this.frost = this.boost = this.shield = this.ice = this.magnet = 0;
     this.repair = -1;
@@ -136,6 +146,8 @@ export class CarMotion {
     this.heave.speed += 2.6 * force;
     this.squash.speed -= 3.4 * force;
     this.squashAxis = Math.abs(lx) > Math.abs(lz) ? 0 : 1;
+    // The first picture may stand still for a moment, so the crunch is there at once.
+    if (e.kind === "hit" && !reduced) this.squash.value = Math.min(this.squash.value, -0.13);
     if (e.kind === "hit" && e.sourceId !== undefined) {
       const panel = Math.abs(lz) > Math.abs(lx) * 1.1;
       this.uniforms.uDent.value[this.dent++ % 3].set(
@@ -171,8 +183,19 @@ export class CarMotion {
       this.heading = a;
       this.velocity.set(car.vx, car.vz);
       quaternion.setFromUnitVectors(up, axis.set(-this.riseX, 1, -this.riseZ).normalize());
-      quaternion.multiply(spin.setFromAxisAngle(up, -a));
-      this.world.compose(offset.set(x, y, z), quaternion, scale.set(1, 1, 1));
+      const k = knock.cars[this.id];
+      this.turn = k.turn;
+      this.lift += k.y;
+      quaternion.multiply(spin.setFromAxisAngle(up, -a - k.turn));
+      if (k.kind === "none") this.world.compose(offset.set(x, y, z), quaternion, scale.set(1, 1, 1));
+      else {
+        // It turns over its waist, not over its wheels.
+        quaternion.multiply(spin.setFromEuler(euler.set(k.pitch, 0, k.roll)));
+        waist.set(0, -WAIST, 0).applyQuaternion(quaternion);
+        offset.set(x + k.x, y + k.y + WAIST, z + k.z).add(waist);
+        this.world.compose(offset, quaternion, scale.set(1, 1, 1));
+      }
+      this.touchDown(k.y, k.hop, reduced);
     }
     this.health(car, dt, clock, reduced);
 
@@ -220,6 +243,18 @@ export class CarMotion {
       this.pitch.speed -= 0.9 * hard;
     }
     this.flying = car.air;
+  }
+
+  /** The end of a hop: the body sinks into its springs. */
+  private touchDown(height: number, hop: number, reduced: boolean) {
+    const high = height > 0.05;
+    if (this.hopping && !high) {
+      const hard = clamp(hop / 2, 0.25, 1.3) * (reduced ? 0.4 : 1);
+      this.squash.speed += 3.2 * hard;
+      this.squashAxis = 0;
+      this.heave.speed -= 2.6 * hard;
+    }
+    this.hopping = high;
   }
 
   private drive(car: Car, a: number, dt: number, clock: number, reduced: boolean) {
@@ -275,6 +310,13 @@ export class CarMotion {
       }
       const limit = Math.min(1, 13 / (Math.hypot(vx, vz) || 1));
       this.fallVelocity.set(vx * limit, 3.4, vz * limit);
+      // Struck in the air: it goes on from where the picture shows it.
+      const k = knock.cars[this.id];
+      this.x += k.x;
+      this.y += k.y;
+      this.z += k.z;
+      this.heading += k.turn;
+      this.turn = 0;
       if (this.fresh) {
         this.x = car.x;
         this.y = car.y;
@@ -319,7 +361,7 @@ export class CarMotion {
     this.magnet = near(this.magnet, car.magnet > 0 ? 1 : 0, 9, dt);
     this.shieldHit += dt;
     const flash = clamp(car.hit / 0.3, 0, 1);
-    u.uHealth.value.set(this.wear, this.wreck, flash * flash * 0.75, this.frost);
+    u.uHealth.value.set(this.wear, this.wreck, 0.32 * flash ** 4, this.frost);
 
     let sweep = -9;
     if (this.repair >= 0) {

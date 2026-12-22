@@ -75,6 +75,17 @@ export function createKit(shared: SharedUniforms) {
   for (const s of timed) root.add(s.pool.mesh);
   root.add(streams.mesh, speedLines.mesh);
 
+  /** Last known light colour of each car. A hidden or fallen car has none, but its effects still do. */
+  const colors = Array.from({ length: CAR_COUNT }, () => new T.Color(PALETTE.cyan));
+  function readColor(id: number) {
+    const g = shared.uCarGlow.value[id],
+      peak = Math.max(g.x, g.y, g.z);
+    if (peak < 0.01) return;
+    // Same hue at full brightness and a little deeper, so light effects keep their colour.
+    const pale = Math.min(g.x, g.y, g.z) * 0.6;
+    colors[id].setRGB(g.x - pale, g.y - pale, g.z - pale).multiplyScalar(1 / (peak - pale));
+  }
+
   const kit = {
     root,
     atlas,
@@ -137,15 +148,14 @@ export function createKit(shared: SharedUniforms) {
       const d = Math.hypot(x - camera.position.x, z - camera.position.z);
       return d > 45 ? 0.45 : 0.68;
     },
+    /** The colour that this car's ring wears: cyan for friends, coral for rivals, its own in free-for-all. */
     team(id: number, target: T.Color) {
-      const g = shared.uCarGlow.value[id],
-        peak = Math.max(g.x, g.y, g.z);
-      if (peak < 0.01) return target.copy(PALETTE.cyan);
-      // Same hue at full brightness and a little deeper, so light effects keep their colour.
-      const pale = Math.min(g.x, g.y, g.z) * 0.6;
-      return target
-        .setRGB(g.x - pale, g.y - pale, g.z - pale)
-        .multiplyScalar(1 / (peak - pale));
+      return target.copy(colors[id] ?? PALETTE.cyan);
+    },
+    /** Rivals wear thorns, friends wear smooth shapes. */
+    rival(id: number) {
+      const { cars } = kit.frame.game;
+      return !!cars[id] && cars[id].team !== cars[0].team;
     },
 
     begin(frame: PartFrame) {
@@ -159,14 +169,16 @@ export function createKit(shared: SharedUniforms) {
         (frame.reduced ? 0.7 : 1);
       uniforms.uGain.value = frame.quality.post ? 1 : 0.7;
       uniforms.uAdd.value = frame.quality.post ? 1 : 0.45;
-      for (let i = 0; i < CAR_COUNT; i++)
+      for (let i = 0; i < CAR_COUNT; i++) {
+        readColor(i);
         uniforms.uAnchor.value[i].set(
           frame.poses[i * 3],
           frame.poses[i * 3 + 1],
           frame.poses[i * 3 + 2],
           frame.heights[i],
         );
-      base.y = 0;
+      }
+      base.y = base.lead = 0;
       for (const s of timed) s.begin(frame.clock);
       streams.begin();
       lights.begin(frame.clock);

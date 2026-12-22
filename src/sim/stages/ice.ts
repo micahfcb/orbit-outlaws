@@ -62,9 +62,9 @@ export const ice: Layout = {
     ],
   ],
   starts: twice("turn", [
-    start(-58, 4, -46, -12),
-    start(-50, 22, -26, 12),
-    start(-21, 6, -20, -18),
-    start(-30, -27, -8, -9),
+    start(-62, 7, -37, 11),
+    start(-28, 12, -27, -13),
+    start(-17, -5, -27, -28),
+    start(-14, -16, 7, -3),
   ]),
 };

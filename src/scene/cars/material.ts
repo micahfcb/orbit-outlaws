@@ -44,6 +44,8 @@ export function createCarUniforms(atlas: T.Texture, shared: SharedUniforms) {
     uMirror: { value: new T.Vector2(0, 3) },
     /** Heat and fade while the car falls. */
     uFall: { value: 0 },
+    /** 0 = solid, 0.75 = three of four pixels are open, so the followed car behind it shows. */
+    uVeil: { value: 0 },
     /** Soft white light from above that every car carries with it, so paint stays bright in dark arenas. */
     uFill: { value: 0.34 },
   };
@@ -234,6 +236,12 @@ vec4 readAtlas() {
   return textureGrad(uAtlas, (uv + uIdentity.xy) * px, dx * px, dy * px);
 }
 `;
+
+/**
+ * Opens a car like a fine sieve. No blending, no second draw, and the depth stays right. Only the small
+ * program has it. On the high tier a car changes to that program while it is opened.
+ */
+export const SIEVE = "if (uVeil > 0.0 && fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584)))) < uVeil) discard;";
 
 const FRAGMENT_PAINT = /* glsl */ `
 {

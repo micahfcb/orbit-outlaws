@@ -22,6 +22,7 @@
  * CARS
  *   layout   pack = all eight in front of the camera
  *            duel = one rival touching the player's front, the rest far away
+ *            (rival = ahead,right,turn of that rival)
  *            edge = the player drives along the nearest edge
  *            over = the player crosses the edge at an angle, for falls
  *            spawn = the real start positions                                               (pack)
@@ -35,7 +36,7 @@
  *   lane     n or n,part = the player on route n, `part` (0 to 1) along it, heading along it
  *   lift     metres above the floor. The player is in the air                                    (0)
  *   ride     1 = the player drives ahead at `speed` and follows the floor, over ledges too
- *            lane = the same, along the route
+ *            lane = the same, along the route. after = only once `fire` has happened
  *   view     whole = a high oblique picture of the whole stage, without haze
  *            with tilt (degrees above the horizon, 52), spin (degrees, 0) and zoom (1)
  *   cam      x,y,z,tx,ty,tz[,fov] = a free camera from a place to a target, for close pictures
@@ -57,9 +58,12 @@
  *   dive     0 to 1 = the hit came out of a drop or down a hill
  *   power    which power the power event uses                                             (shield)
  *   who      the car that wreck, fall, power and charge happen to
+ *   by       the car that hits, blocks or wrecks                                              (0)
  *   panel    where a hit lands: rear or side                                                 (rear)
+ *   throw    m/s that a hit or a wreck gives the victim, away from the player                   (0)
  *   at       event place relative to the player, metres: right,forward                       (0,3)
- *   age      seconds rendered after `fire`                                                  (0.12)
+ *   age      seconds rendered after `fire`. 0 = the frame of the event with no time, as in the
+ *            hold after a ram                                                               (0.12)
  *   motion   freeze = stop after `age`. slow = effects go on at 0.25 speed. live = real speed
  *            play = run the real simulation with computer drivers and the player's car straight
  *                                                                                         (freeze)
@@ -71,11 +75,13 @@
  * window.stage (for `orca eval`)
  *   ready            true when the picture is final
  *   fire("hit,wreck", {power, at: [right, forward]})   then step(0.1) when frozen
+ *   render(dt)       render one frame, 0 = held time
  *   step(seconds)    render fixed steps now           set({arena: "ice"})  change parameters, reload
  *   motion(mode)     freeze | slow | live | play
  *   info()           draws, triangles, JS ms, tier and programs compiled after ready, last frame
  *   parts()          the same counts per part, drawn alone. Restores the picture afterwards
  *   bench(n)         CPU ms for n frames: median and 95th percentile
+ *   input            what the player does in motion=play: {steer, turbo, tap, power}
  *   game, scene, three: {scene, renderer}             live objects to inspect
  */
 import * as T from "three";
@@ -209,7 +215,10 @@ function layout(kind: string) {
   };
   if (kind === "pack")
     game.cars.slice(1).forEach((c, i) => place(c, PACK[i][0], PACK[i][1], PACK[i][2]));
-  if (kind === "duel") place(game.cars[4], 3.5, 0.3, 0.2);
+  if (kind === "duel") {
+    const [ahead, right, turned] = params.has("rival") ? words("rival").map(Number) : [3.5, 0.3, 0.2];
+    place(game.cars[4], ahead, right, turned ?? 0);
+  }
   for (const c of game.cars) c.y = heightAt(stageOf, c.x, c.z);
   player.y += number("lift", 0);
   player.air = number("lift", 0) > 0;
@@ -233,6 +242,8 @@ function dress(c: Car) {
 game.cars.forEach(dress);
 
 const ride = createRide();
+let fired = false;
+const rides = () => flag("ride", false) && (fired || text("ride", "") !== "after");
 /** Drives the player along, for views and effects that need the terrain to pass by. */
 function driveAlong(dt: number) {
   const p = game.cars[0];
@@ -253,6 +264,19 @@ function driveAlong(dt: number) {
   p.z -= Math.cos(p.a) * speed * dt;
   p.vx = Math.sin(p.a) * speed;
   p.vz = -Math.cos(p.a) * speed;
+}
+
+/** A car that a hit or a wreck sent off slides on and slows down. */
+const thrown = { id: -1, x: 0, z: 0 };
+function slide(dt: number) {
+  const c = game.cars[thrown.id];
+  if (!c) return;
+  Object.assign(c, { vx: thrown.x, vz: thrown.z });
+  c.x += thrown.x * dt;
+  c.z += thrown.z * dt;
+  c.y = heightAt(stageOf, c.x, c.z);
+  thrown.x *= Math.exp(-dt * 2.4);
+  thrown.z *= Math.exp(-dt * 2.4);
 }
 
 const canvas = document.querySelector("canvas")!;
@@ -295,14 +319,12 @@ let queue: GameEvent[] = [];
 let mode = "freeze";
 let lastMs = 0;
 
+/** What the player does in motion=play. */
+const input = { steer: 0, turbo: false, tap: false, power: false };
+
 function render(dt: number) {
   if (mode === "play") {
-    simulate(game as never, {
-      steer: 0,
-      turbo: false,
-      tap: false,
-      power: false,
-    });
+    simulate(game as never, input);
     queue.push(...game.events);
   } else {
     const p = game.cars[0];
@@ -314,9 +336,11 @@ function render(dt: number) {
       p.vz = -Math.cos(p.a) * speed;
     }
     if (dt > 0) {
-      if (flag("ride", false)) driveAlong(dt);
+      slide(dt);
+      for (const c of game.cars) if (!has("hit", c)) c.hit = Math.max(0, c.hit - dt);
+      if (rides()) driveAlong(dt);
       // Without a drive, a lifted car stays in the air for the picture.
-      if (flag("ride", false) || turn || !number("lift", 0)) ride(stageOf, p, dt);
+      if (rides() || turn || !number("lift", 0)) ride(stageOf, p, dt);
     }
   }
   for (const c of game.cars) {
@@ -345,6 +369,7 @@ function fire(
   options: { power?: Power; at?: [number, number] } = {},
 ) {
   const p = game.cars[0];
+  fired ||= kinds !== "";
   const [right, ahead] =
     options.at ??
     (text("at", "0,3").split(",").map(Number) as [number, number]);
@@ -361,7 +386,7 @@ function fire(
       x: contact ? x : car.x,
       z: contact ? z : car.z,
     };
-    if (contact) Object.assign(event, { sourceId: 0, speed: 14 });
+    if (contact) Object.assign(event, { sourceId: number("by", 0), speed: 14 });
     else if (own && kind !== "power") Object.assign(event, { speed: number("force", 11) });
     if (params.has("dive")) Object.assign(event, { dive: number("dive", 1) });
     if (kind === "hit") {
@@ -369,12 +394,17 @@ function fire(
       Object.assign(event, { damage: panel === "rear" ? 40 : 25, panel });
       car.hit = 0.3;
     }
-    if (kind === "wreck") car.hp = 0;
+    if (kind === "wreck") {
+      car.hp = 0;
+      if (!params.has("who") || params.has("by")) event.sourceId = number("by", 0);
+    }
+    if ((kind === "hit" || kind === "wreck") && params.has("throw"))
+      Object.assign(thrown, { id, x: Math.sin(p.a) * number("throw", 0), z: -Math.cos(p.a) * number("throw", 0) });
     if (kind === "fall") car.fallen = true;
     if (kind === "power") {
       event.power = options.power ?? (text("power", "shield") as Power);
       if (event.power !== "shockwave" && event.power !== "repair")
-        game.cars[event.power === "freeze" ? 4 : 0][event.power] = 3;
+        game.cars[event.power === "freeze" ? 4 : id][event.power] = 3;
     }
     queue.push(event);
   }
@@ -522,10 +552,12 @@ const stage = {
   three,
   fire,
   step,
+  render,
   set,
   info,
   parts,
   bench,
+  input,
   motion: (m: string) => (mode = m),
 };
 Object.assign(window, { stage });
@@ -549,7 +581,8 @@ for (const id of ids("fall")) {
   queue.push({ kind: "fall", id, x: c.x, z: c.z });
 }
 fire(text("fire", ""));
-step(number("age", 0.12));
+if (number("age", 0.12) === 0) render(0);
+else step(number("age", 0.12));
 mode = text("motion", "freeze");
 last = performance.now();
 stage.ready = true;

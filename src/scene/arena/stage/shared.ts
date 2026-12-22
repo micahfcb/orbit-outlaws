@@ -30,7 +30,7 @@ export const FALL = /* glsl */ `
 attribute vec4 aFix;
 uniform vec4 uRing[4];
 uniform vec4 uWarn;
-uniform vec4 uEdge;
+uniform vec2 uRise;
 uniform float uTime,uGone;
 vec3 spin(vec3 v,vec3 k,float a){ float c=cos(a); return v*c+cross(k,v)*sin(a)+k*dot(k,v)*(1.-c); }
 /** Returns 0 while whole, then 0..1 as the piece falls away. */
@@ -40,7 +40,7 @@ float fall(inout vec3 p,inout vec3 n){
   float born=floor(code*.1+.01),rest=code-born*10.,phase=floor(rest+.1);
   if(born>.5){
     if(born>uGone+.5){ p=vec3(0.,-900.,0.); return 0.; }
-    if(born>uGone-.5) p.y-=(rest-phase>.25?5.:1.)*(1.-uEdge.z);
+    if(born>uGone-.5) p.y-=(rest-phase>.25?5.:1.)*(1.-uRise.x);
   }
   if(phase<.5) return 0.;
   vec4 ring=uRing[int(phase+.5)-1];

@@ -10,7 +10,7 @@ import { random } from "../../paint";
 
 /** A vertical difference above this between two grid points may be a ledge. */
 const JUMP = 0.35;
-/** Steeper than any ramp or hill, per metre: a small crease where a ledge runs out. It is painted as level. */
+/** The slope changes by more than this, per metre: a small crease where a ledge runs out. It is painted as level. */
 const CREASE = 0.27;
 /** Distances further than this do not matter to any pattern. */
 const FAR = 12;
@@ -442,8 +442,8 @@ export function* survey(
     gz = new Float32Array(count),
     crest = new Float32Array(count);
   const step = (i: number, by: number) => {
-    const d = h[i + by] - h[i];
-    return Math.abs(d) > JUMP ? NaN : d;
+    const from = by < 0 ? i + by : i;
+    return across.has(from * 2 + (Math.abs(by) === 1 ? 0 : 1)) ? NaN : h[i + by] - h[i];
   };
   for (let iz = 2; iz < nz - 2; iz++)
     for (let ix = 2; ix < nx - 2; ix++) {
@@ -455,14 +455,35 @@ export function* survey(
         n = -step(i, -nx);
       gx[i] = e === e ? (w === w ? (e + w) / 2 : e) : w === w ? w : 0;
       gz[i] = s === s ? (n === n ? (s + n) / 2 : s) : n === n ? n : 0;
-      if ([e, w, s, n].some((d) => Math.abs(d) > CREASE)) gx[i] = gz[i] = 0;
+      // A steep hill is smooth: its slope is the same on both sides. A crease is not.
+      if (Math.abs(e - w) > CREASE || Math.abs(s - n) > CREASE) gx[i] = gz[i] = 0;
       let bend = 0;
-      for (const o of [2, -2, 2 * nx, -2 * nx]) {
-        const d = h[i + o] - h[i];
-        if (Math.abs(d) < 0.8) bend -= d;
+      for (const o of [2, 2 * nx]) {
+        const a = h[i + o] - h[i],
+          b = h[i - o] - h[i];
+        if (Math.abs(a + b) < 1 && Math.abs(a) < 1.3 && Math.abs(b) < 1.3) bend -= a + b;
       }
       crest[i] = Math.max(-1, Math.min(1, bend * 1.6));
     }
+
+  // Hills throw long soft shadows, as if the sun stood low. That shows their height from far away.
+  const lean = Math.min(tan, 0.24);
+  for (let iz = 2; iz < nz - 2; iz++)
+    for (let ix = 2; ix < nx - 2; ix++) {
+      const i = iz * nx + ix;
+      if (g.edge[i] < -2) continue;
+      let over = 0;
+      for (const t of [3, 6, 10, 15, 21]) {
+        const jx = Math.round(ix + dx * t),
+          jz = Math.round(iz + dz * t);
+        if (jx < 0 || jz < 0 || jx >= nx || jz >= nz) break;
+        const j = jz * nx + jx;
+        if (g.edge[j] < -1) break;
+        over = Math.max(over, h[j] - h[i] - t * lean);
+      }
+      if (over > 0.05) shade[i] = Math.max(shade[i], 0.8 * smooth(0.05, 1.3, over));
+    }
+  yield;
 
   // Lanes: which piece passes closest to each cell, and where two of them meet.
   const lanes = createLanes(stage);

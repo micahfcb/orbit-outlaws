@@ -55,9 +55,9 @@ export const meteor: Layout = {
     ],
   ],
   starts: twice("leftRight", [
-    start(-40, 14, -28, -8),
-    start(-29, 24, -14, 4),
-    start(-27, -14, -8, -6),
-    start(-20, 4, -4, -10),
+    start(-19, -5, 2, -19),
+    start(-8, 12, -9, -13),
+    start(-35, -14, -11, -8),
+    start(-22, 15, 0, 4),
   ]),
 };

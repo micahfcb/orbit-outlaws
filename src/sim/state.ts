@@ -54,9 +54,26 @@ export type State = {
   playerHurtAt: number;
   /** When the player last hurt a rival. */
   playerHitAt: number;
+  /** When the player last had a rival in view, and when somebody looks again. */
+  playerSawAt: number;
+  playerLooksAt: number;
+  /** The rival that shows itself to the player, or -1, and until when. */
+  guest: number;
+  guestUntil: number;
+  /** Where the player was, x and z in turns, every `STRIDE` seconds. The newest is at `trailAt`. */
+  trail: Float32Array;
+  trailAt: number;
+  trailSize: number;
+  /** The player's lap, in places on the trail, and the place at which it was worked out. */
+  lap: number;
+  lapAt: number;
   /** Seconds since the round was decided. */
   outro: number;
 };
+
+/** Seconds between two places of the player's trail, and how many are kept. */
+export const STRIDE = 0.5;
+export const TRAIL = 48;
 
 const states = new WeakMap<Game, State>();
 
@@ -92,6 +109,15 @@ export function attachState(game: Game, seed: number): State {
     playerTouched: 0,
     playerHurtAt: -99,
     playerHitAt: -99,
+    playerSawAt: 0,
+    playerLooksAt: 0,
+    guest: -1,
+    guestUntil: 0,
+    trail: new Float32Array(TRAIL * 2),
+    trailAt: -1,
+    trailSize: 0,
+    lap: 0,
+    lapAt: -1,
     outro: 0,
   };
   states.set(game, state);

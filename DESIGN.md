@@ -210,10 +210,10 @@ No stage is a plain circle any more. Each of the twelve has its own outline, ter
 
 | Trick  | Stages               | What counts                                                                                     |
 | ------ | -------------------- | ----------------------------------------------------------------------------------------------- |
-| pad    | lava, meteor, solar  | own ram within 4 s after a speed pad                                                            |
-| bounce | comet, core          | own ram within 4 s after a springy bumper                                                       |
+| pad    | lava, meteor, solar  | own ram within 3 s after a speed pad                                                            |
+| bounce | comet, core          | own ram within 3 s after a springy bumper                                                       |
 | dive   | crumble, glacier     | own ram out of a drop or down a hill (`dive` of 0.3 or more)                                    |
-| crash  | ice, reactor         | a rival slams into a block within 1.2 s after the child's ram; the round barrier does not count |
+| crash  | ice, reactor         | a rival slams into a block within 0.9 s after the child's ram; the round barrier does not count |
 | flee   | frost, eclipse, void | stand on the shaking floor, leave it, and still be in when it falls                             |
 
 - With walls the floor never falls, so `flee` becomes `crash` there.
@@ -224,3 +224,10 @@ No stage is a plain circle any more. Each of the twelve has its own outline, ter
 - On short screens a stage card shows its trick, one sign and the stars, without a name.
 - A round with a clock (`timeLeft()`) shows a stopwatch in the row of cars for its last ten seconds, with the countdown sound.
 - A lost graphics context pauses the round. After 5 s without a picture the child gets the "Try again" screen.
+
+### More action, and an end to every round
+
+- **A rival in view:** when a new driver has seen no rival for 2.5 s, or has rammed nobody for 3 s, one rival drives into view and rolls along ahead. It gives way instead of ramming, and it never comes to a player who does not steer.
+- **Turbo ram:** throws a rival about twice as far as a plain ram. Damage stays independent of speed. A rival's turbo ram on the child is gentle for beginners and grows with the challenge.
+- **Rounds with walls** end after 150 s at the latest: more working cars win, then more health left, then a draw. In the last 20 s everybody gets a charge every 5 s and all magnets are on. After 60 s, charges with walls give only magnet, shockwave or freeze, because repairs and shields made rounds drag on.
+- **Picture of a hit:** the burst stands behind the cars. The struck car hops and spins in the picture only, the simulation keeps its heading. Shield domes have the colour of the ring: thorns for a rival.

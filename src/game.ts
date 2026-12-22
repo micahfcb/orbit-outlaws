@@ -2,7 +2,7 @@
  * The authoritative 60 Hz Orbit Outlaws simulation. This is the public door:
  * createGame, step, getStage and the types. The rules live in ./sim.
  */
-import { driveBot } from "./sim/bots.ts";
+import { driveBot, inviteGuest } from "./sim/bots.ts";
 import { resolveContacts } from "./sim/collide.ts";
 import { groundOf } from "./sim/ground.ts";
 import { guide } from "./sim/guide.ts";
@@ -17,8 +17,11 @@ import {
   DT,
   FUEL_SECONDS,
   HEALTH,
+  ATTACK_ONLY_AFTER,
+  LAST_RUSH,
   OUTRO_SECONDS,
   RADIUS,
+  ROUND_LIMIT,
   TAP_SECONDS,
 } from "./sim/rules.ts";
 import { attachState, emit, stateOf, type Hidden } from "./sim/state.ts";
@@ -106,13 +109,17 @@ export function step(game: Game, input: Input): void {
     { stage } = groundOf(game),
     before = game.time;
   game.time += DT;
-  const charged =
-    Math.floor((game.time + 1e-7) / CHARGE_SECONDS) >
-    Math.floor((before + 1e-7) / CHARGE_SECONDS);
+  const passes = (seconds: number) =>
+    Math.floor((game.time + 1e-7) / seconds) >
+    Math.floor((before + 1e-7) / seconds);
+  const rush = (timeLeft(game) ?? Infinity) < LAST_RUSH.seconds;
+  const charged = passes(CHARGE_SECONDS) || (rush && passes(LAST_RUSH.every));
+  inviteGuest(game);
   for (const c of game.cars) {
     if (c.fallen) continue;
     const hidden = s.cars[c.id];
     runClocks(c, hidden);
+    if (rush && c.hp > 0) c.magnet = Math.max(c.magnet, LAST_RUSH.magnet);
     if (charged) charge(game, c, s.random);
     const human = c.id === 0;
     const wish = human ? input : driveBot(game, c, hidden.mind);
@@ -135,7 +142,7 @@ export function step(game: Game, input: Input): void {
     } else {
       // At a wall it turns off to the side it wants to go.
       if (Math.abs(steer) > 0.3) hidden.lean = Math.sign(steer);
-      drive(game, stage, c, hidden, steer);
+      drive(game, stage, c, hidden, steer, 1, hidden.mind.cruise);
     }
   }
   applyMagnets(game);
@@ -156,12 +163,35 @@ function runClocks(c: Car, hidden: Hidden) {
 
 function charge(game: Game, c: Car, random: () => number) {
   if (c.hp > 0) c.fuel = FUEL_SECONDS;
-  c.power ??= rollPower(c, random);
+  c.power ??= rollPower(
+    c,
+    random,
+    game.config.walls && game.time > ATTACK_ONLY_AFTER,
+  );
   emit(game, c, "charge");
 }
 
-/** The round ends when at most one team still has a working car. */
+/** Seconds until the clock ends the round, or null in a round without a clock. */
+export const timeLeft = (game: Game): number | null =>
+  game.config.walls ? Math.max(0, ROUND_LIMIT - game.time) : null;
+
+/** The clock has run out: more working cars win, then more health, else it is a draw. */
+function judge(game: Game): number {
+  const score = new Map<number, number>();
+  for (const c of game.cars)
+    if (!c.fallen && c.hp > 0)
+      score.set(c.team, (score.get(c.team) ?? 0) + 1000 + c.hp);
+  const best = Math.max(...score.values());
+  const teams = [...score].filter(([, s]) => s > best - 0.001);
+  return teams.length === 1 ? teams[0][0] : -1;
+}
+
+/** The round ends when at most one team still has a working car, or at the time limit. */
 function decide(game: Game) {
+  if (timeLeft(game) === 0) {
+    game.winner = judge(game);
+    return;
+  }
   let winner = -1;
   for (const c of game.cars) {
     if (c.fallen || c.hp <= 0 || c.team === winner) continue;

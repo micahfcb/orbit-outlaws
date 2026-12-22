@@ -1,6 +1,8 @@
 /** Measures a stage against the layout rules. Returns what is wrong, in words. */
 import type { Point } from "../src/sim/stage.ts";
-import { floorAfter } from "../src/sim/stages/build.ts";
+import { towardRoom } from "../src/sim/ground.ts";
+import { CLIMB, OVERHANG, RADIUS } from "../src/sim/rules.ts";
+import { blend, floorAfter } from "../src/sim/stages/build.ts";
 import { builtOf, startsOf } from "../src/sim/stages/index.ts";
 import { heightAt } from "../src/sim/stages/lookup.ts";
 import { area } from "../src/sim/stages/trace.ts";
@@ -186,6 +188,41 @@ export function measure(arena: Arena) {
       );
     }
   }
+
+  // A narrow strip between a wall and the edge: the wall pushes a car out over the edge, but
+  // not far enough to fall.
+  const caught: Point[] = [];
+  /** The way out of the wall that touches a car, or null. Never far from straight outward. */
+  const wall = (x: number, z: number): Point | null => {
+    const top = heightAt(stage, x, z) + CLIMB + RADIUS * 0.3;
+    let nx = 0,
+      nz = 0;
+    for (let k = 0; k < 8; k++) {
+      const c = Math.cos((k * Math.PI) / 4),
+        n = Math.sin((k * Math.PI) / 4);
+      if (heightAt(stage, x + c * RADIUS, z + n * RADIUS) < top) continue;
+      nx -= c;
+      nz -= n;
+    }
+    const l = Math.hypot(nx, nz),
+      { x: ix, z: iz } = towardRoom(g, g.edge, x, z);
+    return l > 0.01 && nx * ix + nz * iz < -0.8 * l ? [nx / l, nz / l] : null;
+  };
+  for (let i = 0; i < g.edge.length; i++) {
+    if (g.edge[i] < -OVERHANG || g.edge[i] > 0.6) continue;
+    let x = X(i),
+      z = Z(i),
+      way = wall(x, z);
+    if (!way) continue;
+    for (let k = 0; k < 20 && way; k++) {
+      x += way[0] * 0.1;
+      z += way[1] * 0.1;
+      way = wall(x, z);
+    }
+    const rest = blend(g, g.edge, x, z);
+    if (rest > -OVERHANG && rest < 0) caught.push([X(i), Z(i)]);
+  }
+  say(caught.length < 3, `a wall holds cars over the edge at ${caught[0]}`);
 
   // Slopes, measured on one level at a time.
   let steep: Point = [0, 0];

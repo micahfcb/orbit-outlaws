@@ -41,9 +41,19 @@ export const BUMPER_SPEED = 14;
 /** Most extra damage and shove of a ram out of a drop or down a hill. */
 export const DIVE_BONUS = 0.2;
 
+/** With walls nobody can fall, so a clock ends the round. In open rounds there is none. */
+export const ROUND_LIMIT = 150;
+/**
+ * The last seconds before the limit: a fresh charge this often, and every working car pulls
+ * the others with a magnet that always has `magnet` seconds left.
+ */
+export const LAST_RUSH = { seconds: 20, every: 5, magnet: 0.5 } as const;
+
 /** How long the cars keep rolling after the round is decided. */
 export const OUTRO_SECONDS = 3.5;
 
+/** With walls, charges after this time only bring powers for the attack. */
+export const ATTACK_ONLY_AFTER = 60;
 export const POWERS: readonly Power[] = [
   "shield",
   "magnet",
@@ -113,8 +123,17 @@ export const CURB = {
 /** Warning time before a part of the floor falls: enough to drive off the biggest one. */
 export const WARNING_SECONDS = 6;
 
+/** A ram in turbo shoves this much harder. The damage stays the same. */
+export const TURBO_RAM = 0.4;
+/** Share of a shove that still moves a frozen car. */
+export const FROZEN_SLIDE = 0.4;
+
 export const DEFAULT_CHALLENGE = 0.5;
 export function challengeOf(config: Config): number {
   const c = config.challenge ?? DEFAULT_CHALLENGE;
   return Number.isFinite(c) ? Math.max(0, Math.min(1, c)) : DEFAULT_CHALLENGE;
 }
+
+/** Share of the full force of rivals' turbo rams that a player feels: none for a new driver. */
+export const roughness = (config: Config) =>
+  Math.max(0, (challengeOf(config) - 0.2) / 0.8);

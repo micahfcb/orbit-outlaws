@@ -274,7 +274,7 @@ export function createStagePart(context: PartContext): Part {
       uniforms.uWarn.value.set(state.warning, progress, pulse, reduced ? 0.25 : 1);
       // The new edge is in place at once. Only its lamps rise afterwards.
       const rise = Math.min(1, sinceFall / 0.8);
-      uniforms.uEdge.value.set(0, 0, 1 - (1 - rise) ** 3, Math.max(0, 1 - sinceFall / 1.3));
+      uniforms.uRise.value.set(1 - (1 - rise) ** 3, Math.max(0, 1 - sinceFall / 1.3));
       dust.fallen.x = sinceFall;
       dust.mesh.visible = sinceFall < 1.9;
       const falling = sinceFall < 2.5;

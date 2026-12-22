@@ -13,6 +13,8 @@ export type Look = {
   paint: number;
   /** Light of this world: rims, cracks, lamps. */
   rim: number;
+  /** The line round the floor, when it needs to stand out more than the light of this world. */
+  edge?: number;
   glow: number;
   /** The contrast colour: lamps, crystals and lights that are not danger. */
   accent: number;
@@ -56,6 +58,7 @@ export const LOOKS: Record<Arena, Look> = {
     groove: 0x100c14,
     paint: 0xffb066,
     rim: 0xff6a22,
+    edge: 0xffcb2e,
     glow: 0xff5a12,
     accent: 0xb48cff,
     side: 0x2f2731,
@@ -83,6 +86,7 @@ export const LOOKS: Record<Arena, Look> = {
     groove: 0x0a2c49,
     paint: 0xd8f6ff,
     rim: 0x40c0f0,
+    edge: 0xffa94a,
     glow: 0x59dcff,
     accent: 0xffc68a,
     side: 0x2f7fa8,
@@ -137,6 +141,7 @@ export const LOOKS: Record<Arena, Look> = {
     groove: 0x1a0e06,
     paint: 0xffcf5a,
     rim: 0xffc136,
+    edge: 0xc4b2ff,
     glow: 0xffa51e,
     accent: 0x8f8cff,
     side: 0x4a3426,
@@ -164,6 +169,7 @@ export const LOOKS: Record<Arena, Look> = {
     groove: 0x0b3a40,
     paint: 0xcffff0,
     rim: 0x3cd8ba,
+    edge: 0xffa63a,
     glow: 0x4cf5cc,
     accent: 0xffd08a,
     side: 0x3f9c98,
@@ -191,6 +197,7 @@ export const LOOKS: Record<Arena, Look> = {
     groove: 0x1d120e,
     paint: 0xffc48f,
     rim: 0xff9a5c,
+    edge: 0xa9ccff,
     glow: 0xff7f3a,
     accent: 0x8fb8ff,
     side: 0x5c3f33,
@@ -218,6 +225,7 @@ export const LOOKS: Record<Arena, Look> = {
     groove: 0x08080d,
     paint: 0xffc266,
     rim: 0x9dff3a,
+    edge: 0xd4ff3a,
     glow: 0x6dff2a,
     accent: 0xffae3d,
     side: 0x302e45,
@@ -245,6 +253,7 @@ export const LOOKS: Record<Arena, Look> = {
     groove: 0x150719,
     paint: 0xff9fe6,
     rim: 0xff66d8,
+    edge: 0xffcf3a,
     glow: 0xff4fcf,
     accent: 0xffd27a,
     side: 0x4a2358,
@@ -272,6 +281,7 @@ export const LOOKS: Record<Arena, Look> = {
     groove: 0x06040c,
     paint: 0xc9a2ff,
     rim: 0xa366ff,
+    edge: 0xffc25a,
     glow: 0x8a4dff,
     accent: 0xffd9a0,
     side: 0x221b38,
@@ -299,6 +309,7 @@ export const LOOKS: Record<Arena, Look> = {
     groove: 0x140c12,
     paint: 0xffe6f4,
     rim: 0xff86c6,
+    edge: 0xffc93f,
     glow: 0xff9ad0,
     accent: 0xffc46a,
     side: 0x4c3944,
@@ -326,6 +337,7 @@ export const LOOKS: Record<Arena, Look> = {
     groove: 0x232650,
     paint: 0xf0e8ff,
     rim: 0xa688ff,
+    edge: 0xffb04f,
     glow: 0xb48cff,
     accent: 0xffbe8a,
     side: 0x7a7fc0,
@@ -353,6 +365,7 @@ export const LOOKS: Record<Arena, Look> = {
     groove: 0x06070b,
     paint: 0xb9c8f0,
     rim: 0xff2f4a,
+    edge: 0xffa03c,
     glow: 0xff1f3a,
     accent: 0xa9c4ff,
     side: 0x232838,

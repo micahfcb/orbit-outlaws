@@ -1,6 +1,6 @@
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { CAR_COUNT, POWER_COLORS } from "../contract";
+import { CAR_COUNT } from "../contract";
 import type { SharedUniforms } from "../contract";
 import { TERRAIN, terrain } from "../terrain";
 import type { V3 } from "./kit";
@@ -273,45 +273,71 @@ function corners(g: T.BufferGeometry) {
   flat.deleteAttribute("uv");
   return flat;
 }
-type Wrapped = { object: T.Mesh; geometry: T.InstancedBufferGeometry; place: T.InstancedBufferAttribute; look: T.InstancedBufferAttribute };
+type Wrapped = { object: T.Mesh; geometry: T.InstancedBufferGeometry; place: T.InstancedBufferAttribute; look: T.InstancedBufferAttribute; tint: T.InstancedBufferAttribute };
 function wrapped(source: T.BufferGeometry, material: T.Material, order: number): Wrapped {
   const g = instanced(source, 1);
   const place = dynamic(4, CAR_COUNT),
-    look = dynamic(4, CAR_COUNT);
+    look = dynamic(4, CAR_COUNT),
+    tint = dynamic(4, CAR_COUNT);
   g.setAttribute("iPlace", place);
   g.setAttribute("iLook", look);
-  return { object: mesh(g, material, order), geometry: g, place, look };
+  g.setAttribute("iTint", tint);
+  return { object: mesh(g, material, order), geometry: g, place, look, tint };
 }
 const WRAP_VERTEX = /* glsl */ `
-  attribute vec4 iPlace, iLook;
+  attribute vec4 iPlace, iLook, iTint; // iLook.w = what is left of it, iTint.w = 1 for a rival
   vec3 settle(vec3 p) { float s = sin(iPlace.w), c = cos(iPlace.w); return vec3(iPlace.x + p.x * c - p.z * s, iPlace.y + p.y, iPlace.z + p.x * s + p.z * c); }
   vec3 heading(vec3 n) { float s = sin(iPlace.w), c = cos(iPlace.w); return vec3(n.x * c - n.z * s, n.y, n.x * s + n.z * c); }
 `;
 
-/** Shield: a smooth living bubble of hexagons. It ripples where a rival bounces off. */
+/** Marks corners of a ball that stand well apart. A rival's shield grows a thorn from each. */
+function thorns(g: T.BufferGeometry, apart: number) {
+  const p = g.attributes.position,
+    at = new T.Vector3(),
+    chosen: T.Vector3[] = [],
+    marks = new Float32Array(p.count);
+  for (let i = 0; i < p.count; i++) {
+    at.fromBufferAttribute(p, i);
+    let near = 9;
+    for (const c of chosen) near = Math.min(near, c.distanceTo(at));
+    if (near > apart) chosen.push(at.clone());
+    if (near < 0.001 || near > apart) marks[i] = 1;
+  }
+  g.setAttribute("aThorn", new T.BufferAttribute(marks, 1));
+  return g;
+}
+
+/**
+ * Shield: a living bubble of hexagons in the colour of its team. It ripples where a rival bounces off.
+ * A friend has a smooth one, a rival one with thorns, so the shape says it too.
+ */
 export function createShields(shared: SharedUniforms) {
-  const source = corners(new T.IcosahedronGeometry(1, 5));
+  const source = thorns(corners(new T.IcosahedronGeometry(1, 5)), 0.42);
   const material = new T.ShaderMaterial({
     ...LIGHT,
-    uniforms: { uTime: shared.uTime, uColor: { value: new T.Color(POWER_COLORS.shield) } },
+    uniforms: { uTime: shared.uTime },
     vertexShader: /* glsl */ `
       ${WRAP_VERTEX}
       attribute vec3 aBary, aCell;
-      varying vec3 vBary, vCell, vN, vV, vP;
+      attribute float aThorn;
+      varying vec3 vBary, vCell, vN, vV, vP, vTint;
       varying vec4 vLook;
+      varying float vThorn;
       void main() {
+        vThorn = aThorn * iTint.w; vTint = iTint.rgb;
         vBary = aBary; vCell = aCell; vP = position; vLook = iLook;
         float pop = iLook.x * (1.0 + 0.16 * sin(min(iLook.x, 1.0) * 3.14159));
         float wave = 0.05 * sin(vP.y * 9.0 - iLook.y * 26.0) * exp(-iLook.y * 5.0);
-        vec3 q = settle(position * vec3(2.02, 1.5, 2.3) * (pop + wave) + vec3(0.0, 0.62, 0.0));
+        vec3 q = settle(position * vec3(2.02, 1.5, 2.3) * (pop + wave + 0.24 * vThorn * iLook.x) + vec3(0.0, 0.62, 0.0));
         vN = normalize(heading(position / vec3(2.02, 1.5, 2.3)));
         vV = normalize(cameraPosition - q);
         gl_Position = projectionMatrix * viewMatrix * vec4(q, 1.0);
       }`,
     fragmentShader: /* glsl */ `
-      uniform float uTime; uniform vec3 uColor;
-      varying vec3 vBary, vCell, vN, vV, vP;
-      varying vec4 vLook; // size, seconds since a block, calm, spare
+      uniform float uTime;
+      varying vec3 vBary, vCell, vN, vV, vP, vTint;
+      varying vec4 vLook; // size, seconds since a block, calm, what is left
+      varying float vThorn;
       void main() {
         float edge = 1.0 - abs(dot(normalize(vN), normalize(vV)));
         float hi = max(vBary.x, max(vBary.y, vBary.z)), lo = min(vBary.x, min(vBary.y, vBary.z)), mid = 1.0 - hi - lo;
@@ -322,12 +348,12 @@ export function createShields(shared: SharedUniforms) {
         float sweep = exp(-abs(vP.y - (fract(uTime * 0.42) * 2.6 - 1.3)) * 7.0);
         float struck = exp(-vLook.y * 5.0);
         float rim = pow(max(edge, 0.0), 2.6);
-        float k = rim * 0.95 + line * (0.10 + 0.5 * sweep + 0.35 * rim + struck) + twinkle * 0.16 + 0.025 + struck * 0.35;
+        float k = rim * 0.95 + line * (0.10 + 0.5 * sweep + 0.35 * rim + struck) + twinkle * 0.16 + 0.025 + struck * 0.35 + vThorn * (0.35 + 0.5 * rim);
         // Gloss from above makes it read as a solid bubble.
         float gloss = smoothstep(0.965, 0.985, dot(reflect(-normalize(vV), normalize(vN)), normalize(vec3(-0.35, 0.9, 0.25))));
-        vec3 color = mix(uColor, vec3(1.0), 0.35 * line * sweep + struck * 0.5) * k + vec3(gloss * 0.5);
-        float show = min(1.0, vLook.x);
-        gl_FragColor = vec4(color * show * 1.15, rim * 0.22 * show);
+        vec3 color = mix(vTint, vec3(1.0), 0.35 * line * sweep + struck * 0.22) * k + vec3(gloss * 0.5);
+        float show = min(1.0, vLook.x) * vLook.w;
+        gl_FragColor = vec4(color * show * 1.15, (rim * 0.22 + vThorn * 0.3) * show);
         ${OUT}
       }`,
   });
@@ -380,7 +406,7 @@ export function createIce(shared: SharedUniforms) {
       attribute vec3 aBary, aCell;
       varying vec3 vBary, vN, vV, vP; varying float vCell, vShow;
       void main() {
-        vBary = aBary; vCell = aCell.x; vP = position; vShow = min(1.0, iLook.x * 1.4);
+        vBary = aBary; vCell = aCell.x; vP = position; vShow = min(1.0, iLook.x * 1.4) * iLook.w;
         float grow = iLook.x;
         vec3 q = settle(position * vec3(0.8 + 0.2 * grow, grow, 0.8 + 0.2 * grow));
         // The block grows out of the slope under it.
@@ -493,16 +519,18 @@ export function createMagnets(shared: SharedUniforms) {
 }
 
 /** Writes the cars that show an effect into the first instances and hides the mesh when there are none. */
-export function fillWrapped(w: Wrapped, cars: readonly CarMotion[], show: (c: CarMotion) => number, second: (c: CarMotion) => number, calm: number) {
+export function fillWrapped(w: Wrapped, cars: readonly CarMotion[], show: (c: CarMotion) => number, second: (c: CarMotion) => number, calm: number, left: (c: CarMotion) => number = (c) => 1 - c.veil) {
   let n = 0;
   for (const c of cars) {
     const k = show(c);
     if (k < 0.02 || !c.visible) continue;
-    w.place.setXYZW(n, c.x, c.y, c.z, c.heading);
-    w.look.setXYZW(n, k, second(c), calm, 0);
+    w.place.setXYZW(n, c.x, c.y, c.z, c.heading + c.turn);
+    const { uTeam, uIdentity } = c.uniforms;
+    w.look.setXYZW(n, k, second(c), calm, left(c));
+    w.tint.setXYZW(n, uTeam.value.r, uTeam.value.g, uTeam.value.b, uIdentity.value.w);
     n++;
   }
   w.object.visible = n > 0;
   w.geometry.instanceCount = n;
-  if (n) w.place.needsUpdate = w.look.needsUpdate = true;
+  if (n) w.place.needsUpdate = w.look.needsUpdate = w.tint.needsUpdate = true;
 }

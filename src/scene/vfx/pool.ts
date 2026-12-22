@@ -9,7 +9,11 @@ const NEVER = -1e4;
  * Height that all effects of one story count from. Each story sets it first: the car, the contact
  * or the floor at its place. Things that travel with a car (an anchor) count from that car instead.
  */
-export const base = { y: 0 };
+export const base = {
+  y: 0,
+  /** Head start in seconds. A ram may stand still in its first picture, so that shows a grown burst. */
+  lead: 0,
+};
 
 /** Uniforms every effect shader can read. */
 export type VfxUniforms = {
@@ -197,6 +201,17 @@ export class Pool {
       this.to = Math.max(this.to, slot);
     }
     return slot * this.stride;
+  }
+
+  /** Numbers per slot. */
+  get size() {
+    return this.stride;
+  }
+  /** Marks the slot at an offset in `data` as changed. */
+  touch(offset: number) {
+    const slot = offset / this.stride;
+    this.from = Math.min(this.from, slot);
+    this.to = Math.max(this.to, slot);
   }
 
   /** Sends new instances to the graphics chip and skips the draw when all are dead. */

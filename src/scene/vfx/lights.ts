@@ -53,7 +53,7 @@ export function createLights(shared: SharedUniforms) {
       f.r = color.r * strength;
       f.g = color.g * strength;
       f.b = color.b * strength;
-      f.born = clock + delay;
+      f.born = clock + delay - base.lead;
       f.life = life;
       f.rise = rise;
       f.anchor = anchor;

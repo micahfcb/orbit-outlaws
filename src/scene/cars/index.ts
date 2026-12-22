@@ -3,11 +3,12 @@ import type { Game } from "../../sim/types";
 import { CAR_COUNT } from "../contract";
 import type { Part, PartContext, PartFrame, Tier } from "../contract";
 import { disposeObject } from "../dispose";
+import { knock } from "../knock";
 import { createAtlas } from "./atlas";
 import { createCockpit } from "./cockpit";
 import { createFlames, createIce, createMagnets, createRings, createShields, createSigns, fillWrapped } from "./effects";
 import { createGarage } from "./garage";
-import { createLiteGeometry, createLiteLight, createLiteMaterial, lightLite } from "./lite";
+import { createLiteGeometry, createLiteLight, createLiteMaterial, createSeenMaterial, lightLite } from "./lite";
 import { createCarMaterial, createCarUniforms, dressCar } from "./material";
 import { buildModel } from "./models";
 import { CarMotion, FALL_SECONDS, smooth } from "./motion";
@@ -27,6 +28,8 @@ type Racer = {
   /** The materials of the rich tiers, and the small programs of the low one. */
   rich: Record<"body" | "ghost" | "glass", T.Material>;
   low: Record<"body" | "ghost" | "glass", T.Material>;
+  /** Its shape through whatever covers it. Only the followed car shows it. */
+  seen: T.Material;
   /** The geometry of its model is in place. */
   ready: boolean;
   close: boolean;
@@ -66,7 +69,8 @@ export function createCarsPart(context: PartContext): Part {
     };
     return {
       uniforms, rich, low,
-      motion: new CarMotion(uniforms, i),
+      seen: createSeenMaterial(uniforms),
+      motion: new CarMotion(uniforms, i, i),
       near: mesh(rich.body),
       far: mesh(rich.body),
       ghost: mesh(rich.ghost, 5),
@@ -83,6 +87,14 @@ export function createCarsPart(context: PartContext): Part {
     ice = createIce(shared),
     magnets = createMagnets(shared);
   battle.add(rings.object, signs.object, shields.object, ice.object, magnets.object);
+  // One draw, after the stage and all cars.
+  const seen = new T.Mesh(blank, racers[0].seen);
+  seen.matrixAutoUpdate = seen.frustumCulled = false;
+  seen.renderOrder = 3;
+  battle.add(seen);
+  // Never draws. It gets the small body program ready on the high tier, for cars that are opened.
+  const spare = new T.Mesh(blank, racers[0].low.body);
+  battle.add(spare);
   const speed = { value: 0 };
   const seat = createCarUniforms(atlas, shared);
   dressCar(seat, 0, TEAM_CYAN, false, 0);
@@ -187,6 +199,20 @@ export function createCarsPart(context: PartContext): Part {
     return smooth(0.25, 0.7, behind) * smooth(0.45, 0.92, aimed) * smooth(24, 8, d) * level;
   }
 
+  /**
+   * How much of the line from the lens to the followed car goes through a round thing at `m`, 0 to 1.
+   * `inner` = metres from its middle that cover the car for sure, `outer` = that leave it free.
+   */
+  function between(lens: T.Vector3, own: CarMotion, m: CarMotion, inner: number, outer: number) {
+    const lx = own.x - lens.x, ly = own.y + 0.6 - lens.y, lz = own.z - lens.z,
+      mx = m.x - lens.x, my = m.y + 0.6 - lens.y, mz = m.z - lens.z,
+      l = Math.hypot(lx, ly, lz) || 1;
+    const along = (mx * lx + my * ly + mz * lz) / l;
+    if (along < -1 || along > l - 0.6) return 0;
+    const off = Math.sqrt(Math.max(0, mx * mx + my * my + mz * mz - along * along));
+    return smooth(outer, inner, off);
+  }
+
   function updateBattle(frame: PartFrame) {
     const { game, poses, heights, view, focus, clock, reduced, camera, events, dt, quality } = frame;
     for (const e of events) {
@@ -212,8 +238,6 @@ export function createCarsPart(context: PartContext): Part {
       cockpit.dress(quality.tier === "high");
       for (const r of racers) {
         const set = low ? r.low : r.rich;
-        // The full paint costs as much as the whole floor, so only the high tier has it.
-        r.near.material = r.far.material = quality.tier === "high" ? r.rich.body : r.low.body;
         r.ghost.material = set.ghost;
         r.glass.material = set.glass;
       }
@@ -233,11 +257,22 @@ export function createCarsPart(context: PartContext): Part {
       m.visible = r.ready && m.fall < FALL_SECONDS && !(ghost && i !== 0);
       // From the driver's seat the cockpit stands in for the whole car.
       const inside = seated && i === followed && m.fall < 0;
+      let covers = view === "chase" && i !== followed && hunter.fall < 0 ? between(camera.position, hunter, m, m.shield > 0.1 ? 2.2 : 1.3, m.shield > 0.1 ? 3.2 : 2.1) : 0;
+      // A knockout can throw a car right past the lens.
+      const flying = knock.cars[i];
+      if (flying.kind === "fly" && view !== "menu")
+        covers = Math.max(covers, smooth(6.5, 3.5, Math.hypot(m.x + flying.x - camera.position.x, m.y + flying.y - camera.position.y, m.z + flying.z - camera.position.z)) * 1.33);
+      m.veil += (0.75 * covers - m.veil) * (1 - Math.exp(-dt * 11));
+      if (m.veil < 0.02 && !covers) m.veil = 0;
+      u.uVeil.value = m.veil;
+      // The full paint costs as much as the whole floor, so only the high tier has it.
+      r.near.material = r.far.material = quality.tier === "high" && !m.veil ? r.rich.body : r.low.body;
 
       // Rear targets: a rival calls louder the better the followed car is lined up.
       let call = 0;
       const foe = c.team !== own.team;
-      if (foe && c.hp > 0 && m.visible && m.fall < 0) {
+      // A car that still reels from a blow does not call for the next one.
+      if (foe && c.hp > 0 && m.visible && m.fall < 0 && knock.cars[i].kind === "none") {
         const aim = own.hp > 0 && !own.fallen ? linedUp(hunter, m) : 0;
         call = c.shield > 0 || ghost ? 0 : 0.16 + 0.84 * aim;
         if (call > 0 && aim > bestAim) {
@@ -262,7 +297,7 @@ export function createCarsPart(context: PartContext): Part {
       r.near.visible = m.visible && !ghost && !inside && r.close;
       r.far.visible = m.visible && !ghost && !inside && !r.close;
       r.ghost.visible = m.visible && !inside && ghost;
-      r.glass.visible = m.visible && !ghost && !inside && r.glass.geometry !== blank && (low ? i === followed : r.close);
+      r.glass.visible = m.visible && !ghost && !inside && m.veil < 0.3 && r.glass.geometry !== blank && (low ? i === followed : r.close);
       for (const o of [r.near, r.far, r.ghost, r.glass]) {
         o.matrix.copy(m.world);
         o.matrixWorldNeedsUpdate = true;
@@ -271,7 +306,7 @@ export function createCarsPart(context: PartContext): Part {
       const grounded = m.visible && m.fall < 0;
       // Higher above the floor, shadow and light grow weaker and the ring closes.
       const near = 1 / (1 + m.lift * 0.45);
-      shared.uCarPose.value[i].set(m.x, m.z, m.heading, grounded && !ghost ? near : 0);
+      shared.uCarPose.value[i].set(m.x, m.z, m.heading + m.turn, grounded && !ghost ? near : 0);
       shared.uCarHeight.value[i] = m.y;
       const team = u.uTeam.value;
       const strength = c.hp <= 0 ? 0.18 : (1 + m.boost * 0.9) * (c.freeze > 0 ? 0.3 : 1);
@@ -284,7 +319,7 @@ export function createCarsPart(context: PartContext): Part {
       const k = m.model;
       flames.uniforms.uBody.value[k].copy(m.bodyWorld);
       flames.uniforms.uTint.value[k].copy(team);
-      const burn = !m.visible || inside || c.hp <= 0 || c.freeze > 0 ? 0 : ghost ? 0.4 : m.fall >= 0 ? 0.5 : 1;
+      const burn = !m.visible || inside || c.hp <= 0 || c.freeze > 0 ? 0 : ghost ? 0.4 : m.fall >= 0 ? 0.5 : 1 - m.veil;
       flames.uniforms.uPower.value[k].set(m.boost, burn, ghost ? 0.35 : 1, reduced ? 0 : 1);
     }
     rings.place.needsUpdate = rings.look.needsUpdate = rings.tint.needsUpdate = true;
@@ -302,8 +337,18 @@ export function createCarsPart(context: PartContext): Part {
     } else signs.look.setXYZW(1, 1, 0, 0, 0);
     signs.place.needsUpdate = signs.look.needsUpdate = true;
 
+    const shown = racers[followed];
+    seen.visible = view === "chase" && (shown.near.visible || shown.far.visible) && hunter.fall < 0;
+    if (seen.visible) {
+      seen.geometry = shown.far.geometry;
+      seen.material = shown.seen;
+      seen.matrix.copy(hunter.world);
+      seen.matrixWorldNeedsUpdate = true;
+    }
+
     fillWrapped(shields, motions, (m) => m.shield, (m) => m.shieldHit, calm);
-    fillWrapped(ice, motions, (m) => m.ice, () => 0, calm);
+    // The block of the followed car is thinner, so the car in it shows.
+    fillWrapped(ice, motions, (m) => m.ice, () => 0, calm, (m) => (m === hunter ? 0.6 : 1 - m.veil));
     fillWrapped(magnets, motions, (m) => m.magnet, () => 0, calm);
 
     cockpit.root.visible = seated && hunter.fall < 0;
@@ -346,7 +391,7 @@ export function createCarsPart(context: PartContext): Part {
         b?.glass?.dispose();
       }
       for (const r of racers) {
-        for (const m of [...Object.values(r.rich), ...Object.values(r.low)]) m.dispose();
+        for (const m of [...Object.values(r.rich), ...Object.values(r.low), r.seen]) m.dispose();
       }
       disposeObject(root);
       atlas.dispose();

@@ -46,7 +46,7 @@ function pillow(kit: Kit, hx: number, hz: number, r: number, levels: [inset: num
     { smooth },
   );
 }
-const SKIRT = -0.8;
+const SKIRT = -1.1;
 
 const iceBlock: Draw = ({ kit, look, s, rand, put }) => {
   const { hx, hz, h } = s;
@@ -203,11 +203,11 @@ const container: Draw = ({ kit, s, n, put }) => {
   for (const z of [-1, 1]) put([hx - 0.3, h, z * (hz - 0.3)], () => kit.box(0.22, 0.3, 0.22, 0.05));
 };
 const sunstone: Draw = ({ kit, look, s, rand, put }) => {
-  // A standing sun: gold ring on a carved foot, with a burning stone inside
+  // A standing sun: a thick bronze disc on a carved foot, with a burning stone in it. Good cover, so nothing is hollow
   const r = s.hx,
     { h } = s;
   kit.paint({ color: 0x3a2c5e, color2: look.rock2, y0: 0, y1: h * 0.4, gloss: 0.6 });
-  kit.lathe([[r, SKIRT], [r, 0.55], [r * 0.86, 0.75], [r * 0.86, 1.05], [r * 0.62, 1.25]], 16, { smooth: false });
+  kit.lathe([[r, SKIRT], [r, 0.55], [r * 0.86, 0.75], [r * 0.86, 1.05], [r * 0.62, 1.25], [r * 0.42, h * 0.78 - r * 0.66]], 16, { smooth: false });
   kit.paint({ color: look.rim, glow: 0.8 });
   kit.lathe([[r * 0.865, 0.8], [r * 0.9, 0.9], [r * 0.865, 1.0]], 16, { top: false });
   kit.paint({ color: 0x8a5a1c, color2: 0xffd873, y0: 1, y1: h * 1.4, gloss: 1 });
@@ -219,6 +219,18 @@ const sunstone: Draw = ({ kit, look, s, rand, put }) => {
         6,
         true,
       );
+  put([0, c, 0, 0.4, 1, Math.PI / 2], () => {
+    kit.paint({ color: 0x4a2f6a, color2: 0x7a4a2c, y0: c - r, y1: c + r, gloss: 0.8 });
+    kit.lathe([[r * 0.9, -0.17], [r * 0.9, 0.17]], 24, { smooth: false });
+    kit.paint({ color: 0xffc34a, gloss: 1, glow: 0.35 });
+    // An inlaid ring and rays on both faces
+    for (const y of [-0.19, 0.19])
+      for (let i = 0; i < 12; i++) {
+        const a = ((i + 0.5) / 12) * TAU;
+        kit.bar([Math.sin(a) * r * 0.52, y, Math.cos(a) * r * 0.52], [Math.sin(a) * r * 0.76, y, Math.cos(a) * r * 0.76], 0.07);
+      }
+  });
+  kit.paint({ color: 0x8a5a1c, color2: 0xffd873, y0: 1, y1: h * 1.4, gloss: 1 });
   put([0, 0, 0, 0.4], () => {
     ring(r * 0.92, 0.24);
     for (let i = 0; i < 12; i++) {
@@ -226,7 +238,6 @@ const sunstone: Draw = ({ kit, look, s, rand, put }) => {
       kit.bar([Math.sin(a) * r * 1.0, c + Math.cos(a) * r * 1.0, 0], [Math.sin(a) * r * (i % 2 ? 1.22 : 1.4), c + Math.cos(a) * r * (i % 2 ? 1.22 : 1.4), 0], 0.17);
     }
   });
-  put([0, 0, 0, 1.9], () => ring(r * 0.72, 0.1));
   kit.paint({ color: 0xff9a1e, glow: 1 });
   put([0, c, 0], () => kit.rock([r * 0.46, r * 0.46, r * 0.46], 2, rand, 0.05, true));
 };

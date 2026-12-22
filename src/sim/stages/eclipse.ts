@@ -78,10 +78,10 @@ export const eclipse: Layout = {
     ],
   ],
   starts: twice("topBottom", [
-    start(...at(8), -20, -41),
-    start(...at(326, 58), ...at(296, 48)),
-    start(34, -14, 4, -16),
-    start(...at(305, 42), ...at(330, 40)),
+    start(7, -40, -17, -32),
+    start(-37, -29, -59, -17),
+    start(25, -9, 5, -23),
+    start(-43, -21, -21, -33),
   ]),
   // The tips shrink, step by step, and then the small moon loses its far side.
   falls: [tips(14), tips(-8), tips(-24), disc(72, 0, 20)],

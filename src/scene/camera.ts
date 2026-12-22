@@ -1,6 +1,7 @@
 import * as T from "three";
 import type { Car, GameEvent } from "../sim/types";
 import type { Frame, View } from "./contract";
+import { knock } from "./knock";
 import { terrain } from "./terrain";
 
 const INTRO_SECONDS = 2.5;
@@ -39,9 +40,9 @@ function force(e: GameEvent, focus: number) {
     source = e.sourceId === focus;
   if (!own && !source) return 0;
   const speed = clamp((e.speed ?? 12) / 14, 0.4, 1.3);
-  if (e.kind === "hit") return (own ? 1 : 0.6) * speed;
+  if (e.kind === "hit") return (own ? 1 : knock.cars[e.id]?.hard ? 1.15 : 0.6) * speed;
   if (e.kind === "bump" || e.kind === "block") return 0.5 * speed;
-  if (e.kind === "wreck") return own ? 1.2 : 0.6;
+  if (e.kind === "wreck") return own || e.sourceId === 0 ? 1.2 : 0.6;
   if (e.kind === "power" && own && e.power === "shockwave") return 0.6;
   return 0;
 }
@@ -503,7 +504,7 @@ export function createCameraRig() {
       back = near;
     }
     camera.fov =
-      56 + wide + (reduced ? 1 : Math.min(3, speed * 0.2) + turbo * 5 + air * 5);
+      56 + wide + (reduced ? 1 : Math.min(3, speed * 0.2) + turbo * 5 + air * 5 - knock.punch * 5);
     camera.position.set(
       x - Math.sin(a) * back,
       aim + up,

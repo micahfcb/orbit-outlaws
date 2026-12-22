@@ -94,7 +94,7 @@ export class Fireballs {
     anchor = -1,
     cold = false,
   ) {
-    const born = this.clock + delay;
+    const born = this.clock + delay - base.lead;
     this.pool.data.set(
       [
         x, anchor < 0 ? y + base.y : y, z, born,

@@ -130,7 +130,7 @@ export class Rings {
     this.clock = clock;
   }
   emit(x: number, y: number, z: number, r: RingOptions) {
-    const born = this.clock + (r.delay ?? 0),
+    const born = this.clock + (r.delay ?? 0) - base.lead,
       power = r.power ?? 1;
     const upright = r.nx !== undefined || r.nz !== undefined;
     this.pool.data.set(

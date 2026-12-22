@@ -58,10 +58,10 @@ export const crumble: Layout = {
     ],
   ],
   starts: twice("turn", [
-    start(-60, -40, -20, -40),
-    start(-44, -42, 0, -37),
-    start(-44, -17, -12, -17),
-    start(-22, 4, -21, 40),
+    start(-32, -28, -19, -7),
+    start(-20, -30, 4, -36),
+    start(-37, -17, -25, 5),
+    start(-1, 29, -15, 50),
   ]),
   falls: [
     pair(-80, -30, 21, 27),

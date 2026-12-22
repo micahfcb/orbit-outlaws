@@ -82,7 +82,9 @@ void main() {
     flash = exp(-age * 8.);
     alpha = (1. - t) * .8;
   }
-  vec3 p = mix(plate, position, size) * shell * a1.x;
+  // Rivals: every plate rises to a thorn.
+  float thorn = a3.w * (1. - rim) * step(fract(jitter * 7.3), .62);
+  vec3 p = mix(plate, position, size) * shell * (1. + .24 * thorn) * a1.x;
   p.y *= .74;
   p += a0.xyz + anchored(a1.w);
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.);
@@ -135,6 +137,7 @@ export class Hexes {
     power: number,
     life: number,
     radius: number,
+    thorns: boolean,
     dx = 0,
     dz = 1,
   ) {
@@ -143,7 +146,7 @@ export class Hexes {
         0, 0.62, 0, this.clock,
         radius, life, STYLE[style], car,
         color.r * power, color.g * power, color.b * power, 1,
-        dx, 0.25, dz, 0,
+        dx, 0.25, dz, thorns ? 1 : 0,
       ],
       this.pool.next(this.clock + life),
     );

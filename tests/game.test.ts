@@ -11,6 +11,7 @@ import {
   slopeAt,
   startsOf,
   step,
+  timeLeft,
   type Car,
   type Config,
   type Game,
@@ -18,7 +19,10 @@ import {
   type Input,
   type Power,
 } from "../src/game.ts";
-import { headingTo } from "../src/sim/maths.ts";
+import { createRandom, headingTo } from "../src/sim/maths.ts";
+import { rollPower } from "../src/sim/powers.ts";
+import { LAST_RUSH, ROUND_LIMIT } from "../src/sim/rules.ts";
+import { stateOf } from "../src/sim/state.ts";
 
 const ARENAS = [
   "lava",
@@ -934,6 +938,11 @@ test("challenge changes drivers, never speed or damage", () => {
 
 test("after the result the cars roll out gently and nothing else happens", () => {
   for (const arena of ["lava", "frost", "reactor"] as const) {
+    const headings = [1, -1].map((steer) => rollOut(arena, steer));
+    assert.equal(headings[0], headings[1], "the wheel of a wreck is dead");
+  }
+  /** Returns the heading of the player's wreck at the end. */
+  function rollOut(arena: (typeof ARENAS)[number], steer: number) {
     const g = createGame({ arena, teams: true, walls: false, seed: 9 });
     advance(g, 14 * 60);
     for (const c of g.cars.slice(4)) c.hp = 0;
@@ -954,11 +963,10 @@ test("after the result the cars roll out gently and nothing else happens", () =>
     const { time } = g,
       hp = g.cars.map((c) => c.hp),
       out = g.cars.map((c) => c.fallen),
-      heading = me.a,
       start = { x: mate.x, z: mate.z };
     for (let i = 0; i < 240; i++) {
       const was = g.cars.map((c) => [c.x, c.z]);
-      step(g, { steer: 1, turbo: true, tap: true, power: true });
+      step(g, { steer, turbo: true, tap: true, power: true });
       assert.equal(g.events.length, 0);
       for (const c of g.cars) {
         if (c.fallen) continue;
@@ -978,9 +986,92 @@ test("after the result the cars roll out gently and nothing else happens", () =>
       out,
     );
     assert.equal(me.power, "shockwave");
-    assert.ok(Math.abs(me.a - heading) < 2.5, "the wheel of a wreck is dead");
     assert.ok(Math.hypot(mate.x - start.x, mate.z - start.z) > 4);
     for (const c of g.cars)
       if (!c.fallen) assert.ok(Math.hypot(c.vx, c.vz) < 1);
+    return me.a;
   }
+});
+
+test("with walls a clock ends the round, open rounds have none", () => {
+  assert.equal(
+    timeLeft(createGame({ arena: "ice", teams: true, walls: false })),
+    null,
+  );
+  /** The result at the limit, from the health of each car. */
+  const atLimit = (teams: boolean, health: number[]) => {
+    const g = createGame({ arena: "ice", teams, walls: true, seed: 3 });
+    assert.equal(timeLeft(g), ROUND_LIMIT);
+    step(g, idle);
+    g.cars.forEach((c, i) => {
+      c.hp = health[i] ?? 0;
+      // Nobody touches anybody in the last tick.
+      c.ghost = 1;
+    });
+    g.time = ROUND_LIMIT - 0.001;
+    step(g, idle);
+    assert.equal(timeLeft(g), 0);
+    return g.winner;
+  };
+  assert.equal(atLimit(true, [10, 10, 0, 0, 100]), 0, "more working cars");
+  assert.equal(atLimit(true, [60, 0, 0, 0, 100]), 1, "then more health");
+  assert.equal(atLimit(true, [50, 50, 0, 0, 75, 25]), -1, "else a draw");
+  assert.equal(atLimit(false, [50, 60, 50]), 1, "in free for all the best car");
+  assert.equal(atLimit(false, [60, 60, 50]), -1);
+});
+test("the last seconds before the limit get wild", () => {
+  const g = createGame({ arena: "ice", teams: true, walls: true, seed: 3 });
+  for (const c of g.cars) c.ghost = 999;
+  g.time = ROUND_LIMIT - LAST_RUSH.seconds + 0.5;
+  for (const c of g.cars) c.fuel = 0;
+  let charges = 0;
+  for (let i = 0; i < 11 * 60; i++) {
+    step(g, idle);
+    if (g.events.some((e) => e.kind === "charge" && e.id === 0)) charges++;
+    assert.ok(g.cars.every((c) => c.magnet > 0));
+  }
+  assert.ok(charges >= 2);
+});
+test("late charges with walls bring powers for the attack only", () => {
+  const random = createRandom(4),
+    late = new Set<string>();
+  const car = createGame({ arena: "ice", teams: true, walls: true }).cars[0]!;
+  for (let i = 0; i < 200; i++) late.add(rollPower(car, random, true));
+  assert.deepEqual([...late].sort(), ["freeze", "magnet", "shockwave"]);
+});
+test("a ram in turbo throws a rival much farther and hurts the same", () => {
+  /** Metres that car `to` slides in 0.75 s after a side ram by car `by`, and the damage. */
+  const ram = (by: number, to: number, turbo: boolean, challenge: number) => {
+    const g = createGame({
+      arena: "lava",
+      teams: true,
+      walls: true,
+      challenge,
+      seed: 1,
+    });
+    const a = g.cars[by]!,
+      b = g.cars[to]!;
+    for (const c of g.cars) c.ghost = c === a || c === b ? 0 : 99;
+    const speed = turbo ? 20 : 12;
+    Object.assign(b, { x: -30, z: 22, a: 0, freeze: 1.5 });
+    Object.assign(a, { x: -33.1, z: 22, a: Math.PI / 2, vx: speed, vz: 0 });
+    a.fuel = turbo ? 20 : 0;
+    const mind = stateOf(g).cars[by]!.mind;
+    Object.assign(mind, { plan: "hunt", target: to, lookAt: 99, checkAt: 99 });
+    Object.assign(mind, { boost: turbo, goal: { x: 99, z: 22 } });
+    let damage = 0;
+    for (let i = 0; i < 45; i++) {
+      step(g, { ...idle, turbo });
+      for (const e of g.events) if (e.kind === "hit") damage ||= e.damage ?? 0;
+    }
+    return { far: b.x + 30, damage };
+  };
+  const plain = ram(0, 5, false, 0.15),
+    fast = ram(0, 5, true, 0.15);
+  assert.equal(plain.damage, fast.damage);
+  assert.ok(fast.far > 9, `${fast.far}`);
+  assert.ok(fast.far > plain.far * 1.7, `${plain.far} and ${fast.far}`);
+  // A new driver is thrown as gently as before, and more roughly with the challenge.
+  const [soft, hard] = [0.15, 1].map((c) => ram(5, 0, true, c).far);
+  assert.ok(soft! < 6 && hard! > soft! * 1.5, `${soft} and ${hard}`);
 });
