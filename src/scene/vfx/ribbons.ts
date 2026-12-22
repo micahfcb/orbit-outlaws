@@ -5,7 +5,7 @@ import type { VfxUniforms } from "./pool";
 const VERTEX = /* glsl */ `
 attribute vec4 a0, a1, a2, a3, a4;
 varying vec4 vColor;
-varying vec4 vTrack; // across, additive, distance from the arena centre or 0, style
+varying vec4 vTrack; // across, additive, spare, style
 varying vec2 vGround;
 void main() {
   float end = position.y;
@@ -19,15 +19,15 @@ void main() {
   vec3 side = mark ? vec3(-d.y, 0., d.x) : normalize(cross(along, cameraPosition - p));
   float width = a4.x * (mark ? 1. : (1. - t * .8) * (.55 + .45 * smoothstep(0., .06, t)));
   p += side * position.x * width;
+  if (mark) p.y = terrain(p.xz).x + .03;
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.);
   float fade = mark ? 1. - smoothstep(.5, 1., t) : (1. - t) * (1. - t);
   vColor = vec4(a3.rgb, a4.z * fade);
-  vTrack = vec4(position.x * 2., a3.w, mark ? length(p.xz) : 0., a4.w);
+  vTrack = vec4(position.x * 2., a3.w, 0., a4.w);
   vGround = p.xz;
 }`;
 
 const FRAGMENT = /* glsl */ `
-uniform vec2 uFloor;
 varying vec4 vColor;
 varying vec4 vTrack;
 varying vec2 vGround;
@@ -40,7 +40,7 @@ void main() {
       // Ice: two bright cuts with frost dust between them.
       ? smoothstep(.22, .04, abs(x - .7)) * smoothstep(.12, .4, grain) + smoothstep(1., .5, x) * .3 * noise(vGround * 13.)
       : smoothstep(1., .7, x) * (.55 + .6 * grain);
-    a *= step(uFloor.y, vTrack.z) * step(vTrack.z, uFloor.x);
+    a *= step(0., terrain(vGround).y);
   } else {
     a = pow(1. - x, 1.6);
     core = smoothstep(.45, .05, x);
@@ -56,7 +56,6 @@ export type RibbonLook = {
   life: number;
   alpha: number;
   additive: number;
-  /** Lies on the floor like rubber instead of facing the camera. */
   /** Lies on the floor: a rubber smear, or two cuts in ice. */
   mark?: "rubber" | "ice";
 };
@@ -88,6 +87,7 @@ export class Ribbons {
         fragment: FRAGMENT,
         uniforms: { ...uniforms },
         doubleSide: true,
+        onFloor: true,
       }),
       capacity: 480 + channels,
       vectors: 5,
@@ -107,7 +107,7 @@ export class Ribbons {
     this.pool.clear();
   }
 
-  /** Extends a trail to its source's present position. (dx, dz) is the unit direction of travel. */
+  /** Extends a trail to its source's present position, in world height. (dx, dz) is the unit direction of travel. */
   extend(
     channel: number,
     x: number,

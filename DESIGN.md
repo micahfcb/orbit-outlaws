@@ -194,3 +194,13 @@ The goal was a much richer picture in the same art style, smooth on a tablet, wi
 - Limits for a battle frame: 60, 85 and 110 draw calls; 110k, 180k and 260k triangles. The first version used about 190 draw calls.
 - Nothing compiles, uploads or is built after GO.
 - `dev/stage.html` is the visual test page. Its parameters are at the top of `dev/stage.ts`.
+
+## New stages, December 21 2026
+
+No stage is a plain circle any more. Each of the twelve has its own outline, terrain and one signature play. The rules above that speak of outer and inner radii describe the first two releases.
+
+- `src/sim/stage.ts` holds the types, `src/sim/stages/` one file per stage. `getStage(arena)` is the one source of truth for physics, rivals, edge guide, graphics, radar and picker. Nothing copies its numbers.
+- A stage has outlines (outer and pits), a height grid, ledges, solids, pads, lanes, eight fair starts and, on some, phases of floor that fall. One height per point: no road over another road.
+- Cars follow hills, drop from ledges with a soft landing, bounce off solids without damage, and ram a little harder out of a drop or down a hill.
+- Main routes are at least 18 m wide, slopes at most 18 degrees, and the floor warns for 6 s before it falls.
+- `tests/stages.test.ts` checks every stage for these rules. `dev/stages.ts` draws the overhead maps.

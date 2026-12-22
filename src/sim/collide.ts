@@ -1,6 +1,7 @@
 /** Contact between cars: who is hurt, who is shoved, and one event per contact. */
 import { clamp, facing } from "./maths.ts";
-import { CARS, DAMAGE, RADIUS, WRECK_DAMAGE } from "./rules.ts";
+import { apart, diveOf } from "./motion.ts";
+import { CARS, DAMAGE, DIVE_BONUS, RADIUS, WRECK_DAMAGE } from "./rules.ts";
 import { creditShove, emit, stateOf } from "./state.ts";
 import type { Car, Game, Panel } from "./types.ts";
 
@@ -31,21 +32,30 @@ function ram(
   victim: Car,
   source: Car,
   wreckedSource: boolean,
-  contact: { x: number; z: number; speed: number },
+  contact: { x: number; z: number; y: number; speed: number },
 ): boolean {
   if (victim.team === source.team || victim.hp <= 0) return false;
   const panel = rammedPanel(victim, source);
   if (!panel) return false;
-  const about = { ...contact, panel, sourceId: source.id };
+  const state = stateOf(game);
+  const dive = diveOf(source, state.cars[source.id]);
+  const about = {
+    ...contact,
+    panel,
+    sourceId: source.id,
+    ...(dive && { dive }),
+  };
   if (victim.shield > 0) {
     emit(game, victim, "block", about);
     return true;
   }
-  const damage = DAMAGE[panel] * (wreckedSource ? WRECK_DAMAGE : 1);
+  const damage =
+    DAMAGE[panel] *
+    (wreckedSource ? WRECK_DAMAGE : 1) *
+    (1 + DIVE_BONUS * dive);
   victim.hp = Math.max(0, victim.hp - damage);
   victim.hit = 0.3;
-  const state = stateOf(game),
-    { mind } = state.cars[victim.id];
+  const { mind } = state.cars[victim.id];
   if (source.id === 0) state.playerHitAt = game.time;
   if (victim.id === 0) state.playerHurtAt = game.time;
   mind.wary = source.id;
@@ -72,7 +82,8 @@ export function resolveContacts(game: Game) {
       const dx = b.x - a.x,
         dz = b.z - a.z,
         dist = Math.hypot(dx, dz);
-      const solid = !a.fallen && !b.fallen && a.ghost <= 0 && b.ghost <= 0;
+      const solid =
+        !a.fallen && !b.fallen && a.ghost <= 0 && b.ghost <= 0 && !apart(a, b);
       const settled = game.time - contacts[key] > CRASH_SECONDS;
       if (!solid || dist > PART || (dist > GAP && settled)) {
         contacts[key] = 0;
@@ -88,6 +99,7 @@ export function resolveContacts(game: Game) {
         const contact = {
           x: (a.x + b.x) / 2,
           z: (a.z + b.z) / 2,
+          y: (a.y + b.y) / 2,
           speed: Math.max(0, closing),
         };
         // Both rams use the condition at the start of the contact.
@@ -101,7 +113,8 @@ export function resolveContacts(game: Game) {
         if (!aWrecked) cars[j].mind.bumped = true;
         if (i === 0 && a.team !== b.team) state.playerTouched = game.time;
       }
-      const overlap = (TOUCH - dist) / 2 + 0.005;
+      // A car that comes down on another one slides off it. It does not jump.
+      const overlap = Math.min(0.4, (TOUCH - dist) / 2 + 0.005);
       a.x -= nx * overlap;
       a.z -= nz * overlap;
       b.x += nx * overlap;
@@ -123,7 +136,13 @@ export function resolveContacts(game: Game) {
         shieldB = b.shield > 0 && a.shield <= 0 && a.team !== b.team;
       if (shieldA) [shareA, shareB] = [0.25, 1.5];
       if (shieldB) [shareA, shareB] = [1.5, 0.25];
-      const force = shieldA || shieldB ? Math.max(12, impulse) : impulse;
+      const dive = Math.max(
+        aFront ? diveOf(a, cars[i]) : 0,
+        bFront ? diveOf(b, cars[j]) : 0,
+      );
+      const force =
+        (shieldA || shieldB ? Math.max(12, impulse) : impulse) *
+        (1 + DIVE_BONUS * dive);
       push(a, cars[i], -nx * force * shareA, -nz * force * shareA);
       push(b, cars[j], nx * force * shareB, nz * force * shareB);
       creditShove(game, a, b);

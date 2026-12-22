@@ -1,8 +1,11 @@
 import { useEffect, useRef } from "react";
-import { arenaInfo } from "../game.ts";
+import { arenaInfo, floorState, getStage, outlinesAfter } from "../game.ts";
+import { USE_STAGES } from "../scene/contract.ts";
+import type { Game } from "../sim/types.ts";
+import { paintRadar, type RadarMap } from "./stagePaint.ts";
 import type { Match } from "../match/match.ts";
 import { radarPosition, radarVisible } from "../radar.ts";
-import { useFrame, useSignal } from "./context.ts";
+import { useFrame, useServices, useSignal } from "./context.ts";
 import { counted } from "./probe.ts";
 
 const CYAN = "#46faff",
@@ -10,6 +13,50 @@ const CYAN = "#46faff",
   YELLOW = "#ffda37",
   INK = "#070921",
   WHITE = "#f6f8ff";
+
+/** Metres from the middle to the rim. Stages are far longer, so distant rivals wait on the rim. */
+const REACH = USE_STAGES ? 42 : 34,
+  ZOOM = 72 / REACH;
+
+/** The painted maps of the arena in play, one per number of collapses. */
+let mapsArena = "",
+  mapsWalls = false,
+  maps: (RadarMap | undefined)[] = [];
+/** Called every frame, so nothing is allocated once the map is painted. */
+export function radarMap(game: Game, fallen: number): RadarMap {
+  const { arena, walls } = game.config;
+  if (arena !== mapsArena || walls !== mapsWalls) {
+    mapsArena = arena;
+    mapsWalls = walls;
+    maps = [];
+  }
+  const ready = maps[fallen];
+  if (ready) return ready;
+  const stage = getStage(arena);
+  return (maps[fallen] = paintRadar(
+    stage,
+    fallen,
+    outlinesAfter(stage, fallen),
+    walls,
+  ));
+}
+/** Paints what the round will need while the child still waits for GO. */
+export function useRadarMaps() {
+  const { match } = useServices();
+  useEffect(() => {
+    if (!USE_STAGES) return;
+    const game = match.round.current,
+      { collapse } = getStage(game.config.arena),
+      last = collapse && !game.config.walls ? collapse.count : 0;
+    let next = 0;
+    const timer = setInterval(() => {
+      if (match.round.current !== game || next > last)
+        return clearInterval(timer);
+      radarMap(game, next++);
+    }, 120);
+    return () => clearInterval(timer);
+  }, [match]);
+}
 
 /** Heading-up radar on a small canvas, redrawn at display rate without React. */
 export function Radar() {
@@ -33,6 +80,7 @@ export function Radar() {
     watch.observe(el);
     return () => watch.disconnect();
   }, []);
+  useRadarMaps();
   // The rival the child just hit gets a short ring.
   const hit = useRef({ id: -1, left: 0 });
   useSignal((s) => {
@@ -62,30 +110,45 @@ function ring(
   c.lineWidth = width;
   c.stroke();
 }
-function draw(
+const spot = { x: 0, y: 0 };
+const blink = matchMedia("(prefers-reduced-motion: reduce)");
+function drawStage(
   c: CanvasRenderingContext2D,
   k: number,
-  match: Match,
-  hit: { id: number; left: number },
+  game: Game,
+  ox: number,
+  oz: number,
+  heading: number,
 ) {
-  const game = match.round.current,
-    poses = match.poses,
-    info = arenaInfo(game),
-    id = match.focus,
-    focus = game.cars[id],
-    ox = poses[id * 3],
-    oz = poses[id * 3 + 1],
-    heading = poses[id * 3 + 2],
-    // A closer view than the whole arena, centred on the child.
-    zoom = 72 / 34;
+  const floor = floorState(game),
+    warning = floor.warning,
+    m = radarMap(game, floor.fallen);
+  c.translate(80, 80);
+  c.rotate(-heading);
+  c.scale(ZOOM / m.scale, ZOOM / m.scale);
+  const x = (m.x0 - ox) * m.scale,
+    y = (m.z0 - oz) * m.scale;
+  c.drawImage(m.map, x, y);
+  if (warning && m.shaking) {
+    // 1.25 slow waves a second, in step with the warning beeps.
+    c.globalAlpha = blink.matches
+      ? 0.75
+      : 0.5 + 0.4 * Math.sin(game.time * 1.25 * Math.PI * 2);
+    c.drawImage(m.shaking, x, y);
+    c.globalAlpha = 1;
+  }
   c.setTransform(k, 0, 0, k, 0, 0);
-  c.clearRect(0, 0, 160, 160);
-  c.save();
-  c.beginPath();
-  c.arc(80, 80, 76, 0, Math.PI * 2);
-  c.fillStyle = "rgba(7,9,33,.82)";
-  c.fill();
-  c.clip();
+}
+/** The old round floor. Goes away with USE_STAGES. */
+function drawRing(
+  c: CanvasRenderingContext2D,
+  game: Game,
+  ox: number,
+  oz: number,
+  heading: number,
+) {
+  const info = arenaInfo(game),
+    zoom = ZOOM;
   const mid = radarPosition(-ox, -oz, heading, zoom);
   c.beginPath();
   c.arc(mid.x, mid.y, info.outer * zoom, 0, Math.PI * 2);
@@ -116,6 +179,31 @@ function draw(
     c.strokeStyle = "#ff8a28";
     c.stroke();
   }
+}
+function draw(
+  c: CanvasRenderingContext2D,
+  k: number,
+  match: Match,
+  hit: { id: number; left: number },
+) {
+  const game = match.round.current,
+    poses = match.poses,
+    id = match.focus,
+    focus = game.cars[id],
+    ox = poses[id * 3],
+    oz = poses[id * 3 + 1],
+    heading = poses[id * 3 + 2],
+    zoom = ZOOM;
+  c.setTransform(k, 0, 0, k, 0, 0);
+  c.clearRect(0, 0, 160, 160);
+  c.save();
+  c.beginPath();
+  c.arc(80, 80, 76, 0, Math.PI * 2);
+  c.fillStyle = "rgba(7,9,33,.82)";
+  c.fill();
+  c.clip();
+  if (USE_STAGES) drawStage(c, k, game, ox, oz, heading);
+  else drawRing(c, game, ox, oz, heading);
   for (const car of game.cars) {
     if (car.id === id || !radarVisible(car, focus)) continue;
     const p = radarPosition(
@@ -123,6 +211,7 @@ function draw(
       poses[car.id * 3 + 1] - oz,
       heading,
       zoom,
+      spot,
     );
     // Keep far cars on the rim, so the child always knows where to turn.
     const dx = p.x - 80,
@@ -139,7 +228,10 @@ function draw(
     c.beginPath();
     if (friend) c.arc(0, 0, 6, 0, Math.PI * 2);
     else {
-      c.rotate(poses[car.id * 3 + 2] - heading);
+      // On the rim it is a signpost that points the way. Closer, it shows how the rival drives.
+      c.rotate(
+        pull < 1 ? Math.atan2(dx, -dy) : poses[car.id * 3 + 2] - heading,
+      );
       c.moveTo(0, -9);
       c.lineTo(7, 7);
       c.lineTo(-7, 7);

@@ -77,9 +77,9 @@ export const glacier: Layout = {
     ],
   ],
   starts: twice("turn", [
-    start(33, -48, 0, -48),
-    start(4, -38, -21, -37),
-    start(-32, -48, -56, -30),
+    start(22, -47, -10, -46),
+    start(-2, -37, -28, -37),
+    start(-38, -46, -57, -26),
     start(34, -5, 4, -7),
   ]),
 };

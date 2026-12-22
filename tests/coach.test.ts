@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createCoach, type Lesson } from "../src/match/coach.ts";
 import { createFocus, FALL_HOLD } from "../src/match/focus.ts";
+import { getStage } from "../src/game.ts";
 import type { Game } from "../src/sim/types.ts";
 
 const game = () =>
@@ -64,4 +65,21 @@ test("the camera stays on the falling child, then finds a friend", () => {
   focus.update(g, 0.2);
   assert.equal(focus.id, 2);
   assert.equal(focus.away, true);
+});
+test("the stage hints show once each, after the controls are known", () => {
+  const stage = getStage("meteor"),
+    block = stage.solids[0],
+    learned: string[] = [];
+  const coach = createCoach(
+    ["steer", "rear", "turbo", "power"],
+    (lesson) => learned.push(lesson),
+    stage,
+  );
+  const me = { x: block.x + 9, z: block.z, y: 0, a: 0, hp: 100 };
+  const game = { cars: [{ ...me, freeze: 0, fuel: 0 }] } as unknown as Game;
+  let shown = 0;
+  for (let i = 0; i < 600; i++)
+    if (coach.update(game, 0, true, 1 / 60) === "cover") shown++;
+  assert.ok(shown > 150 && shown < 220, `${shown} frames`);
+  assert.deepEqual(learned, ["cover"]);
 });

@@ -178,6 +178,23 @@
   width: 100%;
   height: calc(100% - 26px);
 }
+/* With the real stage in front, the sky steps back. */
+.arena-bare .art-skyline {
+  opacity: 0.4;
+}
+.stage-picture {
+  position: absolute;
+  inset: 6px 8px 34px;
+  width: calc(100% - 16px);
+  height: calc(100% - 40px);
+  object-fit: contain;
+  opacity: 0;
+  filter: drop-shadow(0 5px 5px #03061699);
+  transition: opacity 0.25s;
+}
+.stage-picture.painted {
+  opacity: 1;
+}
 .option-foot,
 .level-foot {
   position: absolute;
@@ -429,6 +446,11 @@
   .play-button {
     height: 82px;
     min-height: 82px;
+  }
+  .option-arena .stage-picture {
+    inset: 1px 6px 22px;
+    width: calc(100% - 12px);
+    height: calc(100% - 23px);
   }
   .option-pair {
     gap: 5px;

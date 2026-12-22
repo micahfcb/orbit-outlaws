@@ -1,5 +1,6 @@
 import * as T from "three";
-import { effectMaterial, Pool } from "./pool";
+import { base, effectMaterial, Pool } from "./pool";
+import { terrain } from "../terrain";
 import type { VfxUniforms } from "./pool";
 
 const VERTEX = /* glsl */ `
@@ -47,7 +48,7 @@ void main() {
     if (land < 0. || age < land) p.y += a1.y * age - .5 * g * age * age;
     else {
       float up = (g * land - a1.y) * .42, s = min(age - land, 2. * up / g);
-      p.y = .5 * min(a2.x, a2.z) + up * s - .5 * g * s * s;
+      p.y = terrain(p.xz).x + .5 * min(a2.x, a2.z) + up * s - .5 * g * s * s;
     }
     body = turn(normalize(a4.xyz), turns * 5.) * (shape * a2.xyz * end);
   }
@@ -101,7 +102,6 @@ export class Solids {
   private clock = 0;
   constructor(
     uniforms: VfxUniforms,
-    private readonly overFloor: (x: number, z: number) => boolean,
     order: number,
   ) {
     this.pool = new Pool({
@@ -177,12 +177,25 @@ export class Solids {
     vz: number,
     s: SolidOptions,
   ) {
+    y += base.y;
     const g = s.gravity ?? 16,
       k = s.drag ?? 1.1,
-      rest = 0.5 * Math.min(s.size[0], s.size[2]),
-      land = (vy + Math.sqrt(vy * vy + 2 * g * Math.max(0, y - rest))) / g,
-      move = (1 - Math.exp(-k * land)) / k;
-    const lands = y > 0 && this.overFloor(x + vx * move, z + vz * move);
+      rest = 0.5 * Math.min(s.size[0], s.size[2]);
+    // Where it comes down depends on the height there, so guess, look and correct.
+    let floor = terrain.height(x, z),
+      land = 0,
+      tx = x,
+      tz = z;
+    const above = y > floor - 0.1;
+    for (let i = 0; i < 2; i++) {
+      land = (vy + Math.sqrt(vy * vy + 2 * g * Math.max(0, y - floor - rest))) / g;
+      const move = (1 - Math.exp(-k * land)) / k;
+      tx = x + vx * move;
+      tz = z + vz * move;
+      if (terrain.round) break;
+      floor = terrain.height(tx, tz);
+    }
+    const lands = above && terrain.onFloor(tx, tz);
     const r = () => Math.random() * 2 - 1;
     this.write(
       0, x, y, z, vx, vy, vz, s,
@@ -193,7 +206,7 @@ export class Solids {
 
   /** A spike that grows from the floor toward (dx, up, dz). */
   spike(x: number, z: number, dx: number, up: number, dz: number, s: SolidOptions) {
-    this.write(1, x, -0.05, z, 0, 0, 0, s, dx, up, dz, 0, 0, 0, 1);
+    this.write(1, x, terrain.height(x, z) - 0.05, z, 0, 0, 0, s, dx, up, dz, 0, 0, 0, 1);
   }
 
   flutter(
@@ -207,9 +220,9 @@ export class Solids {
   ) {
     const r = () => Math.random() * 2 - 1;
     this.write(
-      2, x, y, z, vx, vy, vz, s,
+      2, x, y + base.y, z, vx, vy, vz, s,
       r(), r() + 0.1, r(), Math.random() * 6,
-      this.overFloor(x, z) ? 0.05 : -30, s.gravity ?? 7, s.drag ?? 2.6,
+      terrain.onFloor(x, z) ? terrain.height(x, z) + 0.05 : base.y - 30, s.gravity ?? 7, s.drag ?? 2.6,
     );
   }
 }

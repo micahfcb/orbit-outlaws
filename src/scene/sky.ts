@@ -17,8 +17,8 @@ import {
   SHOW_SUN,
 } from "./skyShaders";
 
-const NEBULA_SIZE = 768;
-const PLANET_SIZE = 1280;
+const NEBULA_SIZE = 512;
+const PLANET_SIZE = 1024;
 const REFLECTION_SIZE = 128;
 /** Reflection maps kept for arenas seen before. About 1.5 MB each. */
 const KEPT_REFLECTIONS = 4;

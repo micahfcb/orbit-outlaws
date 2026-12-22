@@ -3,10 +3,16 @@ import assert from "node:assert/strict";
 import { createMatch, type MatchAudio, type Sim } from "../src/match/match.ts";
 import { createPrefs, makeDefaults, type Prefs } from "../src/prefs.ts";
 import type { Frame } from "../src/scene/contract.ts";
-import type { Car, Game, GameEvent } from "../src/sim/types.ts";
+import { getStage } from "../src/game.ts";
+import type { Stage } from "../src/sim/stage.ts";
+import type { Arena, Car, Game, GameEvent } from "../src/sim/types.ts";
 
 /** A tiny scripted simulation. `script` runs inside each step. */
-function setup(over: Partial<Prefs> = {}, prepare = () => Promise.resolve()) {
+function setup(
+  over: Partial<Prefs> = {},
+  prepare = () => Promise.resolve(),
+  stageOf?: (arena: Arena) => Stage | null,
+) {
   const world = {
     script: (_g: Game) => {},
     rendered: [] as { view: string; focus: number; dt: number }[],
@@ -48,7 +54,7 @@ function setup(over: Partial<Prefs> = {}, prepare = () => Promise.resolve()) {
       game.events = [];
       world.script(game);
     },
-    arenaInfo: () => ({ outer: 60, inner: 0, warning: 0 }),
+    floorState: () => ({ fallen: 0, warning: 0 }),
   };
   const silent = new Proxy({}, { get: () => () => {} }) as MatchAudio;
   const prefs = createPrefs({
@@ -58,6 +64,7 @@ function setup(over: Partial<Prefs> = {}, prepare = () => Promise.resolve()) {
   const match = createMatch({
     sim,
     prefs,
+    stageOf,
     audio: silent,
     voice: { say() {}, unlock() {}, stop() {} },
   });
@@ -234,4 +241,46 @@ test("a power that would do nothing says not now, and a used one does not", asyn
   match.usePower();
   run(0.1);
   assert.deepEqual(heard, ["notNow", "power"]);
+});
+test("a drop is cheered once, and a drop that ends in a ram gets the bigger joy", async () => {
+  const { world, match, run, start } = setup(
+    { arena: "crumble" },
+    undefined,
+    getStage,
+  );
+  await start();
+  const joys: boolean[] = [];
+  match.onSignal((s) => s.kind === "jump" && joys.push(s.smash));
+  const me = match.round.current.cars[0];
+  Object.assign(me, { x: 0, z: 40, y: 0 });
+  const drop = () => {
+    me.y = 3;
+    run(0.05);
+    me.air = true;
+    run(0.2);
+    me.air = false;
+    me.y = 0;
+  };
+  drop();
+  run(1);
+  assert.deepEqual(joys, [false]);
+  drop();
+  run(0.1);
+  let once = true;
+  world.script = (g) => {
+    if (!once) return;
+    once = false;
+    emit(g, {
+      kind: "hit",
+      id: 4,
+      x: 0,
+      z: 0,
+      damage: 25,
+      panel: "side",
+      sourceId: 0,
+      dive: 1,
+    });
+  };
+  run(1);
+  assert.deepEqual(joys, [false, true]);
 });

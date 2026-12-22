@@ -1,7 +1,7 @@
 /** Void Collapse: five broken slabs whirl round a tower, two high, two low, one level. */
 import type { Point } from "../stage.ts";
 import { ease, flat, type Region } from "./height.ts";
-import { DEG, polar, round, start, type Layout } from "./layout.ts";
+import { DEG, polar, round, start, turned, type Layout } from "./layout.ts";
 import {
   box,
   cut,
@@ -46,7 +46,7 @@ const pentagon = polygon(
 const piece = (i: number) =>
   cut(0, sector(0, 0, i * 72 - 29, i * 72 + 43), pentagon);
 
-export const voidStage: Layout = {
+export const voidStage = turned(20, {
   arena: "void",
   floor: melt(
     4,
@@ -105,11 +105,11 @@ export const voidStage: Layout = {
     [polar(0, 16), p(0, 48, 0)],
   ],
   starts: [
-    start(...p(0, 50, -6), ...p(0, 20, 0)),
+    start(...p(0, 50, -6.4), ...p(0, 20, 0)),
     start(...p(1, 44, 4), 44, 20),
     start(...p(3, 50, 4), -15, 23),
     start(...polar(250, 17), ...polar(300, 16)),
-    start(...p(0, 50, 6), ...p(0, 20, 0)),
+    start(...p(0, 50, 6.4), ...p(0, 20, 0)),
     start(...p(2, 50, -4), 7, 29),
     start(...p(4, 44, -4), -47, 10),
     start(...polar(110, 17), ...polar(60, 16)),
@@ -122,4 +122,4 @@ export const voidStage: Layout = {
     piece(3),
     piece(2),
   ],
-};
+});

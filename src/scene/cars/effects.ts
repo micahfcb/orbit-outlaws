@@ -2,7 +2,7 @@ import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { CAR_COUNT, POWER_COLORS } from "../contract";
 import type { SharedUniforms } from "../contract";
-import { GROUND_HEIGHT } from "../ground";
+import { TERRAIN, terrain } from "../terrain";
 import type { V3 } from "./kit";
 import { MODELS } from "./models";
 import type { CarMotion } from "./motion";
@@ -131,9 +131,9 @@ export function createRings(shared: SharedUniforms) {
   g.setAttribute("iTint", tint);
   const material = new T.ShaderMaterial({
     ...LIGHT,
-    uniforms: { uTime: shared.uTime },
+    uniforms: { uTime: shared.uTime, ...terrain.uniforms },
     vertexShader: /* glsl */ `
-      ${GROUND_HEIGHT}
+      ${TERRAIN}
       attribute vec4 iPlace, iLook;
       attribute vec3 iTint;
       varying vec2 vQ;
@@ -145,7 +145,9 @@ export function createRings(shared: SharedUniforms) {
         vec2 q = vQ * iPlace.w;
         vLook = iLook; vTint = iTint;
         vec2 at = iPlace.xy + vec2(q.x * c - q.y * s, q.x * s + q.y * c);
-        gl_Position = projectionMatrix * viewMatrix * vec4(at.x, groundHeight(at) + 0.045, at.y, 1.0);
+        // It lies on the floor, and past a ledge it stays level instead of hanging down.
+        float home = terrain(iPlace.xy).x, h = clamp(terrain(at).x, home - 0.95, home + 0.95);
+        gl_Position = projectionMatrix * viewMatrix * vec4(at.x, h + 0.045, at.y, 1.0);
       }`,
     fragmentShader: /* glsl */ `
       uniform float uTime;
@@ -371,15 +373,18 @@ export function createIce(shared: SharedUniforms) {
   source.computeVertexNormals();
   const material = new T.ShaderMaterial({
     ...LIGHT,
-    uniforms: { uTime: shared.uTime, uSun: shared.uSun },
+    uniforms: { uTime: shared.uTime, uSun: shared.uSun, ...terrain.uniforms },
     vertexShader: /* glsl */ `
       ${WRAP_VERTEX}
+      ${TERRAIN}
       attribute vec3 aBary, aCell;
       varying vec3 vBary, vN, vV, vP; varying float vCell, vShow;
       void main() {
         vBary = aBary; vCell = aCell.x; vP = position; vShow = min(1.0, iLook.x * 1.4);
         float grow = iLook.x;
         vec3 q = settle(position * vec3(0.8 + 0.2 * grow, grow, 0.8 + 0.2 * grow));
+        // The block grows out of the slope under it.
+        q.y += clamp(terrain(q.xz).x - terrain(iPlace.xz).x, -0.7, 0.7);
         vN = heading(normal); vV = normalize(cameraPosition - q);
         gl_Position = projectionMatrix * viewMatrix * vec4(q, 1.0);
       }`,

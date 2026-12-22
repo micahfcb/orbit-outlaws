@@ -36,7 +36,7 @@ export type Quality = {
 };
 
 /** Draw the new stages instead of the old round floor. Goes away once the physics drives on them. */
-export const USE_STAGES: boolean = false;
+export const USE_STAGES: boolean = true;
 
 export const CAR_COUNT = 8;
 export const FLASH_COUNT = 4;

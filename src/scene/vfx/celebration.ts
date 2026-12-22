@@ -1,6 +1,8 @@
 import * as T from "three";
 import { PALETTE } from "./kit";
 import type { Kit } from "./kit";
+import { terrain } from "../terrain";
+import { base } from "./pool";
 import { CELL, look } from "./sprites";
 import { STREAM } from "./streams";
 
@@ -23,7 +25,10 @@ export function createCelebration(kit: Kit) {
     nextRocket = 0,
     rockets = 0;
 
+  /** x, y, z are a place in the picture, so its height is a world height. */
   function firework(x: number, y: number, z: number, color: T.Color, size: number) {
+    const ground = base.y;
+    kit.fromZero();
     // The rocket climbs for 0.55 s, then everything else is born with that delay.
     const delay = 0.55;
     kit.sparks.emit(ROCKET, x, y - 9, z, 0, 23, 0);
@@ -37,6 +42,7 @@ export function createCelebration(kit: Kit) {
     for (let i = kit.some(8); i > 0; i--)
       kit.sparks.emit(GLITTER, x, y, z, (Math.random() - 0.5) * 12 * size, (Math.random() - 0.5) * 12 * size, (Math.random() - 0.5) * 12 * size, { tint: PALETTE.gold, delay: delay + 0.15 });
     if (rockets % 2 === 0) kit.lights.flash(x * 0.6, 5, z * 0.6, color, 1.3, 26, 0.9, -1, delay, 0.12);
+    base.y = ground;
   }
 
   function party(x: number, z: number, camera: T.Camera) {
@@ -63,13 +69,13 @@ export function createCelebration(kit: Kit) {
         swing = kit.reduced ? 0.4 : Math.sin(kit.clock * 0.9 + i * 1.7) * 0.7;
       const px = x + Math.sin(a) * 8, pz = z + Math.cos(a) * 8,
         tx = px + Math.sin(a + swing) * 5, tz = pz + Math.cos(a + swing) * 5;
-      kit.streams.add(STREAM.sweep, px, 0.05, pz, (px + tx) / 2, 7, (pz + tz) / 2, tx, 14, tz, 3, PARTY[i], 1, lit * 0.5);
+      kit.streams.add(STREAM.sweep, px, terrain.height(px, pz) + 0.05, pz, (px + tx) / 2, base.y + 7, (pz + tz) / 2, tx, base.y + 14, tz, 3, PARTY[i], 1, lit * 0.5);
     }
   }
 
   function confetti(x: number, y: number, z: number, vx: number, vy: number, vz: number, bright: number) {
     const { position } = kit.frame.camera;
-    if (Math.hypot(x - position.x, y - position.y, z - position.z) < 5) return;
+    if (Math.hypot(x - position.x, base.y + y - position.y, z - position.z) < 5) return;
     kit.solids.flutter(x, y, z, vx, vy, vz, {
       life: 3 + Math.random(), size: [0.17, 0.26, 0.015], heat: -1, color: PARTY[Math.floor(Math.random() * PARTY.length * bright)],
     });
@@ -90,7 +96,7 @@ export function createCelebration(kit: Kit) {
       away = Math.atan2(x - position.x, z - position.z);
     for (let i = 0; i < 2; i++) {
       const a = away + (i - 0.5) * 1.3, px = x + Math.sin(a) * 6, pz = z + Math.cos(a) * 6;
-      kit.streams.add(STREAM.sweep, px, 0.05, pz, px, 6, pz, px * 0.98, 12, pz * 0.98, 3, PALETTE.cyan, 0.8, lit);
+      kit.streams.add(STREAM.sweep, px, terrain.height(px, pz) + 0.05, pz, px, base.y + 6, pz, px * 0.98, base.y + 12, pz * 0.98, 3, PALETTE.cyan, 0.8, lit);
     }
   }
 
@@ -101,6 +107,7 @@ export function createCelebration(kit: Kit) {
         since = -1;
         return;
       }
+      kit.fromCar(kit.anchors[focus] ? focus : 0);
       const p = kit.anchors[focus] ?? kit.anchors[0],
         won = game.winner !== null && game.winner === game.cars[0].team;
       if (since < 0) {

@@ -994,6 +994,126 @@
   transform: translateY(-46px) scale(0.62);
 }
 
+/* Terrain: drops, cover, falling parts */
+.leapt {
+  position: absolute;
+  left: 50%;
+  top: 21%;
+  width: 190px;
+  margin-left: -95px;
+  opacity: 0;
+}
+.leapt svg:not(.landed-burst) {
+  position: relative;
+  display: block;
+  width: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 4px 0 var(--bg));
+}
+.leapt.smashed {
+  top: 15%;
+  width: 250px;
+  margin-left: -125px;
+}
+.smashed .landed-burst {
+  inset: -42px -30px;
+  width: calc(100% + 60px);
+  height: calc(100% + 84px);
+  color: var(--yellow);
+}
+.leap-step {
+  fill: #7d8fd6;
+  stroke: var(--bg);
+  stroke-width: 4;
+  stroke-linejoin: round;
+}
+.leap-step.low {
+  fill: #46548f;
+}
+.leap-arc {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-dasharray: 2 13;
+}
+.leap-pop {
+  fill: none;
+  stroke: var(--yellow);
+  stroke-width: 6;
+  stroke-linecap: round;
+}
+.side-car {
+  fill: currentColor;
+  stroke: var(--bg);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+.side-car circle {
+  fill: #e6ecff;
+  stroke-width: 6;
+}
+.side-glass {
+  fill: var(--bg);
+  stroke: none;
+}
+.hint-leap {
+  animation: hint-leap 1.6s ease-in infinite;
+}
+@keyframes hint-leap {
+  0% {
+    transform: translate(-18px, 0);
+  }
+  34% {
+    transform: translate(44px, 0);
+  }
+  54% {
+    transform: translate(98px, -14px) rotate(3deg);
+  }
+  76%,
+  100% {
+    transform: translate(160px, 32px);
+  }
+}
+.cover-block {
+  fill: #7d8fd6;
+  stroke: var(--bg);
+  stroke-width: 4;
+}
+.cover-top {
+  fill: #c5d0ff;
+  stroke: var(--bg);
+  stroke-width: 4;
+}
+.cover-ray {
+  fill: none;
+  stroke: #9bdfff;
+  stroke-width: 9;
+  stroke-linecap: round;
+  stroke-dasharray: 1 17;
+  animation: cover-ray 0.8s linear infinite;
+}
+@keyframes cover-ray {
+  to {
+    stroke-dashoffset: -18;
+  }
+}
+.falling-part {
+  position: relative;
+  display: block;
+  height: 118px;
+}
+.falling-part canvas {
+  display: block;
+  height: 100%;
+  width: auto;
+}
+.falling-part canvas + canvas {
+  position: absolute;
+  inset: 0;
+  animation: glow 0.9s ease-in-out infinite;
+}
+
 @media (max-height: 650px) and (orientation: landscape) {
   .battle {
     --wheel: 172px;

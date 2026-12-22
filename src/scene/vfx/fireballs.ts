@@ -1,5 +1,5 @@
 import * as T from "three";
-import { effectMaterial, NOISE, Pool } from "./pool";
+import { base, effectMaterial, NOISE, Pool } from "./pool";
 import type { VfxUniforms } from "./pool";
 
 const VERTEX = /* glsl */ `
@@ -22,7 +22,7 @@ void main() {
   // It keeps clear of the lens in the cockpit.
   p += position * min(r, distance(cameraPosition, p) * .28);
   // It rests on the floor, except below it in the pit.
-  if (a0.y > 0.) p.y = max(p.y, .02);
+  if (a3.z > .5) p.y = max(p.y, terrain(p.xz).x + .02);
   vec3 view = normalize(cameraPosition - p);
   vBall = position * 2.2 + a2.w;
   vLook = vec3(dot(view, position), t, height);
@@ -97,10 +97,10 @@ export class Fireballs {
     const born = this.clock + delay;
     this.pool.data.set(
       [
-        x, y, z, born,
+        x, anchor < 0 ? y + base.y : y, z, born,
         from, to, 0, life,
         vx, vy, vz, Math.random() * 20,
-        anchor, cold ? 1 : 0, 0, 0,
+        anchor, cold ? 1 : 0, y > 0 ? 1 : 0, 0,
       ],
       this.pool.next(born + life),
     );

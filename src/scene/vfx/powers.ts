@@ -3,6 +3,8 @@ import { CAR_COUNT } from "../contract";
 import type { Car, GameEvent } from "../../sim/types";
 import { PALETTE } from "./kit";
 import type { Kit } from "./kit";
+import { terrain } from "../terrain";
+import { base } from "./pool";
 import { CELL, look } from "./sprites";
 import { STREAM } from "./streams";
 
@@ -91,6 +93,7 @@ export function createPowers(kit: Kit) {
     // Frost falls out of the beam along its whole way.
     for (let i = kit.some(26); i > 0; i--) {
       const t = Math.random();
+      base.y = a.w + (b.w - a.w) * t;
       kit.sparks.emit(
         i % 3 ? SHARD : FLAKE,
         a.x + (b.x - a.x) * t, 1.1 + Math.random() * 0.4, a.y + (b.y - a.y) * t,
@@ -103,6 +106,7 @@ export function createPowers(kit: Kit) {
 
   /** Crystals burst from the floor around the car that is frozen. */
   function encase(id: number, x: number, z: number) {
+    kit.fromCar(id);
     const count = kit.some(13);
     for (let i = 0; i < count; i++) {
       const a = (i / count) * 6.28 + Math.random() * 0.3,
@@ -161,7 +165,7 @@ export function createPowers(kit: Kit) {
       for (let i = 1; i <= 2; i++)
         kit.echoes.emit(p.x + sx * s * i * 0.55, p.y + sz * s * i * 0.55, p.z, PALETTE.violet, 1.7, 0.8, 0.45 + i * 0.12, 0.12, 0, i * 0.05);
     for (let i = 0; i < 3; i++)
-      kit.rings.emit(0, 0.3 + i * 0.75, 0, { from: 1.4, to: 3.6 - i * 0.5, band: 0.55, life: 0.55, color: PALETTE.violet, power: 1.5, anchor: e.id, delay: i * 0.08 });
+      kit.rings.emit(0, 0.3 + i * 0.75, 0, { from: 1.4, to: 3.6 - i * 0.5, band: 0.55, life: 0.55, color: PALETTE.violet, power: 1.5, anchor: e.id, delay: i * 0.08, free: true });
     for (let i = kit.some(8); i > 0; i--) {
       const a = Math.random() * 6.28;
       kit.smoke.emit(WISP, p.x + Math.sin(a) * 1.2, 0.8, p.y + Math.cos(a) * 1.2, Math.sin(a) * 3, 1, Math.cos(a) * 3);
@@ -181,9 +185,9 @@ export function createPowers(kit: Kit) {
         reach = 6.4 + Math.sin(i * 2.3 + kit.clock * 1.3) * 0.8;
       kit.streams.add(
         STREAM.pull,
-        p.x + s * reach, 0.15, p.y + co * reach,
-        p.x + (s + co * 0.5) * reach * 0.55, 3.1, p.y + (co - s * 0.5) * reach * 0.55,
-        p.x + s * 0.7, 1.1, p.y + co * 0.7,
+        p.x + s * reach, terrain.height(p.x + s * reach, p.y + co * reach) + 0.15, p.y + co * reach,
+        p.x + (s + co * 0.5) * reach * 0.55, p.w + 3.1, p.y + (co - s * 0.5) * reach * 0.55,
+        p.x + s * 0.7, p.w + 1.1, p.y + co * 0.7,
         0.42, PALETTE.magenta, 1.7, level * 0.6, i * 0.37,
       );
     }
@@ -195,9 +199,9 @@ export function createPowers(kit: Kit) {
       if (d > PULL_RANGE || d < 2.5) continue;
       kit.streams.add(
         STREAM.pull,
-        q.x, 0.9, q.y,
-        (p.x + q.x) / 2, 1.2 + d * 0.16, (p.y + q.y) / 2,
-        p.x, 1.2, p.y,
+        q.x, q.w + 0.9, q.y,
+        (p.x + q.x) / 2, (p.w + q.w) / 2 + 1.2 + d * 0.16, (p.y + q.y) / 2,
+        p.x, p.w + 1.2, p.y,
         0.95, PALETTE.magenta, 2.1, level, e.id * 0.31,
       );
     }
@@ -215,15 +219,15 @@ export function createPowers(kit: Kit) {
       if (t < 0 || t >= 1) continue;
       const p = kit.anchors[b.from], q = kit.anchors[b.to],
         reach = Math.min(1, t * 5),
-        x = p.x + (q.x - p.x) * reach, z = p.y + (q.y - p.y) * reach,
+        x = p.x + (q.x - p.x) * reach, y = p.w + (q.w - p.w) * reach, z = p.y + (q.y - p.y) * reach,
         fade = 1 - t * t;
       for (let i = 0; i < 3; i++) {
         const w = Math.sin(kit.clock * 21 + i * 2.1) * 0.7 * (1 - t);
         kit.streams.add(
           i ? STREAM.lightning : STREAM.beam,
-          p.x, 1, p.y,
-          (p.x + x) / 2 + w, 1.5 + Math.cos(kit.clock * 17 + i * 2.1) * 0.5, (p.y + z) / 2 - w,
-          x, 1, z,
+          p.x, p.w + 1, p.y,
+          (p.x + x) / 2 + w, (p.w + y) / 2 + 1.5 + Math.cos(kit.clock * 17 + i * 2.1) * 0.5, (p.y + z) / 2 - w,
+          x, y + 1, z,
           i ? 0.4 : 1.1 * fade + 0.15, PALETTE.ice, i ? 2 : 2.6, fade * (i ? 0.8 : 1), i,
         );
       }
@@ -235,7 +239,7 @@ export function createPowers(kit: Kit) {
       for (let i = 0; i < 3; i++)
         kit.streams.add(
           STREAM.helix,
-          p.x, 0.1 + t * 0.9, p.y,
+          p.x, p.w + 0.1 + t * 0.9, p.y,
           2.3, 1.7 - t * 0.6, 2.2,
           0.9, spin + (i / 3) * 6.28, 0,
           0.42, PALETTE.green, 1.9, Math.sin(Math.min(1, t * 1.15) * 3.14),
@@ -259,6 +263,7 @@ export function createPowers(kit: Kit) {
       for (const c of kit.frame.game.cars) {
         const p = kit.anchors[c.id];
         if (c.magnet > 0 && !c.fallen) field(c);
+        kit.fromCar(c.id);
         const frozen = c.freeze > 0 ? 1 : 0;
         if (!frozen && wasFrozen[c.id] && !c.fallen) thaw(p.x, p.y);
         wasFrozen[c.id] = frozen;

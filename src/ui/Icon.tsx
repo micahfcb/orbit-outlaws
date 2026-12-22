@@ -141,6 +141,37 @@ const art = {
       <ellipse className="icon-ink" cx="32" cy="36" rx="16" ry="9" />
     </>
   ),
+  // What a stage offers
+  hill: <path d="M2 54C16 54 18 16 32 16s16 38 30 38z" />,
+  jump: (
+    <>
+      <path d="M2 36h22v24H2z" />
+      <path className="icon-line icon-thick" d="M10 24C18 2 46 4 48 34" />
+      <path d="M33 32h30L48 54z" />
+    </>
+  ),
+  cover: (
+    <>
+      <path d="M32 3 59 16v32L32 61 5 48V16z" />
+      <path
+        className="icon-line icon-ink-line"
+        d="M7 18 32 30l25-12M32 30v28"
+      />
+      <path className="icon-shine" d="M32 5 56 16 32 28 8 16z" />
+    </>
+  ),
+  pads: (
+    <path d="m32 4 22 20v12L32 17 10 36V24zm0 24 22 20v12L32 41 10 60V48z" />
+  ),
+  bumpers: (
+    <>
+      <circle cx="32" cy="32" r="13" />
+      <path
+        className="icon-line"
+        d="M32 3v8M32 53v8M3 32h8M53 32h8M12 12l5 5M47 47l5 5M52 12l-5 5M17 47l-5 5"
+      />
+    </>
+  ),
   fast: <path d="M4 8h15l15 24-15 24H4l15-24zm26 0h15l15 24-15 24H30l15-24z" />,
 } satisfies Record<string, ReactNode>;
 

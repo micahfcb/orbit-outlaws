@@ -1,4 +1,6 @@
-import type { CSSProperties, ReactNode } from "react";
+import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { USE_STAGES } from "../scene/contract.ts";
+import { useStageCard } from "./stageCards.ts";
 import type { levels } from "../catalog.ts";
 
 type Level = (typeof levels)[number];
@@ -76,8 +78,38 @@ const skyline: Record<string, ReactNode> = {
   ),
 };
 
-/** A picture of the arena: its own sky, planet, skyline, floor and danger. */
+/** The real shape of the stage in front of its own sky. It fades in once it is painted. */
+function StagePicture({ level }: { level: Level }) {
+  const card = useStageCard(level.id),
+    el = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const to = el.current,
+      from = card?.picture;
+    if (!to || !from) return;
+    to.width = from.width;
+    to.height = from.height;
+    to.getContext("2d")!.drawImage(from, 0, 0);
+  }, [card]);
+  return (
+    <canvas
+      ref={el}
+      className={`stage-picture ${card ? "painted" : ""}`}
+      aria-hidden="true"
+    />
+  );
+}
 export function ArenaArt({ level }: { level: Level }) {
+  if (!USE_STAGES) return <Backdrop level={level} />;
+  return (
+    <>
+      <Backdrop level={level} bare />
+      <StagePicture level={level} />
+    </>
+  );
+}
+
+/** A picture of the arena: its own sky, planet, skyline, floor and danger. */
+function Backdrop({ level, bare = false }: { level: Level; bare?: boolean }) {
   const id = `art-${level.id}`,
     crumbles = level.traits.includes("crumbles"),
     slippery = level.traits.includes("slippery"),
@@ -85,7 +117,7 @@ export function ArenaArt({ level }: { level: Level }) {
   const skylineArt = skyline[level.style];
   return (
     <svg
-      className="arena-art"
+      className={`arena-art ${bare ? "arena-bare" : ""}`}
       viewBox="0 0 220 132"
       preserveAspectRatio="xMidYMid slice"
       style={{ "--art": level.color, "--floor": level.floor } as CSSProperties}
@@ -144,45 +176,55 @@ export function ArenaArt({ level }: { level: Level }) {
         {skylineArt}
         <g transform="translate(220 0) scale(-1 1)">{skylineArt}</g>
       </g>
-      <ellipse className="art-slab" cx="110" cy="99" rx="92" ry="27" />
-      <ellipse className="art-floor" cx="110" cy="91" rx="92" ry="27" />
-      <ellipse cx="110" cy="91" rx="92" ry="27" fill={`url(#${id}-floor)`} />
-      {crumbles && (
-        <ellipse className="art-crumble" cx="110" cy="91" rx="82" ry="23" />
-      )}
-      {fast && (
-        <path
-          className="art-lane"
-          d="M30 86q80-24 160 0M44 100q66 20 132 0M66 82q44-11 88 0"
-        />
-      )}
-      {slippery && (
-        <path
-          className="art-shine"
-          d="M44 84q20-12 46-14l-22 12zm84 24q24-2 40-12l-12 14z"
-        />
-      )}
-      <ellipse className="art-rim" cx="110" cy="91" rx="92" ry="27" />
-      {level.hole && (
+      {!bare && (
         <>
+          <ellipse className="art-slab" cx="110" cy="99" rx="92" ry="27" />
+          <ellipse className="art-floor" cx="110" cy="91" rx="92" ry="27" />
           <ellipse
             cx="110"
             cy="91"
-            rx={level.id === "solar" ? 42 : 32}
-            ry="10"
-            fill={`url(#${id}-pit)`}
+            rx="92"
+            ry="27"
+            fill={`url(#${id}-floor)`}
           />
-          <ellipse
-            className="art-lip"
-            cx="110"
-            cy="91"
-            rx={level.id === "solar" ? 42 : 32}
-            ry="10"
-          />
+          {crumbles && (
+            <ellipse className="art-crumble" cx="110" cy="91" rx="82" ry="23" />
+          )}
+          {fast && (
+            <path
+              className="art-lane"
+              d="M30 86q80-24 160 0M44 100q66 20 132 0M66 82q44-11 88 0"
+            />
+          )}
+          {slippery && (
+            <path
+              className="art-shine"
+              d="M44 84q20-12 46-14l-22 12zm84 24q24-2 40-12l-12 14z"
+            />
+          )}
+          <ellipse className="art-rim" cx="110" cy="91" rx="92" ry="27" />
+          {level.hole && (
+            <>
+              <ellipse
+                cx="110"
+                cy="91"
+                rx={level.id === "solar" ? 42 : 32}
+                ry="10"
+                fill={`url(#${id}-pit)`}
+              />
+              <ellipse
+                className="art-lip"
+                cx="110"
+                cy="91"
+                rx={level.id === "solar" ? 42 : 32}
+                ry="10"
+              />
+            </>
+          )}
+          <Racer x={level.hole ? 52 : 82} color="#46faff" />
+          <Racer x={level.hole ? 168 : 138} color="#ff466e" flip />
         </>
       )}
-      <Racer x={level.hole ? 52 : 82} color="#46faff" />
-      <Racer x={level.hole ? 168 : 138} color="#ff466e" flip />
     </svg>
   );
 }

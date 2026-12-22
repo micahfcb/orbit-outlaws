@@ -24,6 +24,23 @@ export const SHOVE_DECAY = 1.7;
 
 /** A fall or wreck this soon after a rival's shove is credited to that rival. */
 export const CREDIT_SECONDS = 2.5;
+/** Fall speed gained per second. Stronger than on Earth, so jumps stay short. */
+export const GRAVITY = 16;
+/** Share of the grip that is left in the air. The wheel still turns the car. */
+export const AIR_GRIP = 0.6;
+/** Speed lost uphill and gained downhill, per metre of rise per metre. Sideways pull. */
+export const SLOPE = { up: 0.5, down: 1.1, pull: 6 } as const;
+/** A higher step than this is a wall. */
+export const CLIMB = 0.5;
+/** A car falls when its middle is this far over the edge. */
+export const OVERHANG = 0.75;
+/** A speed pad drives cars up to this speed, and gains this much per second. */
+export const PAD = { speed: 25, push: 60 } as const;
+/** A springy bumper throws a car back at least this fast. */
+export const BUMPER_SPEED = 14;
+/** Most extra damage and shove of a ram out of a drop or down a hill. */
+export const DIVE_BONUS = 0.2;
+
 /** How long the cars keep rolling after the round is decided. */
 export const OUTRO_SECONDS = 3.5;
 
@@ -102,18 +119,11 @@ export const CURB = {
   soft: 6,
 } as const;
 
-/** Warning time before a floor ring falls. */
-export const WARNING_SECONDS = 3;
+/** Warning time before a part of the floor falls: enough to drive off the biggest one. */
+export const WARNING_SECONDS = 6;
 
 export const DEFAULT_CHALLENGE = 0.5;
 export function challengeOf(config: Config): number {
   const c = config.challenge ?? DEFAULT_CHALLENGE;
   return Number.isFinite(c) ? Math.max(0, Math.min(1, c)) : DEFAULT_CHALLENGE;
-}
-
-export type Collapse = NonNullable<Level["collapse"]> & { warning: number };
-/** The rings that fall on an open floor: how wide, how many and when. Undefined if none do. */
-export function collapseInfo(arena: Arena): Collapse | undefined {
-  const { collapse } = LEVELS[arena];
-  return collapse && { ...collapse, warning: WARNING_SECONDS };
 }

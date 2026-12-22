@@ -1,7 +1,7 @@
 /** Comet Trail: a banked speedway bent like a boomerang, with two short cuts over humps. */
 import type { Point } from "../stage.ts";
 import { bank, hill, sum } from "./height.ts";
-import { bumper, start, twice, type Layout } from "./layout.ts";
+import { bumper, start, turned, twice, type Layout } from "./layout.ts";
 import { join, melt, polygon, road } from "./shape.ts";
 import { curve } from "./trace.ts";
 
@@ -28,7 +28,7 @@ const hull = polygon(
   line.filter((_, i) => i % 3 === 1),
   WIDE,
 );
-export const comet: Layout = {
+export const comet = turned(-16, {
   arena: "comet",
   floor: melt(
     10,
@@ -79,4 +79,4 @@ export const comet: Layout = {
     start(-54, 20, -34, 36),
     start(-14, 24, -30, 34),
   ]),
-};
+});

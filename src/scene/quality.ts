@@ -1,7 +1,7 @@
 import type { Quality, Tier } from "./contract";
 
 const ORDER: Tier[] = ["low", "mid", "high"];
-const RATIO: Record<Tier, number> = { low: 1, mid: 1.2, high: 1.5 };
+const RATIO: Record<Tier, number> = { low: 1, mid: 1.15, high: 1.5 };
 /** Most pixels one frame may fill, so a very large screen does not cost more than a tablet. */
 const PIXELS: Record<Tier, number> = { low: 1.2e6, mid: 1.9e6, high: 2.8e6 };
 

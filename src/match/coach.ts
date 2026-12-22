@@ -1,12 +1,26 @@
+import type { Stage } from "../sim/stage.ts";
 import type { Game } from "../sim/types.ts";
+import { coverNear, ledgeAhead } from "./terrain.ts";
 
 /** Picture hints, taught in this order. Each one is remembered once the child has done it. */
-export const LESSONS = ["steer", "rear", "turbo", "power"] as const;
+export const LESSONS = [
+  "steer",
+  "rear",
+  "turbo",
+  "power",
+  "jump",
+  "cover",
+] as const;
 export type Lesson = (typeof LESSONS)[number];
 export type Cue = Lesson | null;
 
 const SHOW_REAR = 7,
   REST_REAR = 11;
+/** The two hints about the stage show once, for this long, and then count as seen. */
+const SHOW_STAGE = 3.2,
+  LOOK = 0.15,
+  /** GO! must have left the screen. */
+  SETTLED = 2;
 
 /**
  * Decides which one hint is on screen. It never pauses the round and never asks anything.
@@ -15,17 +29,39 @@ const SHOW_REAR = 7,
 export function createCoach(
   known: readonly Lesson[],
   learned: (lesson: Lesson) => void,
+  stage: Stage | null = null,
 ) {
   const done = new Set<Lesson>(known);
   let turning = 0,
     rearClock = 0,
-    settle = 0;
+    settle = 0,
+    look = 0,
+    showing: "jump" | "cover" | null = null,
+    shown = 0;
   const finish = (lesson: Lesson) => {
     if (done.has(lesson)) return;
     done.add(lesson);
     settle = 0.7;
     learned(lesson);
   };
+  /** What the stage offers right here: a ledge to jump from, or a block to hide behind. */
+  function nearby(game: Game, dt: number): Cue {
+    if (showing) {
+      shown += dt;
+      if (shown < SHOW_STAGE) return showing;
+      finish(showing);
+      showing = null;
+      return null;
+    }
+    look -= dt;
+    if (!stage || look > 0 || game.time < SETTLED) return null;
+    look = LOOK;
+    const me = game.cars[0];
+    if (!done.has("jump") && ledgeAhead(stage, me)) showing = "jump";
+    else if (!done.has("cover") && coverNear(stage, me)) showing = "cover";
+    shown = 0;
+    return showing;
+  }
   return {
     done: finish,
     /** Call once per frame while the child can see the controls. */
@@ -41,6 +77,8 @@ export function createCoach(
       if (!driving || me.freeze > 0) return null;
       if (!done.has("turbo") && me.fuel > 0) return "turbo";
       if (!done.has("power") && me.power) return "power";
+      const place = nearby(game, dt);
+      if (place) return place;
       if (!done.has("rear")) {
         rearClock = (rearClock + dt) % (SHOW_REAR + REST_REAR);
         if (rearClock < SHOW_REAR) return "rear";

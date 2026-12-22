@@ -14,6 +14,7 @@ import { CarMotion, FALL_SECONDS, smooth } from "./motion";
 import { MODEL_COUNT, SOLO_COLORS, TEAM_CORAL, TEAM_CYAN } from "./slots";
 
 const wrap = (n: number) => ((n % MODEL_COUNT) + MODEL_COUNT) % MODEL_COUNT;
+const tail = new T.Vector3();
 type Built = ReturnType<typeof buildModel>;
 type Racer = {
   uniforms: ReturnType<typeof createCarUniforms>;
@@ -181,11 +182,13 @@ export function createCarsPart(context: PartContext): Part {
       d = Math.hypot(dx, dz) || 1;
     const behind = (-dx * Math.sin(b.heading) + dz * Math.cos(b.heading)) / d;
     const aimed = (-dx * Math.sin(a.heading) + dz * Math.cos(a.heading)) / d;
-    return smooth(0.25, 0.7, behind) * smooth(0.45, 0.92, aimed) * smooth(24, 8, d);
+    // A rival on another level cannot be rammed.
+    const level = smooth(2.4, 1.2, Math.abs(a.y - b.y) - d * 0.3);
+    return smooth(0.25, 0.7, behind) * smooth(0.45, 0.92, aimed) * smooth(24, 8, d) * level;
   }
 
   function updateBattle(frame: PartFrame) {
-    const { game, poses, view, focus, clock, reduced, camera, events, dt, quality } = frame;
+    const { game, poses, heights, view, focus, clock, reduced, camera, events, dt, quality } = frame;
     for (const e of events) {
       motions[e.id]?.react(e, reduced);
       if (e.sourceId !== undefined && e.kind !== "fall") motions[e.sourceId]?.react({ ...e, id: e.sourceId, sourceId: undefined }, reduced);
@@ -196,7 +199,7 @@ export function createCarsPart(context: PartContext): Part {
       const c = game.cars[i],
         r = racers[i];
       if (!c) continue;
-      r.motion.update(c, poses[i * 3], poses[i * 3 + 1], poses[i * 3 + 2], dt, clock, reduced);
+      r.motion.update(c, poses[i * 3], heights[i], poses[i * 3 + 1], poses[i * 3 + 2], dt, clock, reduced);
     }
     const hunter = motions[followed],
       own = game.cars[followed];
@@ -266,13 +269,16 @@ export function createCarsPart(context: PartContext): Part {
       }
 
       const grounded = m.visible && m.fall < 0;
-      shared.uCarPose.value[i].set(m.x, m.z, m.heading, grounded && !ghost ? 1 : 0);
+      // Higher above the floor, shadow and light grow weaker and the ring closes.
+      const near = 1 / (1 + m.lift * 0.45);
+      shared.uCarPose.value[i].set(m.x, m.z, m.heading, grounded && !ghost ? near : 0);
+      shared.uCarHeight.value[i] = m.y;
       const team = u.uTeam.value;
       const strength = c.hp <= 0 ? 0.18 : (1 + m.boost * 0.9) * (c.freeze > 0 ? 0.3 : 1);
-      shared.uCarGlow.value[i].set(team.r, team.g, team.b, grounded ? strength : 0);
+      shared.uCarGlow.value[i].set(team.r, team.g, team.b, grounded ? strength * near : 0);
 
-      rings.place.setXYZW(i, m.x, m.z, m.heading, grounded && !inside ? 1 : 0);
-      rings.look.setXYZW(i, u.uIdentity.value.w, i === followed ? 1 : 0, ghost ? 0.4 : i === followed ? 1 : 0.8, c.hp <= 0 ? 1 : 0);
+      rings.place.setXYZW(i, m.x, m.z, m.heading, grounded && !inside ? 0.45 + 0.55 * near : 0);
+      rings.look.setXYZW(i, u.uIdentity.value.w, i === followed ? 1 : 0, (ghost ? 0.4 : i === followed ? 1 : 0.8) * near, c.hp <= 0 ? 1 : 0);
       rings.tint.setXYZ(i, team.r, team.g, team.b);
 
       const k = m.model;
@@ -286,11 +292,12 @@ export function createCarsPart(context: PartContext): Part {
     // Signs: the marker above the followed car, and one lock-on over the best rear target.
     const calm = reduced ? 0 : 1;
     const marked = view === "chase" && hunter.fall < 0;
-    signs.place.setXYZW(0, hunter.x, 2.45 + Math.sin(clock * 3) * 0.1 * calm, hunter.z, 0.28);
+    signs.place.setXYZW(0, hunter.x, hunter.y + 2.45 + Math.sin(clock * 3) * 0.1 * calm, hunter.z, 0.28);
     signs.look.setXYZW(0, 0, marked ? 1 : 0, 0, 0);
     if (best >= 0 && !own.fallen && view !== "outro") {
       const b = motions[best];
-      signs.place.setXYZW(1, b.x - Math.sin(b.heading) * 1.8, 0.85, b.z + Math.cos(b.heading) * 1.8, 1.35);
+      tail.set(0, 0.85, 1.8).applyMatrix4(b.world);
+      signs.place.setXYZW(1, tail.x, tail.y, tail.z, 1.35);
       signs.look.setXYZW(1, 1, smooth(0.1, 1, bestAim), 0, 0);
     } else signs.look.setXYZW(1, 1, 0, 0, 0);
     signs.place.needsUpdate = signs.look.needsUpdate = true;

@@ -27,6 +27,20 @@
  *            spawn = the real start positions                                               (pack)
  *   off      out = the player has just crossed the outer edge, in = the edge of the pit
  *   winner   team number of the winner, for view=outro
+ * NEW STAGES (when USE_STAGES is on, or with stages=1)
+ *   stages   1 = place the cars on the stage of the arena, 0 = on the old round floor   (USE_STAGES)
+ *   floor    plain = a grey test floor of the stage instead of the arena part
+ *   spot     x,z,a = the player's place, a in degrees (0 looks to -Z, 90 to +X). Height comes from
+ *            the floor. Without it the player stands on the first start place. The layouts work
+ *            around it: edge and over go to the nearest edge, spawn uses all eight start places
+ *   lane     n or n,part = the player on route n, `part` (0 to 1) along it, heading along it
+ *   lift     metres above the floor. The player is in the air                                    (0)
+ *   ride     1 = the player drives ahead at `speed` and follows the floor, over ledges too
+ *            lane = the same, along the route
+ *   view     whole = a high oblique picture of the whole stage, without haze
+ *            with tilt (degrees above the horizon, 52), spin (degrees, 0) and zoom (1)
+ *   cam      x,y,z,tx,ty,tz[,fov] = a free camera from a place to a target, for close pictures
+ *   fallen   n = right after the n-th collapse. With collapse=warn or now: the one after that
  *   around   moves the player along the lane, degrees. 0 looks to the planet, 180 away from it   (0)
  *   speed    player speed in m/s                                                              (12)
  *   turn     -1..1, steady steering, so the car leans and the camera rolls                     (0)
@@ -37,10 +51,12 @@
  *   shield magnet freeze ghost             car ids with that effect active
  * TIME
  *   time     round time in seconds. It drives the collapse of crumble eclipse frost void      (5)
- *   collapse warn = 1 s before the first ring falls. now = the ring falls when `fire` happens
+ *   collapse warn = 1 s before the next part falls. now = it falls when `fire` happens
  *   intro    1 = arrive from the garage at round time 0, to see the opening camera move        (0)
  *   warm     seconds rendered before `fire`, so springs and fades settle                     (1.5)
  *   fire     event kinds, comma separated: hit bump block wreck fall power charge
+ *            on a stage also: land thud bounce pad. force = their speed in m/s                 (11)
+ *   dive     0 to 1 = the hit came out of a drop or down a hill
  *   power    which power the power event uses                                             (shield)
  *   who      the car that wreck, fall, power and charge happen to
  *   panel    where a hit lands: rear or side                                                 (rear)
@@ -64,11 +80,14 @@
  *   bench(n)         CPU ms for n frames: median and 95th percentile
  *   game, scene, three: {scene, renderer}             live objects to inspect
  */
-import { createGame, step as simulate } from "../src/game";
+import * as T from "three";
+import { createGame, floorState, getStage, heightAt, step as simulate } from "../src/game";
 import { createScene } from "../src/scene";
+import { USE_STAGES } from "../src/scene/contract";
 import type { Frame, View } from "../src/scene/contract";
 import { radii } from "../src/scene/radii";
 import type { Arena, Car, Game, GameEvent, Power } from "../src/sim/types";
+import { createRide, holdCamera, placer, plainFloor, wholeView } from "./stages";
 
 const params = new URLSearchParams(location.search);
 const text = (name: string, fallback: string) => params.get(name) ?? fallback;
@@ -121,8 +140,10 @@ const work = { draws: 0, triangles: 0, programs: 0 };
 // three.js announces its renderer and scene to this hook, so the app needs no debug door.
 type ThreeObject = {
   isScene?: boolean;
+  add(o: unknown): void;
+  fog: { density: number };
   isWebGLRenderer?: boolean;
-  children: { name: string; visible: boolean }[];
+  children: { name: string; visible: boolean; isCamera?: boolean }[];
 };
 const three: { scene?: ThreeObject; renderer?: ThreeObject } = {};
 const hook = new EventTarget();
@@ -146,7 +167,17 @@ for (const c of game.cars) c.magnet ??= 0;
 
 game.time = number("time", 5);
 if (params.has("winner")) game.winner = number("winner", 0);
-if (collapse) {
+const onStage = flag("stages", USE_STAGES);
+const stageOf = getStage(game.config.arena);
+if (onStage) {
+  const plan = stageOf.collapse,
+    done = number("fallen", 0);
+  if (plan && (done || collapse)) {
+    const at = (n: number) => plan.start + (n - 1) * plan.interval;
+    if (done) game.time = at(done) + number("time", 5);
+    if (collapse) game.time = at(done + 1) - (collapse === "now" ? 0.1 : 1);
+  }
+} else if (collapse) {
   // Find the moment the first ring falls by asking the simulation.
   game.time = 0;
   const start = radii(game).outer;
@@ -155,9 +186,49 @@ if (collapse) {
 }
 const fallTime = game.time + 0.1;
 
+/** Where the others stand in layout=pack: ahead, right, turn. */
+const PACK = [
+  [7, -4.6, 0.25],
+  [12, 4.2, -0.4],
+  [19, -7.5, 0.7],
+  [8.5, 2.4, 0.1],
+  [14, -2.2, 2.4],
+  [17, 8.4, -1.1],
+  [22, 0.8, 0.5],
+];
+function layoutOnStage(kind: string) {
+  const player = game.cars[0],
+    on = placer(game);
+  const [laneNumber, part = 0] = words("lane").map(Number);
+  const spot = words("spot").map(Number);
+  let home = params.has("lane") ? on.onLane(laneNumber, part) : { ...on.starts[0] };
+  if (spot.length > 1)
+    home = { x: spot[0], z: spot[1], a: ((spot[2] ?? 0) * Math.PI) / 180 };
+  if (params.has("off")) home = on.atEdge(home, 0.9, true);
+  else if (kind === "edge") home = on.atEdge(home, -3);
+  else if (kind === "over") {
+    home = on.atEdge(home, 0.9, true);
+    home.a += 0.5;
+  }
+  game.cars.forEach((c, i) => Object.assign(c, on.starts[i]));
+  Object.assign(player, { x: home.x, z: home.z, a: home.a });
+  const f = { x: Math.sin(player.a), z: -Math.cos(player.a) };
+  const place = (c: Car, ahead: number, right: number, turn: number) => {
+    const x = player.x + f.x * ahead - f.z * right,
+      z = player.z + f.z * ahead + f.x * right;
+    Object.assign(c, on.settle(x, z, player), { a: player.a + turn });
+  };
+  if (kind === "pack")
+    game.cars.slice(1).forEach((c, i) => place(c, PACK[i][0], PACK[i][1], PACK[i][2]));
+  if (kind === "duel") place(game.cars[4], 3.5, 0.3, 0.2);
+  for (const c of game.cars) c.y = heightAt(stageOf, c.x, c.z);
+  player.y += number("lift", 0);
+  player.air = number("lift", 0) > 0;
+}
 function layout(kind: string) {
   const { outer, inner } = radii(game);
   const player = game.cars[0];
+  if (onStage) return layoutOnStage(kind);
   const lane = kind === "edge" ? outer - 3 : (outer + inner) / 2 + 3;
   const along = number("around", 0) * (Math.PI / 180);
   const over = kind === "over";
@@ -175,17 +246,8 @@ function layout(kind: string) {
       a: player.a + turn,
     });
   if (kind === "pack") {
-    const spots = [
-      [7, -4.6, 0.25],
-      [12, 4.2, -0.4],
-      [19, -7.5, 0.7],
-      [8.5, 2.4, 0.1],
-      [14, -2.2, 2.4],
-      [17, 8.4, -1.1],
-      [22, 0.8, 0.5],
-    ];
     game.cars.slice(1).forEach((c, i) => {
-      place(c, spots[i][0], spots[i][1], spots[i][2]);
+      place(c, PACK[i][0], PACK[i][1], PACK[i][2]);
       // Stay on the ring floor of small arenas.
       const r = Math.hypot(c.x, c.z),
         safe = Math.min(outer - 2, Math.max(inner + 2, r));
@@ -202,7 +264,7 @@ function layout(kind: string) {
 }
 layout(text("layout", "pack"));
 
-if (params.has("off")) {
+if (params.has("off") && !onStage) {
   // The player has just crossed the outer edge, or the edge of the pit, straight outward.
   const p = game.cars[0],
     { outer, inner } = radii(game),
@@ -232,8 +294,63 @@ function dress(c: Car) {
 }
 game.cars.forEach(dress);
 
+const ride = createRide();
+/** Drives the player along, for views and effects that need the terrain to pass by. */
+function driveAlong(dt: number) {
+  const p = game.cars[0];
+  if (text("ride", "") === "lane") {
+    const lane = stageOf.lanes[Number(words("lane")[0] ?? 0) % stageOf.lanes.length];
+    let near = 0,
+      best = 1e9;
+    lane.forEach(([x, z], i) => {
+      const d = Math.hypot(x - p.x, z - p.z);
+      if (d < best) [best, near] = [d, i];
+    });
+    const [x, z] = lane[(near + 7) % lane.length],
+      want = Math.atan2(x - p.x, p.z - z) - p.a;
+    const off = Math.atan2(Math.sin(want), Math.cos(want));
+    p.a += Math.max(-2.05, Math.min(2.05, off * 3)) * dt;
+  }
+  p.x += Math.sin(p.a) * speed * dt;
+  p.z -= Math.cos(p.a) * speed * dt;
+  p.vx = Math.sin(p.a) * speed;
+  p.vz = -Math.cos(p.a) * speed;
+}
+
 const canvas = document.querySelector("canvas")!;
+const freeCamera = params.has("cam") || params.get("view") === "whole";
 const scene = createScene(canvas);
+if (freeCamera) {
+  const camera = three.scene!.children.find((o) => o.isCamera) as unknown as T.PerspectiveCamera;
+  const [x, y, z, tx, ty, tz, fov = 50] = words("cam").map(Number);
+  const deg = Math.PI / 180;
+  holdCamera(camera, () =>
+    params.has("cam")
+      ? { from: new T.Vector3(x, y, z), to: new T.Vector3(tx, ty, tz), fov }
+      : wholeView(
+          stageOf,
+          canvas.clientWidth / canvas.clientHeight,
+          number("tilt", 52) * deg,
+          number("spin", 0) * deg,
+          number("zoom", 1),
+        ),
+  );
+  if (!params.has("cam"))
+    Object.defineProperty(three.scene!.fog, "density", { get: () => 0, set: () => {} });
+}
+if (params.get("floor") === "plain") {
+  let shown = -1,
+    ground = plainFloor(game);
+  const refresh = () => {
+    const { fallen } = floorState(game);
+    if (fallen === shown) return;
+    shown = fallen;
+    ground.removeFromParent();
+    three.scene!.add((ground = plainFloor(game)));
+  };
+  refresh();
+  setInterval(refresh, 100);
+}
 const poses = new Float32Array(24);
 const heights = new Float32Array(8);
 let queue: GameEvent[] = [];
@@ -258,6 +375,11 @@ function render(dt: number) {
       p.vx = Math.sin(p.a) * speed;
       p.vz = -Math.cos(p.a) * speed;
     }
+    if (onStage && dt > 0) {
+      if (flag("ride", false)) driveAlong(dt);
+      // Without a drive, a lifted car stays in the air for the picture.
+      if (flag("ride", false) || turn || !number("lift", 0)) ride(stageOf, p, dt);
+    }
   }
   for (const c of game.cars) {
     poses.set([c.x, c.z, c.a], c.id * 3);
@@ -271,7 +393,7 @@ function render(dt: number) {
     game,
     poses,
     heights,
-    view: text("view", "chase") as View,
+    view: (freeCamera ? "chase" : text("view", "chase")) as View,
     focus: number("focus", 0),
     events,
     dt,
@@ -292,7 +414,7 @@ function fire(
     z = p.z - Math.cos(p.a) * ahead + Math.sin(p.a) * right;
   for (const kind of kinds.split(",").filter(Boolean) as GameEvent["kind"][]) {
     const contact = kind === "hit" || kind === "bump" || kind === "block";
-    const own = kind === "power" || kind === "charge";
+    const own = !["hit", "bump", "block", "wreck", "fall"].includes(kind);
     const id = params.has("who") ? number("who", 4) : own ? 0 : 4;
     const car = game.cars[id];
     const event: GameEvent = {
@@ -302,6 +424,8 @@ function fire(
       z: contact ? z : car.z,
     };
     if (contact) Object.assign(event, { sourceId: 0, speed: 14 });
+    else if (own && kind !== "power") Object.assign(event, { speed: number("force", 11) });
+    if (params.has("dive")) Object.assign(event, { dive: number("dive", 1) });
     if (kind === "hit") {
       const panel = text("panel", "rear");
       Object.assign(event, { damage: panel === "rear" ? 40 : 25, panel });
@@ -351,7 +475,10 @@ function setHidden(names: string[]) {
   }
 }
 const partNames = ["sky", "arena", "cars", "vfx"];
-const always = words("hide");
+const always = [
+  ...words("hide"),
+  ...(params.get("floor") === "plain" ? ["arena"] : []),
+];
 
 function parts() {
   const measure = (hidden: string[]) => {

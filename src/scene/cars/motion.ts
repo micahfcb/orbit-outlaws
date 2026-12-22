@@ -1,5 +1,6 @@
 import * as T from "three";
 import type { Car, GameEvent } from "../../sim/types";
+import { terrain } from "../terrain";
 import type { CarUniforms } from "./material";
 import { MODELS } from "./models";
 
@@ -62,6 +63,8 @@ export class CarMotion {
   visible = true;
   /** Seconds since the fall began, or -1. */
   fall = -1;
+  /** Metres between the wheels and the floor below them. */
+  lift = 0;
   boost = 0;
   heat = 1;
   shield = 0;
@@ -88,13 +91,20 @@ export class CarMotion {
   private dent = 0;
   private fresh = true;
   private fallVelocity = new T.Vector3();
+  /** The slope the car leans to, in metres per metre towards +x and +z. */
+  private riseX = 0;
+  private riseZ = 0;
+  private flying = false;
+  /** Highest point of the present flight. */
+  private top = 0;
 
   constructor(readonly uniforms: CarUniforms, public model: number) {}
 
   reset() {
     this.fresh = true;
     this.fall = -1;
-    this.y = 0;
+    this.lift = 0;
+    this.flying = false;
     for (const s of [this.roll, this.pitch, this.heave, this.squash]) s.reset();
     this.wear = this.wreck = this.frost = this.boost = this.shield = this.ice = this.magnet = 0;
     this.repair = -1;
@@ -137,7 +147,7 @@ export class CarMotion {
     }
   }
 
-  update(car: Car, x: number, z: number, a: number, dt: number, clock: number, reduced: boolean) {
+  update(car: Car, x: number, y: number, z: number, a: number, dt: number, clock: number, reduced: boolean) {
     const u = this.uniforms;
     if (car.fallen) this.tumble(car, dt);
     else {
@@ -148,15 +158,21 @@ export class CarMotion {
         this.lastSpeed = Math.hypot(car.vx, car.vz);
         this.yaw = 0;
         this.fresh = false;
+        this.flying = false;
+        this.lean(car, x, z, a, 1e3);
       }
       if (dt > 0) this.drive(car, a, dt, clock, reduced);
+      if (dt > 0) this.land(car, y, reduced);
+      this.lean(car, x, z, a, dt);
       this.x = x;
-      this.y = 0;
+      this.y = y;
       this.z = z;
+      this.lift = car.air ? Math.max(0, y - terrain.height(x, z)) : 0;
       this.heading = a;
       this.velocity.set(car.vx, car.vz);
-      quaternion.setFromAxisAngle(up, -a);
-      this.world.compose(offset.set(x, 0, z), quaternion, scale.set(1, 1, 1));
+      quaternion.setFromUnitVectors(up, axis.set(-this.riseX, 1, -this.riseZ).normalize());
+      quaternion.multiply(spin.setFromAxisAngle(up, -a));
+      this.world.compose(offset.set(x, y, z), quaternion, scale.set(1, 1, 1));
     }
     this.health(car, dt, clock, reduced);
 
@@ -174,6 +190,37 @@ export class CarMotion {
     this.bodyWorld.multiplyMatrices(this.world, u.uSway.value);
     u.uDebris.value.copy(inverse.copy(this.world).invert()).multiply(this.debris);
     u.uDrive.value.set(this.rolled % 1000, this.steer, this.whirl % TAU, u.uDrive.value.w);
+  }
+
+  /** Lays the car along the slope. In the air it keeps its attitude and the nose sinks a little. */
+  private lean(car: Car, x: number, z: number, a: number, dt: number) {
+    if (terrain.round) return;
+    const fx = Math.sin(a),
+      fz = -Math.cos(a);
+    if (car.air) {
+      // Turning in the air must not carry the old slope sideways, so only the nose moves.
+      const nose = this.riseX * fx + this.riseZ * fz,
+        change = (Math.max(-0.3, nose - 0.24) - nose) * (1 - Math.exp(-2.6 * dt));
+      this.riseX += fx * change;
+      this.riseZ += fz * change;
+      return;
+    }
+    const { along, across } = terrain.incline(x, z, a);
+    this.riseX = near(this.riseX, fx * along - fz * across, 13, dt);
+    this.riseZ = near(this.riseZ, fz * along + fx * across, 13, dt);
+  }
+
+  /** Touching down: the body sinks into its springs, more after a longer drop. */
+  private land(car: Car, y: number, reduced: boolean) {
+    if (car.air) this.top = this.flying ? Math.max(this.top, y) : Math.max(this.y, y);
+    else if (this.flying) {
+      const hard = clamp((this.top - y) / 3, 0, 1.3) * (reduced ? 0.4 : 1);
+      this.squash.speed += 3.6 * hard;
+      this.squashAxis = 0;
+      this.heave.speed -= 3 * hard;
+      this.pitch.speed -= 0.9 * hard;
+    }
+    this.flying = car.air;
   }
 
   private drive(car: Car, a: number, dt: number, clock: number, reduced: boolean) {
@@ -199,6 +246,8 @@ export class CarMotion {
       if (this.model === 3) lift += 0.07 + Math.sin(clock * 2.3 + this.model) * 0.05;
     }
     if (car.hp <= 0) lift -= 0.07;
+    // Nothing presses on the wheels in the air, so they hang.
+    if (car.air) lift += 0.13;
     const steps = Math.max(1, Math.ceil(dt * 90));
     for (let i = 0; i < steps; i++) {
       const h = dt / steps;
@@ -219,15 +268,17 @@ export class CarMotion {
       const speed = Math.hypot(vx, vz);
       if (speed < 3) {
         // Bumped off almost standing still: keep going away from the floor it left.
-        const r = Math.hypot(this.x, this.z) || 1,
-          out = r > 25 ? 3.5 : -3.5;
-        vx += (this.x / r) * out;
-        vz += (this.z / r) * out;
+        const out = terrain.toEdge(this.x, this.z),
+          // Already past the edge, the nearest edge lies behind.
+          way = terrain.edge(this.x, this.z) < 0 ? -3.5 : 3.5;
+        vx += out.x * way;
+        vz += out.z * way;
       }
       const limit = Math.min(1, 13 / (Math.hypot(vx, vz) || 1));
       this.fallVelocity.set(vx * limit, 3.4, vz * limit);
       if (this.fresh) {
         this.x = car.x;
+        this.y = car.y;
         this.z = car.z;
         this.heading = car.a;
         this.fresh = false;

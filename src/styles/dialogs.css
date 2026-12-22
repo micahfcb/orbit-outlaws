@@ -80,6 +80,19 @@ dialog::backdrop {
   background: #070921c9;
   border-radius: 10px;
 }
+/* The icons stand in their own column, so they never cover the shape. */
+.level-tile .stage-picture {
+  left: 42px;
+  width: calc(100% - 50px);
+}
+.stage-traits {
+  flex-direction: column;
+}
+.stage-traits .icon {
+  width: 32px;
+  height: 32px;
+  padding: 5px;
+}
 .level-here {
   position: absolute;
   top: 6px;
@@ -284,6 +297,18 @@ dialog::backdrop {
     grid-template-columns: 1fr 1fr;
   }
 }
+@media (max-height: 720px) {
+  .stage-traits {
+    top: 5px;
+    gap: 3px;
+  }
+  .stage-traits .icon {
+    width: 27px;
+    height: 27px;
+    padding: 4px;
+    border-radius: 8px;
+  }
+}
 @media (max-height: 430px) and (orientation: landscape) {
   .dialog-body {
     padding: 8px 12px 12px;
@@ -294,8 +319,18 @@ dialog::backdrop {
   .level-grid {
     gap: 8px;
   }
+  .dialog-levels .dialog-body header {
+    height: 48px;
+  }
+  .dialog-levels .dialog-body h2 {
+    font-size: 24px;
+  }
+  .dialog-levels .icon-btn {
+    width: 48px;
+    height: 48px;
+  }
   .level-tile {
-    height: calc((100dvh - 134px) / 3);
+    height: calc((100dvh - 122px) / 3);
     border-width: 3px;
     border-radius: 13px;
   }
@@ -303,6 +338,25 @@ dialog::backdrop {
     width: 27px;
     height: 27px;
     padding: 4px;
+  }
+  .stage-traits {
+    top: 2px;
+    left: 4px;
+    gap: 1px;
+  }
+  .stage-traits .icon {
+    width: 18px;
+    height: 18px;
+    padding: 1px;
+    border-radius: 6px;
+  }
+  .level-tile .stage-picture {
+    inset: 1px 6px 21px 26px;
+    width: calc(100% - 32px);
+    height: calc(100% - 22px);
+  }
+  .level-tile .level-foot {
+    height: 21px;
   }
   .level-here {
     width: 28px;

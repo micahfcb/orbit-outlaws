@@ -1,6 +1,7 @@
 import * as T from "three";
 import type { Arena, Game } from "../../sim/types";
 import { collapseInfo } from "../../game";
+import { USE_STAGES } from "../contract";
 import type { Part, PartContext, PartFrame, View } from "../contract";
 import { radii } from "../radii";
 import {
@@ -20,12 +21,13 @@ import { createLowFloor } from "./low";
 import { createLowSolidMaterial, createSolidMaterial } from "./solid";
 import { buildStructures, SECTORS } from "./structures";
 import { createSurfaceBaker } from "./surface";
+import { createStagePart } from "./stage";
 
 /**
  * The floor, its rims and walls, the pit, the scenery and the collapse.
  * Everything a round needs is built in sync(). During play only uniforms change.
  */
-export function createArenaPart(context: PartContext): Part {
+function createRoundPart(context: PartContext): Part {
   const { renderer } = context;
   const root = new T.Group();
   const uniforms = createArenaUniforms(context.shared);
@@ -300,3 +302,6 @@ export function createArenaPart(context: PartContext): Part {
     },
   };
 }
+
+/** The new stages, or the old round floor until the physics drives on the stages. */
+export const createArenaPart = USE_STAGES ? createStagePart : createRoundPart;

@@ -1,6 +1,7 @@
-import type { Game, GameEvent, Power } from "./sim/types.ts";
+import type { Car, Game, GameEvent, Power } from "./sim/types.ts";
 import type { Ending } from "./match/progress.ts";
 import type { MatchAudio, Screen } from "./match/match.ts";
+import type { TerrainKind } from "./match/terrain.ts";
 import { MusicClock, musicStep } from "./music.ts";
 import { bearing } from "./radar.ts";
 
@@ -17,6 +18,31 @@ const HERE: Place = { gain: 1, pan: 0 };
 /** Quiet, far sounds are dropped first when this many are already playing. */
 const BUSY = 34;
 const MUSIC_LEVEL = 0.42;
+/** Quieter than this, a sound of the floor is not worth a voice. */
+const NEAR = 0.12;
+
+/** How loud and on which side a place on the floor is heard from the followed car. */
+function placeOf(
+  px: number,
+  pz: number,
+  mine: boolean,
+  poses: Float32Array,
+  listener: number,
+): Place {
+  const x = poses[listener * 3],
+    z = poses[listener * 3 + 1],
+    d = Math.hypot(px - x, pz - z),
+    near = 1 / (1 + (d / 12) ** 2);
+  return {
+    gain: (mine ? 1 : near * 0.62) * (listener !== 0 ? 0.45 : 1),
+    pan:
+      d < 0.5
+        ? 0
+        : Math.sin(bearing(x, z, poses[listener * 3 + 2], px, pz)) *
+          Math.min(1, d / 9) *
+          0.75,
+  };
+}
 
 /**
  * Original synthesized sound. Everything runs into one limiter, so a pile-up never distorts.
@@ -372,22 +398,9 @@ export class AudioRig implements MatchAudio {
     listener: number,
   ) {
     if (!this.audible) return;
-    const o = listener * 3,
-      x = poses[o],
-      z = poses[o + 1],
-      a = poses[o + 2],
-      watching = listener !== 0;
     for (const e of events) {
       const mine = e.id === 0 || e.sourceId === 0,
-        d = Math.hypot(e.x - x, e.z - z),
-        near = 1 / (1 + (d / 12) ** 2);
-      const place: Place = {
-        gain: (mine ? 1 : near * 0.62) * (watching ? 0.45 : 1),
-        pan:
-          d < 0.5
-            ? 0
-            : Math.sin(bearing(x, z, a, e.x, e.z)) * Math.min(1, d / 9) * 0.75,
-      };
+        place = placeOf(e.x, e.z, mine, poses, listener);
       if (
         (e.kind === "wreck" || e.kind === "fall") &&
         e.id !== 0 &&
@@ -397,7 +410,14 @@ export class AudioRig implements MatchAudio {
       if (place.gain < 0.03) continue;
       if (e.kind === "bump")
         this.bump(Math.max(0.35, Math.min(1, (e.speed ?? 12) / 20)), place);
-      else if (e.kind === "block") this.block(place);
+      else if (e.kind === "bounce" || e.kind === "pad" || e.kind === "thud") {
+        // Only the followed car and cars close to it.
+        const near = placeOf(e.x, e.z, e.id === listener, poses, listener);
+        if (near.gain < NEAR) continue;
+        if (e.kind === "bounce") this.spring(near);
+        else if (e.kind === "pad") this.rush(near);
+        else this.thud(Math.min(1, 0.3 + (e.speed ?? 8) / 26), near);
+      } else if (e.kind === "block") this.block(place);
       else if (e.kind === "hit") this.hit(e, mine, place);
       else if (e.kind === "wreck") this.wreck(mine, place);
       else if (e.kind === "fall") this.fall(mine, place);
@@ -405,6 +425,71 @@ export class AudioRig implements MatchAudio {
       else if (e.kind === "charge" && e.id === 0)
         this.charge(game.cars[0].hp > 0);
     }
+  }
+  /** Drops. Only the followed car and cars close to it are heard. */
+  terrain(
+    kind: TerrainKind,
+    size: number,
+    car: Car,
+    poses: Float32Array,
+    listener: number,
+  ) {
+    if (!this.audible) return;
+    const own = car.id === listener,
+      place = placeOf(car.x, car.z, own, poses, listener);
+    if (place.gain < NEAR) return;
+    if (kind === "leap") {
+      this.hiss("bandpass", 700, 0.42, 0.34, {
+        to: 2300,
+        attack: 0.12,
+        q: 1.1,
+        place,
+      });
+      this.tone(330, 0.36, 0.1, { to: 560, attack: 0.08, place });
+    } else if (kind === "land") {
+      const force = Math.min(1, 0.35 + size * 0.2);
+      this.tone(130, 0.16 + force * 0.16, force, { to: 38, place });
+      this.hiss("lowpass", 1300, 0.16 + force * 0.1, force * 0.5, {
+        to: 220,
+        place,
+      });
+      // The springs settle.
+      this.tone(210, 0.1, force * 0.16, {
+        to: 150,
+        type: "triangle",
+        delay: 0.09,
+        place,
+      });
+    }
+  }
+  private spring(place: Place) {
+    for (let i = 0; i < 4; i++)
+      this.tone(230 + i * 46, 0.13, 0.34 / (1 + i * 0.6), {
+        to: 480 + i * 60,
+        type: "triangle",
+        delay: i * 0.085,
+        place,
+      });
+    this.tone(150, 0.14, 0.5, { to: 70, place });
+  }
+  private rush(place: Place) {
+    this.hiss("bandpass", 600, 0.5, 0.42, { to: 4200, attack: 0.03, place });
+    this.tone(280, 0.32, 0.16, { to: 840, type: "triangle", place });
+  }
+  /** Into a wall or a block: dull, so it never sounds like a hit on a rival. */
+  private thud(force: number, place: Place) {
+    this.tone(120, 0.18, 0.7 * force, { to: 46, place });
+    this.hiss("lowpass", 900, 0.12, 0.4 * force, { to: 240, place });
+  }
+  /** Joy after a drop. The bigger one is for a drop that ends in a ram. */
+  jump(smash: boolean) {
+    if (smash) this.duck(0.35, 0.6);
+    (smash ? [659, 880, 1109, 1319, 1760] : [784, 1175]).forEach((f, i) => {
+      const delay = (smash ? 0.1 : 0) + i * 0.07;
+      this.tone(f, smash ? 0.34 : 0.22, 0.18, { delay, type: "triangle" });
+      if (smash)
+        this.tone(f / 2, 0.26, 0.1, { delay, type: "sawtooth", cutoff: 2600 });
+    });
   }
   private bump(force: number, place: Place) {
     const pitch = 330 + Math.random() * 90;

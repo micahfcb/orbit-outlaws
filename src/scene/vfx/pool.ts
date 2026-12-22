@@ -1,16 +1,24 @@
 import * as T from "three";
 import { CAR_COUNT } from "../contract";
 import type { SharedUniforms } from "../contract";
+import { TERRAIN, terrain } from "../terrain";
 
 const NEVER = -1e4;
+
+/**
+ * Height that all effects of one story count from. Each story sets it first: the car, the contact
+ * or the floor at its place. Things that travel with a car (an anchor) count from that car instead.
+ */
+export const base = { y: 0 };
 
 /** Uniforms every effect shader can read. */
 export type VfxUniforms = {
   uTime: { value: number };
-  /** xy = x,z of each car this frame. Effects with an anchor travel with that car. */
+  /** x, z, heading and height of each car this frame. Effects with an anchor travel with that car. */
   uAnchor: { value: T.Vector4[] };
-  /** Outer and inner floor radius. Marks end where the floor ends. */
-  uFloor: { value: T.Vector2 };
+  /** Height and edge of the floor: things lie on it, bounce on it and end where it ends. */
+  uTerrain: { value: T.Texture };
+  uTerrainBox: { value: T.Vector4 };
   /** Brightness of light effects. Lower where no HDR buffer can hold them. */
   uGain: { value: number };
   /** 1 = light adds up as in the HDR buffer. Less = it covers, which keeps hues on the direct path. */
@@ -25,7 +33,7 @@ export function createVfxUniforms(shared: SharedUniforms): VfxUniforms {
     uAnchor: {
       value: Array.from({ length: CAR_COUNT }, () => new T.Vector4()),
     },
-    uFloor: { value: new T.Vector2(40, 0) },
+    ...terrain.uniforms,
     uGain: { value: 1 },
     uAdd: { value: 1 },
     uSun: shared.uSun,
@@ -35,6 +43,7 @@ export function createVfxUniforms(shared: SharedUniforms): VfxUniforms {
 
 /** Vertex helpers shared by all effect shaders. */
 export const VERTEX_HEAD = /* glsl */ `
+${TERRAIN}
 uniform float uTime;
 uniform float uAdd;
 /** How far hot cores turn white. Without HDR a white core eats the hue. */
@@ -43,7 +52,7 @@ uniform vec4 uAnchor[${CAR_COUNT}];
 vec3 anchored(float id) {
   if (id < 0.) return vec3(0.);
   vec4 a = uAnchor[int(id + .5)];
-  return vec3(a.x, 0., a.y);
+  return vec3(a.x, a.w, a.y);
 }
 void hide() { gl_Position = vec4(0., 0., -2., 1.); }
 float outQuad(float t) { return 1. - (1. - t) * (1. - t); }
@@ -71,6 +80,7 @@ float noise(vec2 p) {
  * with and without the HDR buffer. additive 1 adds light, 0 covers what is behind.
  */
 export const FRAGMENT_END = /* glsl */ `
+${TERRAIN}
 uniform float uGain;
 uniform float uAdd;
 #define HEAT (uAdd > .9 ? 1. : .35)
@@ -93,6 +103,8 @@ export function effectMaterial(options: {
   solid?: boolean;
   doubleSide?: boolean;
   depthTest?: boolean;
+  /** Lies on the floor: wins over it in the depth test. */
+  onFloor?: boolean;
 }) {
   return new T.ShaderMaterial({
     uniforms: options.uniforms,
@@ -101,6 +113,9 @@ export function effectMaterial(options: {
     transparent: !options.solid,
     depthWrite: !!options.solid,
     depthTest: options.depthTest ?? true,
+    polygonOffset: !!options.onFloor,
+    polygonOffsetFactor: -3,
+    polygonOffsetUnits: -3,
     side: options.doubleSide ? T.DoubleSide : T.FrontSide,
     blending: options.solid ? T.NoBlending : T.CustomBlending,
     blendSrc: T.OneFactor,

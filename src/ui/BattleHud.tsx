@@ -1,10 +1,12 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Power } from "../sim/types.ts";
 import { GHOST_SECONDS, MAGNET, SHIELD_SECONDS } from "../sim/rules.ts";
 import { GoalPicture, CarIcon, CarTop, Icon } from "./Icon.tsx";
 import { DriveButtons } from "./DriveButtons.tsx";
-import { Impacts } from "./Impacts.tsx";
-import { Radar } from "./Radar.tsx";
+import { Impacts, SideCar } from "./Impacts.tsx";
+import { Radar, radarMap } from "./Radar.tsx";
+import { floorState } from "../game.ts";
+import { USE_STAGES } from "../scene/contract.ts";
 import { Wheel } from "./Wheel.tsx";
 import {
   useFrame,
@@ -144,19 +146,36 @@ function Hints() {
       <div
         className="hint hint-crumble"
         role="status"
-        aria-label="The edge is falling. Drive to the middle."
+        aria-label="The floor is falling. Drive to the blue part."
       >
-        <svg viewBox="0 0 200 110" aria-hidden="true">
-          <ellipse className="crumble-gone" cx="100" cy="58" rx="94" ry="42" />
-          <ellipse className="crumble-safe" cx="100" cy="58" rx="58" ry="25" />
-          <path
-            className="crumble-go"
-            d="m22 50 24 8-24 8zm156 0-24 8 24 8zM92 12h16l-8 14zm0 92h16l-8-14z"
-          />
-          <CarTop className="team-us" x={100} y={58} size={0.62} />
-        </svg>
+        {USE_STAGES ? (
+          <FallingPart />
+        ) : (
+          <svg viewBox="0 0 200 110" aria-hidden="true">
+            <ellipse
+              className="crumble-gone"
+              cx="100"
+              cy="58"
+              rx="94"
+              ry="42"
+            />
+            <ellipse
+              className="crumble-safe"
+              cx="100"
+              cy="58"
+              rx="58"
+              ry="25"
+            />
+            <path
+              className="crumble-go"
+              d="m22 50 24 8-24 8zm156 0-24 8 24 8zM92 12h16l-8 14zm0 92h16l-8-14z"
+            />
+            <CarTop className="team-us" x={100} y={58} size={0.62} />
+          </svg>
+        )}
       </div>
     );
+  if (cue === "jump" || cue === "cover") return <StageHint cue={cue} />;
   if (cue !== "rear") return null;
   return (
     <div
@@ -181,6 +200,63 @@ function Hints() {
           d="m118 8 7 24 20-14-10 23 23 9-23 9 10 23-20-14-7 24-7-24-20 14 10-23-23-9 23-9-10-23 20 14z"
         />
       </svg>
+    </div>
+  );
+}
+
+/** The whole stage, with the part that falls next glowing red. */
+function FallingPart() {
+  const { match } = useServices(),
+    base = useRef<HTMLCanvasElement>(null),
+    red = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const game = match.round.current,
+      m = radarMap(game, floorState(game).fallen);
+    for (const [el, image] of [
+      [base.current, m.map],
+      [red.current, m.shaking],
+    ] as const) {
+      if (!el || !image) continue;
+      el.width = image.width;
+      el.height = image.height;
+      el.getContext("2d")!.drawImage(image, 0, 0);
+    }
+  }, [match]);
+  return (
+    <span className="falling-part">
+      <canvas ref={base} />
+      <canvas ref={red} />
+    </span>
+  );
+}
+/** Two one-time pictures about the stage: fly off a ledge, hide behind a block. */
+function StageHint({ cue }: { cue: "jump" | "cover" }) {
+  return (
+    <div
+      className="hint hint-stage"
+      role="status"
+      aria-label={
+        cue === "jump" ? "You can jump here" : "You can hide behind this"
+      }
+    >
+      {cue === "jump" ? (
+        <svg viewBox="0 0 240 100" aria-hidden="true">
+          <path className="leap-step" d="M8 52h96v40H8z" />
+          <path className="leap-step low" d="M104 84h128v8H104z" />
+          <path className="leap-arc" d="M96 34c34-26 74-14 92 34" />
+          <g className="hint-leap">
+            <SideCar x={40} y={32} />
+          </g>
+        </svg>
+      ) : (
+        <svg viewBox="0 0 240 100" aria-hidden="true">
+          <path className="cover-ray" d="M216 50H140" />
+          <path className="cover-block" d="M108 14h30v72h-30z" />
+          <path className="cover-top" d="M108 14h30v12h-30z" />
+          <CarTop className="team-us" x={62} y={50} turn={90} size={0.95} />
+          <CarTop className="team-them" x={204} y={50} turn={-90} size={0.95} />
+        </svg>
+      )}
     </div>
   );
 }

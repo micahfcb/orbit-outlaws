@@ -1,6 +1,6 @@
 import * as T from "three";
 import { CELL } from "./atlas";
-import { effectMaterial, Pool } from "./pool";
+import { base, effectMaterial, Pool } from "./pool";
 import type { VfxUniforms } from "./pool";
 
 const MODES = {
@@ -8,7 +8,7 @@ const MODES = {
   facing: 0,
   /** Stretches along its own path. */
   streak: 1,
-  /** Lies on the floor and ends at the floor's edge. */
+  /** Lies on the floor, follows its slopes and ends at its edge. Only for the finely cut decals. */
   flat: 2,
   /** Faces the camera, stands in front of the cars and pops. */
   pop: 3,
@@ -82,7 +82,8 @@ attribute vec4 a0, a1, a2, a3, a4, a5;
 uniform vec2 uFade;
 varying vec2 vUv;
 varying vec4 vColor;
-varying vec3 vMore; // additive, height above floor or 9, distance from the arena centre or 0
+varying vec3 vMore; // additive, height above floor or 9, 1 = lies on the floor
+varying vec3 vSpot;
 varying vec3 vHot;
 
 vec3 path(float age, float mode) {
@@ -101,13 +102,20 @@ void main() {
   float size = mix(a2.x, a2.y, outQuad(t));
   float fade = smoothstep(0., uFade.x, t) * (1. - smoothstep(uFade.y, 1., t));
   vec3 p = path(age, mode);
-  if (onFloor && streak && p.y < .06) p.y = .06 + (.06 - p.y) * .4;
+  // Sparks bounce where there is floor and fall on where there is none.
+  vec2 ground = onFloor ? terrain(p.xz) : vec2(0., 1.);
+  // Dust hugs the ground on its way.
+  if (onFloor && mode == 0. && a5.y < 0. && ground.y > 0.) p.y += clamp(ground.x - terrain(a0.xz).x, -4., 4.);
+  float low = ground.x + .06;
+  bool solid = onFloor && ground.y > 0.;
+  if (solid && streak && p.y < low) p.y = low + (low - p.y) * .4;
   vMore = vec3(a3.w, 9., 0.);
+  vSpot = vec3(0.);
   vec2 corner = position.xy;
 
   if (streak) {
     vec3 q = path(max(0., age - .075), mode);
-    if (onFloor && q.y < .06) q.y = .06 + (.06 - q.y) * .4;
+    if (solid && q.y < low) q.y = low + (low - q.y) * .4;
     vec4 head = viewMatrix * vec4(p, 1.), tail = viewMatrix * vec4(q, 1.);
     vec2 along = head.xy - tail.xy;
     float l = length(along);
@@ -127,8 +135,11 @@ void main() {
     float r = a2.z + a2.w * t, s = sin(r), c = cos(r);
     corner = mat2(c, s, -s, c) * corner * size;
     if (mode == 2.) {
+      float home = terrain(p.xz).x;
       p.xz += corner;
-      vMore.z = length(p.xz);
+      p.y = clamp(terrain(p.xz).x, home - 1.6, home + 1.6) + .05;
+      vMore.z = 1.;
+      vSpot = p;
       gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.);
     } else {
       vec4 v = viewMatrix * vec4(p, 1.);
@@ -141,7 +152,7 @@ void main() {
       gl_Position = projectionMatrix * v;
       if (onFloor) {
         // World height of this corner: camera right and up are rows of the view matrix.
-        vMore.y = p.y + viewMatrix[1][0] * corner.x + viewMatrix[1][1] * corner.y;
+        vMore.y = ground.y < 0. ? 9. : p.y - ground.x + viewMatrix[1][0] * corner.x + viewMatrix[1][1] * corner.y;
       }
       // Soft sprites never fill the lens.
       if (mode == 0.) fade *= smoothstep(1.5, 5., -v.z);
@@ -155,16 +166,20 @@ void main() {
 
 const FRAGMENT = /* glsl */ `
 uniform sampler2D uAtlas;
-uniform vec2 uFloor;
 uniform float uLit;
 varying vec2 vUv;
 varying vec4 vColor;
 varying vec3 vMore;
+varying vec3 vSpot;
 varying vec3 vHot;
 void main() {
   vec4 m = texture2D(uAtlas, vUv);
   float alpha = m.a * vColor.a;
-  if (vMore.z > 0.) alpha *= step(uFloor.y, vMore.z) * step(vMore.z, uFloor.x);
+  if (vMore.z > .5) {
+    // Ends at the edge, and at a ledge, where the floor is somewhere else than this picture.
+    vec2 ground = terrain(vSpot.xz);
+    alpha *= smoothstep(0., .08, ground.y) * smoothstep(.75, .45, abs(ground.x - vSpot.y));
+  }
   else alpha *= smoothstep(-.05, .7, vMore.y);
   if (alpha < .004) discard;
   vec3 ink = vec3(.012, .014, .05);
@@ -188,10 +203,15 @@ export class Sprites {
       /** Part of life spent fading in, and where fading out starts. */
       fade: [number, number];
       lit?: boolean;
+      /** Lies on the floor, cut finely enough to follow a hill. */
+      flat?: boolean;
     },
   ) {
     this.pool = new Pool({
-      shape: new T.PlaneGeometry(1, 1).deleteAttribute("normal"),
+      shape: (options.flat
+        ? new T.PlaneGeometry(1, 1, 9, 9)
+        : new T.PlaneGeometry(1, 1)
+      ).deleteAttribute("normal"),
       material: effectMaterial({
         vertex: VERTEX,
         fragment: FRAGMENT,
@@ -202,6 +222,7 @@ export class Sprites {
           uLit: { value: options.lit ? 1 : 0 },
         },
         doubleSide: true,
+        onFloor: options.flat,
       }),
       capacity: options.capacity,
       vectors: 6,
@@ -238,7 +259,7 @@ export class Sprites {
     const d = this.pool.data;
     let o = this.pool.next(born + life);
     d[o++] = x;
-    d[o++] = y;
+    d[o++] = options.anchor === undefined || options.anchor < 0 ? y + base.y : y;
     d[o++] = z;
     d[o++] = born;
     d[o++] = vx;

@@ -18,11 +18,11 @@ export function radarPosition(
   z: number,
   heading: number,
   scale: number,
+  out = { x: 0, y: 0 },
 ) {
-  return {
-    x: 80 + (x * Math.cos(heading) + z * Math.sin(heading)) * scale,
-    y: 80 + (-x * Math.sin(heading) + z * Math.cos(heading)) * scale,
-  };
+  out.x = 80 + (x * Math.cos(heading) + z * Math.sin(heading)) * scale;
+  out.y = 80 + (-x * Math.sin(heading) + z * Math.cos(heading)) * scale;
+  return out;
 }
 
 export function radarVisible(car: Car, focus: Car) {

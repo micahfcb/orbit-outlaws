@@ -79,3 +79,35 @@ export const polar = (
   x + Math.sin(degrees * DEG) * r,
   z - Math.cos(degrees * DEG) * r,
 ];
+
+/** The whole layout turned clockwise about the middle. */
+export function turned(degrees: number, l: Layout): Layout {
+  const cos = Math.cos(degrees * DEG),
+    sin = Math.sin(degrees * DEG);
+  const back =
+    (f: Height): Height =>
+    (x, z) =>
+      f(x * cos + z * sin, z * cos - x * sin);
+  const point = ([x, z]: Point): Point => [
+    x * cos - z * sin,
+    x * sin + z * cos,
+  ];
+  const place = <T extends Placed>(p: T): T => {
+    const [x, z] = point([p.x, p.z]);
+    return { ...p, x, z, a: p.a + degrees * DEG };
+  };
+  return {
+    ...l,
+    floor: back(l.floor),
+    ground: back(l.ground),
+    regions: l.regions?.map((r) => ({
+      shape: back(r.shape),
+      height: back(r.height),
+    })),
+    solids: l.solids?.map(place),
+    pads: l.pads?.map(place),
+    lanes: l.lanes.map((lane) => lane.map(point)),
+    starts: l.starts.map(place),
+    falls: l.falls?.map(back),
+  };
+}

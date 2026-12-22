@@ -1,6 +1,7 @@
 import * as T from "three";
 import { FLASH_COUNT } from "../contract";
 import type { SharedUniforms } from "../contract";
+import { base } from "./pool";
 
 type Flash = {
   x: number;
@@ -46,7 +47,7 @@ export function createLights(shared: SharedUniforms) {
       for (const other of flashes) if (other.level < f.level) f = other;
       if (f.level > strength) return;
       f.x = x;
-      f.y = y;
+      f.y = anchor < 0 ? y + base.y : y;
       f.z = z;
       f.radius = radius;
       f.r = color.r * strength;
@@ -66,7 +67,7 @@ export function createLights(shared: SharedUniforms) {
         const anchor = f.anchor >= 0 ? anchors[f.anchor] : null;
         shared.uFlashPos.value[i].set(
           f.x + (anchor ? anchor.x : 0),
-          f.y,
+          f.y + (anchor ? anchor.w : 0),
           f.z + (anchor ? anchor.y : 0),
           f.radius,
         );

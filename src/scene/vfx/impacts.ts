@@ -104,6 +104,8 @@ export function createImpacts(kit: Kit) {
         i % 3 ? { tint: attacker } : undefined,
       );
     }
+    const dive = e.dive ?? 0;
+    if (dive > 0.15) plunge(e, dive, w);
     chips(e, 4 * w, s);
     kit.rings.emit(e.x, 0.07, e.z, {
       from: 0.6, to: 3.1 * w, band: 0.8, life: 0.36, color: attacker, power: 1.3,
@@ -131,6 +133,8 @@ export function createImpacts(kit: Kit) {
         (n.x * c - n.z * sn) * v, 2 + Math.random() * 8, (n.z * c + n.x * sn) * v,
       );
     }
+    const dive = e.dive ?? 0;
+    if (dive > 0.15) plunge(e, dive, w);
     chips(e, 9 * w, s);
     for (let i = kit.some(6 * w); i > 0; i--) {
       const a = Math.random() * 6.28;
@@ -141,6 +145,20 @@ export function createImpacts(kit: Kit) {
     });
     kit.decals.emit(GLOW, e.x, 0.05, e.z, 0, 0, 0, { scale: 11 * w, tint: PALETTE.orange });
     kit.lights.flash(e.x, 1.2, e.z, PALETTE.gold, 2.8 * w, 11, 0.42);
+  }
+
+  /** The bonus for a ram out of a drop or down a hill: the same hit, but the floor feels it too. */
+  function plunge(e: GameEvent, dive: number, w: number) {
+    kit.sparks.emit(FLARE, e.x, 1.5, e.z, 0, 0, 0, { scale: (7 + 5 * dive) * w, tint: PALETTE.white, rot: 0.78 });
+    kit.sparks.emit(RAYS, e.x, 1.5, e.z, 0, 0, 0, { scale: (4 + 3 * dive) * w, rot: 0.3, delay: 0.07 });
+    kit.rings.emit(e.x, 0.07, e.z, {
+      from: 1.5, to: (6 + 5 * dive) * w, band: 2.2, life: 0.55, color: PALETTE.gold, power: 1.6, wall: 1.4 * dive, rough: true, delay: 0.05,
+    });
+    for (let i = kit.some(10 * dive * w), n = i; i > 0; i--) {
+      const a = (i / n) * 6.28;
+      kit.smoke.emit(DUST, e.x + Math.sin(a), 0.35, e.z + Math.cos(a), Math.sin(a) * 11, 0.6, Math.cos(a) * 11, { scale: 1.2 });
+    }
+    kit.lights.flash(e.x, 1.6, e.z, PALETTE.white, (2.2 + 1.6 * dive) * w, 14, 0.4);
   }
 
   /** Broken bits of bodywork in the victim's colour. */

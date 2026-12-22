@@ -1,5 +1,6 @@
 /** Bookkeeping the renderer and UI never need. Everything visible is on Game and Car. */
 import { createMind, type Mind } from "./bots.ts";
+import type { Ground } from "./ground.ts";
 import { createRandom } from "./maths.ts";
 import { CARS, CREDIT_SECONDS } from "./rules.ts";
 import type { Car, Game, GameEvent } from "./types.ts";
@@ -17,6 +18,24 @@ export type Hidden = {
   pulledAt: number;
   pullX: number;
   pullZ: number;
+  /** Speed upwards. */
+  vy: number;
+  /** Recent height, sinking slowly to the present one. Tells how far a car came down. */
+  high: number;
+  /** When it last leaned on something that stands still, since when, and which way it turns off. */
+  leanedAt: number;
+  leanSince: number;
+  /** When the present touch began. */
+  pinnedAt: number;
+  lean: number;
+  /** When a pad last drove it, and when a pad or a bumper last threw it. */
+  paddedAt: number;
+  carriedAt: number;
+  /** Where it will be, x and z in turns, and when that was worked out. */
+  future: Float32Array;
+  foreseenAt: number;
+  /** The curb's last look ahead: room, side, share of turbo, and when to look again. */
+  curb: { room: number; away: number; thrust: number; until: number };
   /** Side the guiding hand is turning to, 0 when it rests. */
   guide: number;
   /** When the wheel was last held. */
@@ -28,6 +47,7 @@ export type State = {
   /** When each touching pair met, at index lowId * 8 + highId. 0 = apart. */
   contacts: Float64Array;
   cars: Hidden[];
+  ground?: Ground;
   /** When the player last had a bump with a rival. */
   playerTouched: number;
   /** When a rival last hurt the player. */
@@ -54,6 +74,17 @@ export function attachState(game: Game, seed: number): State {
       pulledAt: -99,
       pullX: 0,
       pullZ: 0,
+      vy: 0,
+      high: 0,
+      leanedAt: -99,
+      leanSince: 0,
+      pinnedAt: 0,
+      lean: 0,
+      paddedAt: -99,
+      carriedAt: -99,
+      future: new Float32Array(48),
+      foreseenAt: -99,
+      curb: { room: 0, away: 1, thrust: 1, until: 0 },
       guide: 0,
       steeredAt: 0,
       mind: createMind(random),
@@ -75,7 +106,14 @@ export function emit(
   kind: GameEvent["kind"],
   extra?: Partial<GameEvent>,
 ) {
-  game.events.push({ kind, id: car.id, x: car.x, z: car.z, y: car.y, ...extra });
+  game.events.push({
+    kind,
+    id: car.id,
+    x: car.x,
+    z: car.z,
+    y: car.y,
+    ...extra,
+  });
 }
 
 export function creditShove(game: Game, victim: Car, by: Car) {

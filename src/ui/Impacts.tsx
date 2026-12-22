@@ -12,6 +12,21 @@ const WEDGE: Record<Struck, { size: number; ms: number }> = {
   bump: { size: 1, ms: 420 },
 };
 
+/** A toy car from the side, for pictures of drops. */
+export function SideCar({ x = 0, y = 0, turn = 0, rival = false }) {
+  return (
+    <g
+      className={`side-car ${rival ? "team-them" : "team-us"}`}
+      transform={`translate(${x} ${y}) rotate(${turn})`}
+    >
+      <path d="M-26 6q0-11 11-11h5q5-11 14-11 11 0 14 11l8 2q5 2 5 11v3h-57z" />
+      <path className="side-glass" d="M-6-6q4-6 10-6 7 0 9 6z" />
+      <circle cx="-14" cy="12" r="8" />
+      <circle cx="17" cy="12" r="8" />
+    </g>
+  );
+}
+
 /** Calm motion: appear, stay, leave. */
 const fade = (transform: string): Keyframe[] => [
   { transform, opacity: 0 },
@@ -33,7 +48,9 @@ export function Impacts() {
   const wedges = useRef<(HTMLDivElement | null)[]>([]),
     next = useRef(0),
     landed = useRef<HTMLDivElement>(null),
-    out = useRef<HTMLDivElement>(null);
+    out = useRef<HTMLDivElement>(null),
+    leap = useRef<HTMLDivElement>(null),
+    smash = useRef<HTMLDivElement>(null);
   const burst = (el: HTMLElement | null, ms: number, size: number, delay = 0) =>
     el?.animate(
       calm
@@ -93,6 +110,8 @@ export function Impacts() {
         s.how === "rear" ? 1 : 0.72,
       );
     }
+    if (s.kind === "jump")
+      burst(s.smash ? smash.current : leap.current, s.smash ? 1500 : 1050, 1);
     if (s.kind === "knockout") burst(out.current, 1300, 1, 260);
   });
   return (
@@ -134,6 +153,29 @@ export function Impacts() {
           />
         </svg>
         <Star on className="landed-star" />
+      </div>
+      <div className="leapt" ref={leap}>
+        <svg viewBox="0 0 170 110">
+          <path className="leap-step" d="M4 62h44v40H4z" />
+          <path className="leap-arc" d="M30 48C54 2 112 4 134 66" />
+          <SideCar x={86} y={26} />
+          <path
+            className="leap-pop"
+            d="M112 96l-12 6m50-6 12 6m-31-10v12M150 24v14m-7-7h14M20 14v12m-6-6h12"
+          />
+        </svg>
+      </div>
+      <div className="leapt smashed" ref={smash}>
+        <Icon name="burst" className="landed-burst" />
+        <svg viewBox="0 0 170 130">
+          <path className="leap-arc" d="M12 52C30 8 62 6 80 44" />
+          <SideCar x={76} y={52} turn={24} />
+          <SideCar x={106} y={100} turn={-8} rival />
+          <path
+            className="landed-spark"
+            d="m104 58 4 13 12-8-6 13 13 5-13 5 6 13-12-8-4 13-4-13-12 8 6-13-12-5 12-5-6-13 12 8z"
+          />
+        </svg>
       </div>
       <div className="knocked" ref={out}>
         <Icon name="burst" className="landed-burst" />

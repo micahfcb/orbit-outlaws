@@ -2,6 +2,8 @@ import * as T from "three";
 import type { GameEvent } from "../../sim/types";
 import { PALETTE } from "./kit";
 import type { Kit } from "./kit";
+import { terrain } from "../terrain";
+import { base } from "./pool";
 import { CELL, look } from "./sprites";
 import { STREAM } from "./streams";
 
@@ -18,12 +20,18 @@ const DROP = look({ cell: CELL.streak, mode: "streak", size: [0.6, 0.34], vary: 
 const TRAIL = look({ cell: CELL.streak, mode: "streak", size: [1, 0.3], vary: 0.4, life: [0.5, 0.85], power: 2.2 });
 const EDGE_DUST = look({ cell: [CELL.puffA, CELL.puffB], size: [0.7, 2.4], vary: 0.45, life: [0.6, 1.3], color: 0x8a84a6, fade: 0x4a4766, power: 0.55, additive: 0, alpha: 0.42, drag: 1.6, gravity: 2.4, spin: 0.1 });
 
+/** Most places kept of a part that falls. */
+const PLACES = 600;
+/** Width of the rings that fall from the old round floor. */
+const RING = 3.4;
+
 /** Wrecks, falls and the crumbling floor. */
 export function createDisasters(kit: Kit) {
   const color = new T.Color(),
     glow = new T.Color();
   const falls = Array.from({ length: 3 }, () => ({ x: 0, y: 0, z: 0, born: -1e4, color: 0 }));
-  let outer = 0;
+  /** Collapses seen so far, or -1 before the first frame of a round. */
+  let whole = -1;
 
   /** Flash, fireball, sparks, parts, smoke, scorch. Over in about 1.2 s and mostly above the car. */
   function wreck(e: GameEvent) {
@@ -85,6 +93,7 @@ export function createDisasters(kit: Kit) {
     const { game, poses, focus } = kit.frame;
     for (const c of game.cars) {
       if (c.hp > 0 || c.fallen) continue;
+      kit.fromCar(c.id);
       const own = c.id === focus,
         a = poses[c.id * 3 + 2],
         fx = Math.sin(a), fz = -Math.cos(a),
@@ -108,16 +117,17 @@ export function createDisasters(kit: Kit) {
 
   /** Sparks at the edge, a comet trail down, and a ring of light where it lands far below. */
   function fall(e: GameEvent) {
-    const { theme, game, info } = kit.frame,
+    const { theme, game } = kit.frame,
       car = game.cars[e.id],
-      r = Math.hypot(e.x, e.z) || 1,
-      inside = info.inner > 0 && r < info.inner + 2,
-      ox = (e.x / r) * (inside ? -1 : 1), oz = (e.z / r) * (inside ? -1 : 1),
+      inside = inPit(e.x, e.z),
+      // Unit vector over the edge. Past the edge, the nearest edge lies behind.
+      gap = terrain.edge(e.x, e.z),
+      way = terrain.toEdge(e.x, e.z),
+      ox = gap < 0 ? -way.x : way.x, oz = gap < 0 ? -way.z : way.z,
       w = kit.weight(e.id, e.sourceId, e.x, e.z);
     glow.setHex(inside ? theme.bright : theme.rim);
     kit.team(e.id, color);
-    const edge = inside ? info.inner : info.outer,
-      ex = (e.x / r) * edge, ez = (e.z / r) * edge;
+    const ex = e.x + ox * gap, ez = e.z + oz * gap;
     for (let i = kit.some(26 * w); i > 0; i--) {
       const s = (Math.random() - 0.5) * 3;
       kit.sparks.emit(SPARK, ex - oz * s, 0.1, ez + ox * s, ox * Math.random() * 5 - oz * s * 2, 2 + Math.random() * 6, oz * Math.random() * 5 + ox * s * 2);
@@ -143,8 +153,8 @@ export function createDisasters(kit: Kit) {
       kit.sparks.emit(TRAIL, e.x + vx * travel(t) + r() * 0.6, 0.8 + drop(t), e.z + vz * travel(t) + r() * 0.6, vx * k * 0.4 + r(), -11 * t * 0.4, vz * k * 0.4 + r(), { delay: t, tint: i % 3 ? color : glow });
     }
     const x = e.x + vx * travel(land), z = e.z + vz * travel(land), y = inside ? -3.3 : drop(land);
-    kit.rings.emit(x, y, z, { from: 1.5, to: 10, band: 3.2, life: 1.1, color: glow, power: 2.4, delay: land - 0.1 });
-    kit.rings.emit(x, y, z, { from: 0.5, to: 5, band: 1.4, life: 0.8, color: PALETTE.white, power: 1.3, delay: land + 0.12 });
+    kit.rings.emit(x, y, z, { from: 1.5, to: 10, band: 3.2, life: 1.1, color: glow, power: 2.4, delay: land - 0.1, free: true });
+    kit.rings.emit(x, y, z, { from: 0.5, to: 5, band: 1.4, life: 0.8, color: PALETTE.white, power: 1.3, delay: land + 0.12, free: true });
     for (let i = kit.some(22 * w); i > 0; i--) {
       const a = Math.random() * 6.28, v = 1 + Math.random() * 4;
       kit.sparks.emit(DROP, x, y, z, Math.sin(a) * v, 9 + Math.random() * 10, Math.cos(a) * v, { delay: land + Math.random() * 0.08, tint: glow });
@@ -154,7 +164,7 @@ export function createDisasters(kit: Kit) {
     for (const f of falls) if (f.born < slot.born) slot = f;
     slot.x = x;
     slot.z = z;
-    slot.y = y;
+    slot.y = base.y + y;
     slot.born = kit.clock + land;
     slot.color = inside ? theme.bright : theme.rim;
     kit.lights.flash(ex, 0.8, ez, color, 1.4 * w, 7, 0.4);
@@ -172,37 +182,115 @@ export function createDisasters(kit: Kit) {
     }
   }
 
-  /** Dust and embers where the outer ring has just broken away. */
-  function crumble(from: number, to: number) {
-    const { theme, focus } = kit.frame;
-    glow.setHex(theme.rim);
-    const count = kit.some(90),
-      own = kit.anchors[focus] ?? kit.anchors[0],
-      near = Math.atan2(own.x, own.y);
-    for (let i = 0; i < count; i++) {
-      // Two thirds along the stretch of rim nearest to the child, the rest anywhere.
-      const a = near + (Math.random() - 0.5) * (i % 3 ? 1.5 : 6.28),
-        r = to + Math.random() * (from - to), s = Math.sin(a), c = Math.cos(a), delay = Math.random() * 0.35;
-      // The arena part throws its own dust all around. This is the near, thick part of it.
-      if (i % 3 === 1)
-        kit.smoke.emit(EDGE_DUST, s * (to + 0.6), -0.3, c * (to + 0.6), s * 3 * Math.random(), 1 + 2.4 * Math.random(), c * 3 * Math.random(), { delay });
-      kit.sparks.emit(SPARK, s * to, 0.1, c * to, s * (1 + Math.random() * 6), 2 + Math.random() * 7, c * (1 + Math.random() * 6), { delay, tint: glow });
-      kit.sparks.emit(EMBER, s * r, 0, c * r, (Math.random() - 0.5) * 2, 3 + Math.random() * 3, (Math.random() - 0.5) * 2, { delay, tint: glow, life: 1.4 });
-    }
-    kit.rings.emit(0, 0.08, 0, { from: to - 0.2, to: to + 2.6, band: 1.4, life: 0.9, color: glow, power: 1.4, wall: 1.2, rough: true });
+  /** True when the floor ends towards the inside of the stage here, at a pit. */
+  function inPit(x: number, z: number) {
+    if (terrain.round) return Math.hypot(x, z) < 20;
+    let near = 1e9,
+      pit = false;
+    for (const { kind, points } of terrain.stage.outlines)
+      for (const [px, pz] of points) {
+        const d = (px - x) ** 2 + (pz - z) ** 2;
+        if (d < near) [near, pit] = [d, kind === "pit"];
+      }
+    return pit;
   }
 
-  /** Before a ring breaks, embers leak out of its cracks. */
+  /**
+   * The part of the floor that falls next: places on it, and the line where it breaks off with the
+   * direction towards the falling side. Filled when the warning starts, so the collapse itself is cheap.
+   */
+  const part = { key: "", area: new Float32Array(2 * PLACES), areas: 0, line: new Float32Array(4 * PLACES), lines: 0 };
+  function findPart(phase: number) {
+    const key = `${kit.frame.game.config.arena}/${phase}`;
+    if (key === part.key) return;
+    part.key = key;
+    part.areas = part.lines = 0;
+    if (terrain.round) {
+      // `phase` is the radius that stays.
+      for (let i = 0; i < 300; i++) {
+        const a = (i / 300) * 6.28319, s = Math.sin(a), c = Math.cos(a), r = phase + Math.random() * RING;
+        part.area.set([s * r, c * r], part.areas++ * 2);
+        part.line.set([s * phase, c * phase, s, c], part.lines++ * 4);
+      }
+      return;
+    }
+    const g = terrain.stage.grid;
+    let seenArea = 0,
+      seenLine = 0;
+    for (let i = g.nx * 2; i < g.phase.length - g.nx * 2; i++) {
+      if (g.phase[i] !== phase || g.edge[i] < 0.3) continue;
+      const x = g.x0 + (i % g.nx) * g.step, z = g.z0 + Math.floor(i / g.nx) * g.step;
+      // Keep a fair sample when there are more places than room.
+      const keep = (n: number) => (n < PLACES ? n : Math.floor(Math.random() * (n + 1)));
+      const k = keep(seenArea++);
+      if (k < PLACES) part.area.set([x, z], k * 2);
+      let nx = 0, nz = 0;
+      const stays = (j: number) => g.edge[j] > 0.3 && (g.phase[j] === 0 || g.phase[j] > phase);
+      if (stays(i + 1)) nx--;
+      if (stays(i - 1)) nx++;
+      if (stays(i + g.nx)) nz--;
+      if (stays(i - g.nx)) nz++;
+      if (!nx && !nz) continue;
+      const l = Math.hypot(nx, nz), m = keep(seenLine++);
+      if (m < PLACES) part.line.set([x, z, nx / l, nz / l], m * 4);
+    }
+    part.areas = Math.min(PLACES, seenArea);
+    part.lines = Math.min(PLACES, seenLine);
+  }
+  /** Index of a random place in a list. More tries prefer places near the child. */
+  function pick(list: Float32Array, stride: number, count: number, tries: number) {
+    const own = kit.anchors[kit.frame.focus] ?? kit.anchors[0];
+    let best = 0,
+      near = Infinity;
+    for (let i = 0; i < tries; i++) {
+      const k = Math.floor(Math.random() * count) * stride,
+        d = Math.hypot(list[k] - own.x, list[k + 1] - own.y);
+      if (d < near) [near, best] = [d, k];
+    }
+    return best;
+  }
+
+  /** Dust and embers where a part of the floor has just broken away. */
+  function crumble() {
+    if (!part.lines) return;
+    glow.setHex(kit.frame.theme.rim);
+    for (let i = 0, count = kit.some(90); i < count; i++) {
+      // Two thirds along the break nearest to the child, the rest anywhere.
+      const k = pick(part.line, 4, part.lines, i % 3 ? 5 : 1),
+        [x, z, s, c] = part.line.subarray(k, k + 4),
+        delay = Math.random() * 0.35;
+      kit.fromFloor(x, z);
+      // The arena part throws its own dust all around. This is the near, thick part of it.
+      if (i % 3 === 1)
+        kit.smoke.emit(EDGE_DUST, x + s * 0.6, -0.3, z + c * 0.6, s * 3 * Math.random(), 1 + 2.4 * Math.random(), c * 3 * Math.random(), { delay });
+      kit.sparks.emit(SPARK, x, 0.1, z, s * (1 + Math.random() * 6), 2 + Math.random() * 7, c * (1 + Math.random() * 6), { delay, tint: glow });
+      const m = pick(part.area, 2, part.areas, i % 3 ? 4 : 1);
+      kit.fromFloor(part.area[m], part.area[m + 1]);
+      kit.sparks.emit(EMBER, part.area[m], 0, part.area[m + 1], (Math.random() - 0.5) * 2, 3 + Math.random() * 3, (Math.random() - 0.5) * 2, { delay, tint: glow, life: 1.4 });
+    }
+    if (terrain.round) {
+      const to = Math.hypot(part.line[0], part.line[1]);
+      kit.rings.emit(0, 0.08, 0, { from: to - 0.2, to: to + 2.6, band: 1.4, life: 0.9, color: glow, power: 1.4, wall: 1.2, rough: true });
+      return;
+    }
+    // Waves run in over the floor from a few places of the break.
+    for (let i = 0; i < 5; i++) {
+      const k = pick(part.line, 4, part.lines, 5 - i);
+      kit.rings.emit(part.line[k], 0.07, part.line[k + 1], { from: 0.5, to: 7, band: 2, life: 0.7, color: glow, power: 1.3, wall: 0.9, rough: true, delay: i * 0.06 });
+    }
+  }
+
+  /** Before a part breaks, embers leak out of its cracks. */
   function creak() {
-    const { info, theme, focus } = kit.frame;
-    if (!info.warning) return;
-    glow.setHex(theme.rim);
-    const own = kit.anchors[focus] ?? kit.anchors[0],
-      near = Math.atan2(own.x, own.y);
+    if (!terrain.warning) return;
+    findPart(terrain.warning);
+    if (!part.areas) return;
+    glow.setHex(kit.frame.theme.rim);
     for (let i = kit.often(34); i > 0; i--) {
-      const a = near + (Math.random() + Math.random() - 1) * 1.2,
-        r = info.warning + Math.random() * (info.outer - info.warning);
-      kit.sparks.emit(EMBER, Math.sin(a) * r, 0.05, Math.cos(a) * r, (Math.random() - 0.5) * 0.8, 1 + Math.random() * 2.4, (Math.random() - 0.5) * 0.8, { tint: glow });
+      const k = pick(part.area, 2, part.areas, 4),
+        x = part.area[k] + Math.random() - 0.5, z = part.area[k + 1] + Math.random() - 0.5;
+      kit.fromFloor(x, z);
+      kit.sparks.emit(EMBER, x, 0.05, z, (Math.random() - 0.5) * 0.8, 1 + Math.random() * 2.4, (Math.random() - 0.5) * 0.8, { tint: glow });
     }
   }
 
@@ -210,15 +298,17 @@ export function createDisasters(kit: Kit) {
     wreck,
     fall,
     update() {
-      const now = kit.frame.info.outer;
-      if (outer && now < outer - 0.1) crumble(outer, now);
-      outer = now;
+      if (whole >= 0 && terrain.fallen > whole) {
+        if (!terrain.round) findPart(terrain.fallen);
+        crumble();
+      }
+      whole = terrain.fallen;
       creak();
       smoulder();
       pillars();
     },
     clear() {
-      outer = 0;
+      whole = -1;
       for (const f of falls) f.born = -1e4;
     },
   };

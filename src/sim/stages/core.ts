@@ -1,11 +1,19 @@
-/** Star Core: three islands and three bridges round the burning core. */
+/** Star Core: a clover of three islands and three bridges round the burning core. */
 import type { Point } from "../stage.ts";
 import { deck, hill, sum, type Region } from "./height.ts";
-import { bumper, polar, round, start, twice, type Layout } from "./layout.ts";
+import {
+  bumper,
+  polar,
+  round,
+  start,
+  turned,
+  twice,
+  type Layout,
+} from "./layout.ts";
 import { both, box, disc, melt, road } from "./shape.ts";
 
 const ISLANDS = [0, 120, 240];
-const OUT = 45,
+const OUT = 46.5,
   R = 30;
 const home = ISLANDS.map((h) => polar(h, OUT));
 const ground = sum(hill(...home[0], 2.6, 24));
@@ -29,12 +37,12 @@ function terrace(h: number): Region[] {
     })),
   );
 }
-export const core: Layout = {
+export const core = turned(26, {
   arena: "core",
   floor: melt(
-    10,
+    6,
     ...home.map((p) => disc(...p, R)),
-    ...home.map((p, i) => road([p, home[(i + 1) % 3]], 10)),
+    ...home.map((p, i) => road([p, home[(i + 1) % 3]], 9)),
   ),
   ground,
   regions: [...terrace(120), ...terrace(240)],
@@ -73,4 +81,4 @@ export const core: Layout = {
     start(...polar(-110, 32), ...polar(-60, 24)),
     start(...polar(-140, 34), ...polar(180, 23)),
   ]),
-};
+});

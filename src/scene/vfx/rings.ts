@@ -1,5 +1,5 @@
 import * as T from "three";
-import { effectMaterial, NOISE, Pool } from "./pool";
+import { base, effectMaterial, NOISE, Pool } from "./pool";
 import type { VfxUniforms } from "./pool";
 
 const SEGMENTS = 56;
@@ -26,30 +26,40 @@ const VERTEX = /* glsl */ `
 attribute vec4 a0, a1, a2, a3, a4;
 varying vec4 vColor;
 varying vec4 vRing; // angle, across, part, life
-varying vec3 vMore; // additive, distance from the arena centre or 0, style
+varying vec3 vMore; // additive, 1 = lies on the floor, style
+varying vec2 vSpot;
 void main() {
   float age = uTime - a0.w, t = age / a1.w;
   if (t < 0. || t >= 1. || (position.z > .5 && a3.w <= 0.)) { hide(); return; }
-  float grow = a4.w > .5 ? t : outCubic(t);
+  bool steady = mod(a4.w, 2.) > .5, lies = a4.w < 1.5;
+  float grow = steady ? t : outCubic(t);
   float front = mix(a1.x, a1.y, grow), band = a1.z * (1. - t * .55);
   float r = position.z > .5 ? front : max(0., front - band * (1. - position.y));
   vec3 n = normalize(a3.xyz);
   vec3 u = normalize(abs(n.y) > .9 ? vec3(1., 0., 0.) : cross(n, vec3(0., 1., 0.)));
   vec3 w = cross(n, u);
   vec3 p = a0.xyz + anchored(a4.y) + (u * cos(position.x) + w * sin(position.x)) * r;
+  // It rolls over hills and down ledges. A small one near a ledge keeps to its own level.
+  if (lies) {
+    float home = terrain(a0.xz + anchored(a4.y).xz).x, reach = max(1.2, a1.y * .22);
+    if (a1.y > 7.) reach = 99.;
+    p.y = clamp(terrain(p.xz).x, home - reach, home + reach) + .07;
+    n = vec3(0., 1., 0.);
+  }
+  vSpot = p.xz;
   if (position.z > .5) p += n * position.y * a3.w * sin(min(1., t * 1.3 + .12) * 3.1416);
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.);
   vColor = vec4(a2.rgb, a2.a * (1. - t * t));
   vRing = vec4(position.x, position.y, position.z, t);
-  vMore = vec3(a4.z, abs(n.y) > .9 && a0.y > -1. ? length(p.xz) : 0., a4.x);
+  vMore = vec3(a4.z, lies ? 1. : 0., a4.x);
 }`;
 
 const FRAGMENT = /* glsl */ `
 uniform float uTime;
-uniform vec2 uFloor;
 varying vec4 vColor;
 varying vec4 vRing;
 varying vec3 vMore;
+varying vec2 vSpot;
 ${NOISE}
 void main() {
   float x = vRing.y, a, hot;
@@ -67,7 +77,7 @@ void main() {
     hot = line * line * .45;
   }
   // Waves run a little past the floor's edge, then thin out.
-  if (vMore.y > 0.) a *= mix(1., .15, smoothstep(uFloor.x, uFloor.x + 1.5, vMore.y) + smoothstep(uFloor.y, uFloor.y - 1.5, vMore.y));
+  if (vMore.y > .5) a *= mix(1., .15, smoothstep(0., -1.5, terrain(vSpot).y));
   float peak = max(vColor.r, max(vColor.g, vColor.b));
   finish(mix(vColor.rgb, vec3(peak * 1.15), hot * HEAT), a * vColor.a, vMore.x);
 }`;
@@ -89,6 +99,8 @@ export type RingOptions = {
   steady?: boolean;
   additive?: number;
   /** Direction the ring faces. Default up. */
+  /** Hangs level at its own height. Default: lies on the floor and follows it. */
+  free?: boolean;
   nx?: number;
   nz?: number;
   anchor?: number;
@@ -107,6 +119,7 @@ export class Rings {
         fragment: FRAGMENT,
         uniforms: { ...uniforms },
         doubleSide: true,
+        onFloor: true,
       }),
       capacity: 28,
       vectors: 5,
@@ -122,11 +135,11 @@ export class Rings {
     const upright = r.nx !== undefined || r.nz !== undefined;
     this.pool.data.set(
       [
-        x, y, z, born,
+        x, r.anchor === undefined ? y + base.y : y, z, born,
         r.from, r.to, r.band, r.life,
         r.color.r * power, r.color.g * power, r.color.b * power, r.alpha ?? 1,
         r.nx ?? 0, upright ? 0 : 1, r.nz ?? 0, r.wall ?? 0,
-        r.rough ? 1 : 0, r.anchor ?? -1, r.additive ?? 1, r.steady ? 1 : 0,
+        r.rough ? 1 : 0, r.anchor ?? -1, r.additive ?? 1, (r.steady ? 1 : 0) + (r.free || upright ? 2 : 0),
       ],
       this.pool.next(born + r.life),
     );

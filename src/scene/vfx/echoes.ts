@@ -1,6 +1,6 @@
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { effectMaterial, Pool } from "./pool";
+import { base, effectMaterial, Pool } from "./pool";
 import type { VfxUniforms } from "./pool";
 
 /** A rounded toy-racer outline. Smooth normals let only its soft rim light up. */
@@ -82,7 +82,7 @@ export class Echoes {
     const born = this.clock + delay;
     this.pool.data.set(
       [
-        x, y, z, born,
+        x, y + base.y, z, born,
         heading, life, grow, 0,
         color.r * power, color.g * power, color.b * power, alpha,
       ],

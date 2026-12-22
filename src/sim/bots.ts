@@ -3,24 +3,29 @@
  * to a point until it looks again. Skill changes how often it looks, how well it aims and
  * which plans it knows. It never changes speed, damage or powers.
  */
-import {
-  arenaInfo,
-  edgeRisk,
-  steerTo,
-  type ArenaInfo,
-  type Floor,
-} from "./arena.ts";
 import { rammedPanel } from "./collide.ts";
+import { groundOf, towardRoom, type Ground } from "./ground.ts";
 import { curbStrength } from "./guide.ts";
 import { clamp, facing, headingTo, lerp, wrap } from "./maths.ts";
+import { knotX, knotZ, roadLength, route } from "./nav.ts";
+import {
+  BEAT,
+  BEATS,
+  edgeRisk,
+  foresee,
+  openWay,
+  steerTo,
+  wayOff,
+} from "./pilot.ts";
 import { freezeTarget } from "./powers.ts";
 import { challengeOf, CHARGE_SECONDS, SPEED, TURN } from "./rules.ts";
+import { blend } from "./stages/build.ts";
 import { stateOf } from "./state.ts";
 import type { Car, Game, Input } from "./types.ts";
 
 /**
  * lap: the opening. meet: the first hello, across the player's nose. hunt: straight for the
- * place where the rival will be. flank: wide round its armoured nose. roam: along the ring.
+ * place where the rival will be. flank: wide round its armoured nose. roam: to some place.
  * peel: away after a bump. break: out of an endless chase. tease: just ahead of the player,
  * tail first.
  */
@@ -46,8 +51,13 @@ export type Mind = {
   chaseFrom: number;
   target: number;
   targetUntil: number;
-  /** The point it steers to. */
+  /** The point it steers to, and whether that is what it is after or a stop on the way. */
   goal: { x: number; z: number };
+  straight: boolean;
+  /** Where a roaming car is going, or null before it has picked a place. */
+  trip: { x: number; z: number } | null;
+  /** When it last made good speed. */
+  movedAt: number;
   /** Current aiming mistake in radians. */
   slip: number;
   slipUntil: number;
@@ -76,6 +86,9 @@ export function createMind(random: () => number): Mind {
     target: -1,
     targetUntil: 0,
     goal: { x: 0, z: 0 },
+    straight: true,
+    trip: null,
+    movedAt: 0,
     slip: 0,
     slipUntil: 0,
     side: random() < 0.5 ? 1 : -1,
@@ -88,11 +101,12 @@ export function createMind(random: () => number): Mind {
   };
 }
 
-/** Seconds of clear road at the start, and until the first rival comes to say hello. */
+/** Seconds of clear road at the start. */
 const LAP = 2.2;
-const HELLO = 1;
+/** The first rival comes to say hello about now, not sooner. */
+const HELLO = 4.5;
 /** The first friendly meeting should have happened by now. */
-const MEETING = 13;
+const MEETING = 16;
 
 const drive: Input = { steer: 0, turbo: false, tap: false, power: false };
 const distance = (a: Car, b: Car) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -129,7 +143,7 @@ export function driveBot(game: Game, c: Car, mind: Mind): Input {
     urgency(game) * (mind.target === 0 ? 0.6 + 0.4 * finale(game) : 1);
   const bold = Math.max(skill, late, weary(game));
   const now = game.time;
-  const info = arenaInfo(game);
+  const ground = groundOf(game);
   if (mind.bumped) {
     mind.bumped = false;
     mind.plan = "peel";
@@ -137,6 +151,15 @@ export function driveBot(game: Game, c: Car, mind: Mind): Input {
     mind.lookAt = now;
     mind.chaseFrom = now;
     mind.side = random() < 0.5 ? 1 : -1;
+  }
+  // Whoever is stuck drives off to somewhere else.
+  if (c.freeze > 0 || c.hp <= 0 || Math.abs(c.vx) + Math.abs(c.vz) > 5)
+    mind.movedAt = now;
+  else if (now - mind.movedAt > 0.8) {
+    mind.plan = "break";
+    mind.planUntil = now + 2;
+    mind.movedAt = mind.lookAt = now;
+    mind.trip = null;
   }
   if (now >= mind.lookAt) {
     mind.lookAt = now + lerp(0.35, 0.12, bold) * (0.8 + random() * 0.4);
@@ -146,16 +169,21 @@ export function driveBot(game: Game, c: Car, mind: Mind): Input {
     }
     chooseTarget(game, c, mind, skill, random);
     choosePlan(game, c, mind, skill, bold, random);
-    aim(game, c, mind, info, Math.max(skill, weary(game)));
+    // A greeter keeps its eyes on the player.
+    if (mind.plan === "meet") mind.lookAt = now + 0.1;
+    aim(game, c, mind, ground, Math.max(skill, weary(game)), random);
     mind.boost = wantsTurbo(game, c, mind, bold, random);
   }
   if (now >= mind.checkAt) {
     mind.checkAt = now + 0.1;
-    watchEdges(game, c, mind, info, skill);
+    watchEdges(game, c, mind, ground, skill);
   }
-  drive.steer = mind.rescue ?? steerTo(c, mind.goal.x, mind.goal.z);
+  const out = skill > -0.1 ? wayOff(c, ground) : null;
+  drive.steer = out
+    ? steerTo(c, out.x, out.z)
+    : (mind.rescue ?? steerTo(c, mind.goal.x, mind.goal.z));
   drive.turbo = mind.boost && c.fuel > 0;
-  drive.power = wantsPower(game, c, mind, info, bold, random);
+  drive.power = wantsPower(game, c, mind, ground, bold, random);
   return drive;
 }
 
@@ -178,7 +206,8 @@ function playerCap(game: Game) {
   // A new driver gets one hello first and peace until the first charge.
   if (breather(game) || (game.time < CHARGE_SECONDS && challenge < 0.75))
     return 0;
-  if (gentleness(game) === 1 && weary(game) < 1) return 1;
+  if (weary(game) === 1) return 4;
+  if (gentleness(game) === 1) return 1;
   return (challenge < 0.75 ? 1 : 2) + Math.round(finale(game) * 2);
 }
 
@@ -216,6 +245,7 @@ function chooseTarget(
     )
   )
     return;
+  const { nav } = groundOf(game).next;
   let best = -1,
     bestScore = Infinity;
   for (const e of game.cars) {
@@ -223,7 +253,7 @@ function chooseTarget(
     const hunters = huntersOf(game, e.id, c);
     const tail = facing(e.a, e.x - c.x, e.z - c.z);
     let score =
-      distance(c, e) +
+      roadLength(nav, c.x, c.z, e.x, e.z) +
       hunters * 7 -
       // Open tails invite, armoured noses put off.
       tail * lerp(8, 16, skill) +
@@ -250,8 +280,8 @@ function chooseTarget(
 }
 
 /** Seconds until a car can be with another one. Turning round costs time as well. */
-function arrival(c: Car, target: Car): number {
-  const time = meetingTime(c, target);
+function arrival(game: Game, c: Car, target: Car): number {
+  const time = meetingTime(game, c, target);
   const turn = Math.abs(wrap(headingTo(seen.x - c.x, seen.z - c.z) - c.a));
   return time + turn / TURN.normal;
 }
@@ -264,17 +294,22 @@ function greets(game: Game, c: Car): boolean {
   const player = game.cars[0];
   if (c.team === player.team || !works(player)) return false;
   if (stateOf(game).playerTouched > 0) return false;
-  const mine = arrival(c, player);
+  const { cars } = stateOf(game);
+  const greeting = (e: Car) => cars[e.id].mind.plan === "meet";
+  const mine = arrival(game, c, player);
+  // Nobody sets off too early. Whoever is on its way stays on its way.
+  if (!greeting(c) && game.time + mine < HELLO) return false;
   let sooner = 0;
   for (const e of game.cars)
     if (
       e.id !== c.id &&
       e.team !== player.team &&
       works(e) &&
-      arrival(e, player) < mine
+      arrival(game, e, player) - (greeting(e) ? 1.5 : 0) <
+        mine - (greeting(c) ? 1.5 : 0)
     )
       sooner++;
-  return sooner < (gentleness(game) === 1 ? 1 : 2);
+  return sooner < 2;
 }
 
 /** 1 just after the player hurt a rival, fading to 0 within half a minute. */
@@ -296,9 +331,10 @@ function runChance(
 ): number {
   const weaker = c.hp < target.hp || (c.hp === target.hp && c.id < target.id);
   if (target.id !== 0) return weaker ? urgency(game) * (duel ? 0.95 : 0.3) : 0;
-  if (!duel) return weaker ? urgency(game) * 0.6 * playerAims(game) : 0;
+  const brave = 1 - weary(game);
+  if (!duel) return weaker ? urgency(game) * 0.6 * playerAims(game) * brave : 0;
   const ran = mind.plan === "roam" || mind.plan === "tease";
-  return ran ? 0.3 : lerp(0.95, 0.65, skill);
+  return (ran ? 0.3 : lerp(0.95, 0.65, skill)) * lerp(0.4, 1, brave);
 }
 
 function choosePlan(
@@ -311,7 +347,7 @@ function choosePlan(
 ) {
   const now = game.time;
   if (now < LAP + mind.phase * 1.5) {
-    if (now > HELLO && greets(game, c)) mind.plan = "meet";
+    if (greets(game, c)) mind.plan = "meet";
     return;
   }
   if (mind.plan === "peel" && now < mind.planUntil) return;
@@ -357,7 +393,11 @@ function choosePlan(
     return;
   }
   // Gentle rivals show the player their tail now and then: that is where it hurts most.
-  if (target.id === 0 && !duel && random() < 0.35 - skill) {
+  if (
+    target.id === 0 &&
+    !duel &&
+    random() < (0.35 - skill) * (1 - weary(game))
+  ) {
     mind.plan = "tease";
     mind.planUntil = now + 2.5 + random() * 2;
     return;
@@ -381,6 +421,7 @@ function givesWay(game: Game, c: Car): boolean {
   const player = game.cars[0];
   return (
     (breather(game) ||
+      game.time < HELLO - 1 ||
       (game.time < CHARGE_SECONDS && challengeOf(game.config) < 0.75)) &&
     c.team !== player.team &&
     works(player) &&
@@ -390,53 +431,86 @@ function givesWay(game: Game, c: Car): boolean {
 }
 
 const seen = { x: 0, z: 0 };
-/** Where a car will be soon, given that everybody drives rounds. Lets a chaser cut the corner. */
-function foresee(e: Car, seconds: number) {
-  const r = Math.max(1, Math.hypot(e.x, e.z));
-  const out = clamp(
-    r + ((e.x * e.vx + e.z * e.vz) / r) * seconds,
-    r - 9,
-    r + 9,
-  );
-  const turn = ((e.x * e.vz - e.z * e.vx) / Math.max(100, r * r)) * seconds;
-  const sin = Math.sin(turn),
-    cos = Math.cos(turn);
-  seen.x = ((e.x * cos - e.z * sin) / r) * out;
-  seen.z = ((e.x * sin + e.z * cos) / r) * out;
+/** Where a car will be soon, given that everybody follows the open road. */
+function after(game: Game, e: Car, seconds: number) {
+  const future = foresee(game, e, groundOf(game));
+  const t = clamp(seconds / BEAT, 0, BEATS),
+    k = Math.min(BEATS - 1, Math.floor(t)),
+    part = t - k;
+  const ax = k ? future[k * 2 - 2] : e.x,
+    az = k ? future[k * 2 - 1] : e.z;
+  seen.x = ax + (future[k * 2] - ax) * part;
+  seen.z = az + (future[k * 2 + 1] - az) * part;
   return seen;
 }
 
 /** Seconds until a car can meet another one, if both keep going. The place is left in `seen`. */
-function meetingTime(c: Car, target: Car): number {
-  let time = 0.15;
+function meetingTime(game: Game, c: Car, target: Car): number {
+  const { nav } = groundOf(game).next;
+  // A pit or a wall in between makes every road longer.
+  const detour =
+    roadLength(nav, c.x, c.z, target.x, target.z) /
+    Math.max(1, distance(c, target));
+  let time = 0.25;
   for (; time < 6; time += 0.25) {
-    foresee(target, time);
-    if (Math.hypot(seen.x - c.x, seen.z - c.z) <= time * SPEED.normal) break;
+    after(game, target, time);
+    const d = Math.hypot(seen.x - c.x, seen.z - c.z) * detour;
+    if (d <= time * SPEED.normal) break;
   }
   return time;
 }
 
+/** Picks a place to drive to. A car that starts or roams likes to go on straight ahead. */
+function pickTrip(
+  c: Car,
+  mind: Mind,
+  { next: { nav } }: Ground,
+  random: () => number,
+) {
+  const ahead = mind.plan === "break" ? 8 : 25;
+  let most = -Infinity;
+  mind.trip = { x: c.x, z: c.z };
+  for (let k = 0; k < 7; k++) {
+    const knot = nav.knots[Math.floor(random() * nav.knots.length)],
+      x = knotX(nav, knot),
+      z = knotZ(nav, knot);
+    const d = Math.hypot(x - c.x, z - c.z);
+    const score =
+      facing(c.a, x - c.x, z - c.z) * ahead -
+      Math.abs(d - 38) -
+      nav.cost[knot] * 10;
+    if (score > most) {
+      most = score;
+      mind.trip.x = x;
+      mind.trip.z = z;
+    }
+  }
+}
+
 /** Turns the plan into a point to steer to. */
-function aim(game: Game, c: Car, mind: Mind, info: ArenaInfo, skill: number) {
+function aim(
+  game: Game,
+  c: Car,
+  mind: Mind,
+  ground: Ground,
+  skill: number,
+  random: () => number,
+) {
   const target = game.cars[mind.target];
-  const outer = info.warning || info.outer;
-  const middle = info.inner ? (info.inner + outer) / 2 : outer * 0.62;
+  const { grid, next } = ground;
   let x: number, z: number;
+  const roams =
+    !target ||
+    mind.plan === "lap" ||
+    mind.plan === "roam" ||
+    mind.plan === "break";
   if (mind.plan === "peel") {
     x = c.x + Math.sin(c.a + mind.side * 1.1) * 12;
     z = c.z - Math.cos(c.a + mind.side * 1.1) * 12;
-  } else if (mind.plan === "break") {
-    // Straight across the floor, or on round the hole.
-    x = info.inner ? -c.z * mind.side : -c.x;
-    z = info.inner ? c.x * mind.side : -c.z;
-  } else if (!target || mind.plan === "lap" || mind.plan === "roam") {
-    // Along the ring, in the direction the car already travels.
-    const way = Math.sin(c.a) * c.z + Math.cos(c.a) * c.x >= 0 ? 1 : -1;
-    const swing =
-      mind.plan === "roam" ? Math.sin(game.time * 0.9 + mind.phase * 6) * 5 : 0;
-    const theta = Math.atan2(c.x, c.z) + way * 0.6;
-    x = Math.sin(theta) * (middle + swing);
-    z = Math.cos(theta) * (middle + swing);
+  } else if (roams) {
+    if (!mind.trip || Math.hypot(mind.trip.x - c.x, mind.trip.z - c.z) < 9)
+      pickTrip(c, mind, ground, random);
+    ({ x, z } = mind.trip!);
   } else {
     const d = distance(c, target);
     const fx = Math.sin(target.a),
@@ -445,7 +519,7 @@ function aim(game: Game, c: Car, mind: Mind, info: ArenaInfo, skill: number) {
     if (mind.plan === "tease") {
       // Drive along just ahead of the player, tail first.
       // Weaving costs it ground, so a chaser at normal speed catches up.
-      const ahead = foresee(target, 0.5);
+      const ahead = after(game, target, 0.5);
       const weave = Math.sin(game.time * 3.2 + mind.phase * 6) * 6;
       x = ahead.x + fx * 14 - fz * weave;
       z = ahead.z + fz * 14 + fx * weave;
@@ -453,8 +527,8 @@ function aim(game: Game, c: Car, mind: Mind, info: ArenaInfo, skill: number) {
       // Cross just in front of the player, so either car can make the bump. All cars are
       // equally fast, so it has to cut the corner: whoever follows never arrives.
       // A far guess is a poor guess: it looks less far ahead than it could.
-      const lead = Math.min(meetingTime(c, target), d / 16);
-      const spot = foresee(target, lead);
+      const lead = Math.min(meetingTime(game, c, target), d / 16);
+      const spot = after(game, target, lead);
       x = spot.x + (lead < 1 ? fx * 3 : 0);
       z = spot.z + (lead < 1 ? fz * 3 : 0);
     } else if (mind.plan === "flank" && nose > 0 && d > 5 && d < 30) {
@@ -463,50 +537,38 @@ function aim(game: Game, c: Car, mind: Mind, info: ArenaInfo, skill: number) {
       x = target.x + target.vx * 0.3 - fz * mind.side * wide - fx * 3;
       z = target.z + target.vz * 0.3 + fx * mind.side * wide - fz * 3;
     } else {
-      const ahead = foresee(target, clamp(d / 11, 0, 2) * lerp(0.5, 1, skill));
+      const ahead = after(
+        game,
+        target,
+        clamp(d / 11, 0, 2) * lerp(0.5, 1, skill),
+      );
       x = ahead.x - fx;
       z = ahead.z - fz;
     }
   }
+  if (!roams) mind.trip = null;
   if (mind.plan !== "meet" && givesWay(game, c)) {
     const player = game.cars[0];
     x = c.x * 2 - player.x;
     z = c.z * 2 - player.z;
   }
-  // Aiming mistakes turn the whole line of attack.
-  const dx = x - c.x,
-    dz = z - c.z,
-    slip = mind.slip * (mind.plan === "meet" ? 0.4 : 1),
+  // Off the floor or inside a solid: the nearest good place instead.
+  const lack = 4 - blend(grid, next.free, x, z);
+  if (lack > 0) {
+    const way = towardRoom(grid, next.free, x, z);
+    x += way.x * Math.min(lack, 14);
+    z += way.z * Math.min(lack, 14);
+  }
+  const way = route(next.nav, c.x, c.z, x, z);
+  mind.straight = way.straight;
+  // Aiming mistakes turn the whole line of attack. Nobody misses a bridge that badly.
+  const dx = way.x - c.x,
+    dz = way.z - c.z,
+    slip = mind.slip * (way.straight ? (mind.plan === "meet" ? 0.1 : 1) : 0.25),
     sin = Math.sin(slip),
     cos = Math.cos(slip);
-  x = c.x + dx * cos - dz * sin;
-  z = c.z + dx * sin + dz * cos;
-  const r = Math.hypot(x, z);
-  if (r > outer - 4) {
-    x *= (outer - 4) / r;
-    z *= (outer - 4) / r;
-  }
-  mind.goal.x = x;
-  mind.goal.z = z;
-  if (info.inner) aroundHole(c, mind, info.inner, outer);
-}
-
-/** Drive round the hole when the straight line would cross it. */
-function aroundHole(c: Car, mind: Mind, inner: number, outer: number) {
-  const { goal } = mind;
-  const dx = goal.x - c.x,
-    dz = goal.z - c.z;
-  const t = clamp(
-    -(c.x * dx + c.z * dz) / Math.max(1, dx * dx + dz * dz),
-    0,
-    1,
-  );
-  if (Math.hypot(c.x + dx * t, c.z + dz * t) > inner + 3.5) return;
-  const cross = c.z * goal.x - c.x * goal.z;
-  const theta = Math.atan2(c.x, c.z) + (cross >= 0 ? 0.6 : -0.6);
-  const lane = Math.min(inner + 8, (inner + outer) / 2);
-  goal.x = Math.sin(theta) * lane;
-  goal.z = Math.cos(theta) * lane;
+  mind.goal.x = c.x + dx * cos - dz * sin;
+  mind.goal.z = c.z + dx * sin + dz * cos;
 }
 
 const TRIES = [0, -0.5, 0.5, -1, 1];
@@ -515,7 +577,7 @@ function watchEdges(
   game: Game,
   c: Car,
   mind: Mind,
-  info: ArenaInfo,
+  { grid, next }: Ground,
   skill: number,
 ) {
   // A tired rival has eyes for the player only. Sooner or later it misses the edge.
@@ -524,28 +586,44 @@ function watchEdges(
     return;
   }
   mind.rescue = null;
-  if (game.config.walls || c.hp <= 0) return;
+  if (c.hp <= 0 || c.air) return;
   // A shove takes a moment to understand. This is when a bumper car goes over the rim.
   const { shovedAt } = stateOf(game).cars[c.id];
   const daze = lerp(0.9, 0.35, skill) + urgency(game) * 0.5;
   if (game.time - shovedAt < daze) return;
-  const margin = lerp(1.2, 2, skill);
-  const floor: Floor = {
-    outer: (info.warning || info.outer) - margin,
-    inner: info.inner && info.inner + margin,
-  };
-  const horizon = 1.4;
-  if (mind.boost && edgeRisk(game, c, floor, 0, true, horizon, mind.goal) > 0)
-    mind.boost = false;
-  if (edgeRisk(game, c, floor, 0, mind.boost, horizon, mind.goal) === 0) return;
+  // Between barriers a mistake costs little, but nobody likes to hit a wall.
+  const { walls } = game.config;
+  const margin = walls ? 1 : lerp(1.2, 2, skill);
+  const risk = (
+    steer: number,
+    boosting: boolean,
+    goal?: { x: number; z: number },
+  ) =>
+    edgeRisk(
+      game,
+      c,
+      grid,
+      next.free,
+      margin,
+      steer,
+      boosting,
+      walls ? 0.9 : 1.4,
+      goal,
+    );
+  // Plenty of room all around: nothing to watch.
+  if (blend(grid, next.free, c.x, c.z) > (mind.boost ? 32 : 20)) return;
+  if (mind.boost && risk(0, true, mind.goal) > 0) mind.boost = false;
+  if (risk(0, mind.boost, mind.goal) === 0) return;
   let least = Infinity;
-  for (const steer of TRIES) {
-    const risk = edgeRisk(game, c, floor, steer, false, horizon);
-    if (risk < least) {
-      least = risk;
+  const attempt = (steer: number) => {
+    const bad = risk(steer, false);
+    if (bad < least) {
+      least = bad;
       mind.rescue = steer;
     }
-  }
+  };
+  attempt(clamp(openWay(grid, next.free, c.x, c.z, c.a) * 1.5, -1, 1));
+  for (const steer of TRIES) if (least > 0) attempt(steer);
 }
 
 function wantsTurbo(
@@ -572,7 +650,7 @@ function wantsTurbo(
     facing(c.a, dx, dz) > 0.6;
   // Charging an armoured nose only bounces. A sharp driver saves the fuel.
   const open = facing(target.a, -dx, -dz) < 0.5 || bold < 0.3;
-  if (!lined || !open || d < 3.5 || d > 36) return false;
+  if (!lined || !open || !mind.straight || d < 3.5 || d > 36) return false;
   return mind.boost || random() < lerp(0.2, 0.9, bold);
 }
 
@@ -580,7 +658,7 @@ function wantsPower(
   game: Game,
   c: Car,
   mind: Mind,
-  info: ArenaInfo,
+  ground: Ground,
   bold: number,
   random: () => number,
 ): boolean {
@@ -605,15 +683,14 @@ function wantsPower(
   }
   // Nobody fires the instant the squares fill.
   if (now - mind.heldSince < lerp(2.5, 0.6, bold) + mind.phase) return false;
-  if (goodMoment(game, c, info, bold))
+  if (goodMoment(game, c, ground, bold))
     mind.pressAt = now + lerp(0.5, 0.05, bold) * (0.5 + random());
   return false;
 }
 
-function goodMoment(game: Game, c: Car, info: ArenaInfo, bold: number) {
+function goodMoment(game: Game, c: Car, ground: Ground, bold: number) {
   if (c.power === "repair")
     return c.hp <= 65 - 25 * urgency(game) - 30 * finale(game);
-  const outer = info.warning || info.outer;
   let nearest = 99,
     threat = false,
     edge = false;
@@ -623,8 +700,7 @@ function goodMoment(game: Game, c: Car, info: ArenaInfo, bold: number) {
     nearest = Math.min(nearest, d);
     if (d < 10 && rammedPanel(c, e) && facing(e.a, c.x - e.x, c.z - e.z) > 0.8)
       threat = true;
-    const r = Math.hypot(e.x, e.z);
-    if (d < 12 && (r > outer - 9 || (info.inner && r < info.inner + 7)))
+    if (d < 12 && blend(ground.grid, ground.next.edge, e.x, e.z) < 8)
       edge = true;
   }
   switch (c.power) {

@@ -1,6 +1,15 @@
-import type { Config, Game, GameEvent, Panel, Power } from "../sim/types.ts";
+import type {
+  Arena,
+  Car,
+  Config,
+  Game,
+  GameEvent,
+  Panel,
+  Power,
+} from "../sim/types.ts";
 import type { Frame, Scene, View } from "../scene/contract.ts";
 import type { PrefsStore } from "../prefs.ts";
+import type { Stage } from "../sim/stage.ts";
 import { bearing } from "../radar.ts";
 import { powerNames } from "../voice.ts";
 import { createCoach, type Coach, type Cue, type Lesson } from "./coach.ts";
@@ -8,6 +17,7 @@ import { createControls } from "./controls.ts";
 import { createFocus } from "./focus.ts";
 import { createLoop, steadyDt } from "./loop.ts";
 import { CHARGE_SECONDS } from "../sim/rules.ts";
+import { createTerrain, JUMP, type TerrainKind } from "./terrain.ts";
 import {
   endingOf,
   freshStats,
@@ -61,6 +71,8 @@ export type Hud = {
 export type Signal =
   | { kind: "struck"; how: Panel | "bump" | "block"; angle: number }
   | { kind: "struckRival"; id: number; how: Panel; firstRear: boolean }
+  /** The child came down from a drop. smash: the drop ended in a ram. */
+  | { kind: "jump"; smash: boolean }
   | { kind: "knockout" }
   | { kind: "square"; index: number }
   | { kind: "charge" }
@@ -73,12 +85,15 @@ const OUTRO = 2.6;
 const OUTRO_SKIP = 0.8;
 const WATCH_BEFORE_FAST = 3;
 const SLOW_SECONDS = 0.85;
+/** From this much `dive` on, a ram counts as straight out of a drop or down a steep hill. */
+const DIVE = 0.5;
 const TOO_MANY_BAD_FRAMES = 40;
 
 export type Sim = {
   createGame(config: Config): Game;
   step(game: Game, input: import("../sim/types.ts").Input): void;
-  arenaInfo(game: Game): { outer: number; inner: number; warning: number };
+  /** Collapses so far, and the one that is about to come, or 0. */
+  floorState(game: Game): { fallen: number; warning: number };
 };
 /** The parts of the sound rig a match uses. */
 export type MatchAudio = {
@@ -96,6 +111,15 @@ export type MatchAudio = {
     poses: Float32Array,
     listener: number,
   ): void;
+  /** `size`: the height of the drop in metres. */
+  terrain(
+    kind: TerrainKind,
+    size: number,
+    car: Car,
+    poses: Float32Array,
+    listener: number,
+  ): void;
+  jump(smash: boolean): void;
   frame(state: {
     active: boolean;
     speed: number;
@@ -112,6 +136,8 @@ export function createMatch(deps: {
   sim: Sim;
   prefs: PrefsStore;
   audio: MatchAudio;
+  /** The shape of an arena, or null while cars still drive on the old round floor. */
+  stageOf?(arena: Arena): Stage | null;
   voice: { say(text: string): void; unlock(): void; stop(): void };
 }) {
   const { sim, prefs, audio, voice } = deps;
@@ -146,9 +172,15 @@ export function createMatch(deps: {
   let resumeTo: Screen = "playing";
   let square = 0,
     chargeSecond = 0,
-    outer = 0,
+    fallen = 0,
     warned = 0;
   let stats = freshStats();
+  let stage: Stage | null = null;
+  const terrain = createTerrain();
+  /** Round time of the newest landing, and whether the cheer for it is still due. */
+  let landed = -9,
+    cheer = false,
+    cheered = false;
   let coach: Coach = createCoach(prefs.get().learned, learn);
   let lastHud = "";
   const events: GameEvent[] = [];
@@ -217,10 +249,13 @@ export function createMatch(deps: {
     controls.clear();
     focus.reset();
     stats = freshStats();
-    coach = createCoach(prefs.get().learned, learn);
+    stage = deps.stageOf?.(round.current.config.arena) ?? null;
+    terrain.reset(stage, round.current);
+    landed = -9;
+    cheer = cheered = false;
+    coach = createCoach(prefs.get().learned, learn, stage);
     beatClock = outroClock = goClock = watchClock = badFrames = 0;
-    square = chargeSecond = warned = 0;
-    outer = sim.arenaInfo(round.current).outer;
+    square = chargeSecond = warned = fallen = 0;
     slow = false;
     events.length = 0;
     refused = null;
@@ -319,10 +354,28 @@ export function createMatch(deps: {
       observe(stats, game.events);
       for (const e of game.events) events.push(e);
     }
+    terrain.observe(game, moment);
     if (game.winner === null) return true;
     finish();
     return false;
   };
+
+  function moment(kind: TerrainKind, car: Car, size: number) {
+    audio.terrain(kind, size, car, loop.poses, focus.id);
+    if (car.id !== 0) return;
+    if (kind === "leap") coach.done("jump");
+    if (kind === "land" && size >= JUMP && car.hp > 0) {
+      landed = round.current.time;
+      cheer = true;
+    }
+  }
+  function joy(smash: boolean) {
+    cheer = false;
+    signal({ kind: "jump", smash });
+    audio.jump(smash);
+    if (smash || !cheered) voice.say(smash ? "Super smash!" : "Nice jump!");
+    cheered = true;
+  }
 
   /** The result stands. The simulation only rolls the cars to a halt. */
   const rollOut = () => sim.step(round.current, controls.input);
@@ -347,10 +400,10 @@ export function createMatch(deps: {
     }
   }
   function watchFloor(game: Game) {
-    const info = sim.arenaInfo(game);
-    if (info.outer < outer - 0.01) audio.crumble(true);
-    outer = info.outer;
-    if (info.warning > 0) {
+    const floor = sim.floorState(game);
+    if (floor.fallen > fallen) audio.crumble(true);
+    fallen = floor.fallen;
+    if (floor.warning > 0) {
       // Three slow beeps in the three seconds of warning.
       const beep = Math.floor(game.time * 1.25);
       if (beep !== warned) {
@@ -358,7 +411,7 @@ export function createMatch(deps: {
         audio.crumble(false);
       }
     }
-    return info.warning > 0;
+    return floor.warning > 0;
   }
   function tell(game: Game) {
     for (const e of events) {
@@ -372,6 +425,7 @@ export function createMatch(deps: {
             firstRear: e.panel === "rear" && stats.rears === 1,
           });
         if (e.sourceId === 0 && e.panel === "rear") coach.done("rear");
+        if (e.sourceId === 0 && (e.dive ?? 0) >= DIVE) joy(true);
       }
       const contact =
         e.kind === "hit" || e.kind === "block" || e.kind === "bump";
@@ -465,6 +519,8 @@ export function createMatch(deps: {
       if (hud.screen !== "playing") return dt;
       focus.update(game, dt);
       buildUp(game);
+      // Wait a moment: the landing may still end in a ram, and that is the bigger joy.
+      if (cheer && game.time - landed > 0.35) joy(false);
       publish(
         game,
         watchFloor(game),

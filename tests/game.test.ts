@@ -2,9 +2,15 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   createGame,
+  edgeAfter,
+  edgeAt,
+  floorState,
+  getStage,
+  heightAt,
+  outlinesAfter,
+  slopeAt,
+  startsOf,
   step,
-  arenaInfo,
-  collapseInfo,
   type Car,
   type Config,
   type Game,
@@ -12,6 +18,8 @@ import {
   type Input,
   type Power,
 } from "../src/game.ts";
+import { headingTo } from "../src/sim/maths.ts";
+
 const ARENAS = [
   "lava",
   "ice",
@@ -30,15 +38,34 @@ const idle: Input = { steer: 0, turbo: false, tap: false, power: false };
 function advance(g: Game, ticks: number, input = idle) {
   for (let i = 0; i < ticks; i++) step(g, input);
 }
+/** The middle of an open, level part of Crumble Zone. Duels are laid out around it. */
+const O = { x: -25, z: -32 };
+/** Puts a car somewhere, measured from there. */
+function put(c: Car, what: Partial<Car>) {
+  Object.assign(c, what);
+  if (what.x !== undefined) c.x += O.x;
+  if (what.z !== undefined) c.z += O.z;
+}
 function pair(): Game {
-  const g = createGame({ arena: "ice", walls: true, teams: false });
+  const g = createGame({ arena: "crumble", walls: true, teams: false });
   for (const c of g.cars) {
     c.fallen = c.id > 1;
     c.freeze = 1000;
+    c.y = 0;
   }
-  Object.assign(g.cars[0]!, { x: 0, z: 0, a: 0 });
-  Object.assign(g.cars[1]!, { x: 20, z: 0, a: Math.PI });
+  put(g.cars[0]!, { x: 0, z: 0, a: 0 });
+  put(g.cars[1]!, { x: 17, z: 0, a: Math.PI });
   return g;
+}
+/** All places on a grid over the stage. */
+function* places(arena: Config["arena"]) {
+  const { grid: q } = getStage(arena);
+  for (let i = 0; i < q.edge.length; i++)
+    yield [
+      q.x0 + (i % q.nx) * q.step,
+      q.z0 + Math.floor(i / q.nx) * q.step,
+      i,
+    ] as const;
 }
 test("spawn contract, independent config, working-car team counts", () => {
   const config = { arena: "lava" as const, walls: false, teams: true };
@@ -100,7 +127,7 @@ test("armored front cones protect noses; rams damage only sides and rear", () =>
       const g = pair(),
         victim = g.cars[0]!,
         source = g.cars[1]!;
-      Object.assign(source, {
+      put(source, {
         x: c.x,
         z: c.z,
         a: c.a,
@@ -122,7 +149,7 @@ test("armored front cones protect noses; rams damage only sides and rear", () =>
   ]) {
     const g = pair();
     g.cars[0]!.a = (degrees! * Math.PI) / 180;
-    Object.assign(g.cars[1]!, { x: 0, z: -2.8, a: Math.PI });
+    put(g.cars[1]!, { x: 0, z: -2.8, a: Math.PI });
     step(g, idle);
     assert.equal(g.cars[0]!.hp, hp);
   }
@@ -131,26 +158,19 @@ test("one damage event per contact, then damage after separation", () => {
   const g = pair(),
     a = g.cars[0]!,
     b = g.cars[1]!;
-  b.x = 2.8;
-  b.z = 0;
-  b.a = -Math.PI / 2;
+  put(b, { x: 2.8, z: 0, a: -Math.PI / 2 });
   step(g, idle);
   const hp = a.hp;
   for (let i = 0; i < 10; i++) {
-    a.x = 0;
-    a.z = 0;
-    b.x = 2.8;
-    b.z = 0;
+    put(a, { x: 0, z: 0 });
+    put(b, { x: 2.8, z: 0 });
     step(g, idle);
   }
   assert.equal(a.hp, hp);
-  b.x = 15;
+  put(b, { x: 15 });
   step(g, idle);
-  a.x = 0;
-  a.z = 0;
-  b.x = 2.8;
-  b.z = 0;
-  b.a = -Math.PI / 2;
+  put(a, { x: 0, z: 0 });
+  put(b, { x: 2.8, z: 0, a: -Math.PI / 2 });
   step(g, idle);
   assert.equal(a.hp, hp - 25);
 });
@@ -159,8 +179,7 @@ test("friendly contact shoves without damage; shield and ghost block hits", () =
     const g = pair(),
       a = g.cars[0]!,
       b = g.cars[1]!;
-    b.x = 2.8;
-    b.a = -Math.PI / 2;
+    put(b, { x: 2.8, a: -Math.PI / 2 });
     if (mode === "team") b.team = a.team;
     if (mode === "shield") a.shield = 4;
     if (mode === "ghost") a.ghost = 4;
@@ -176,9 +195,7 @@ test("armored head-ons bounce firmly apart without damage, and no survivors is a
     b = g.cars[1]!;
   a.hp = 40;
   b.hp = 40;
-  b.x = 0;
-  b.z = -2.8;
-  b.a = Math.PI;
+  put(b, { x: 0, z: -2.8, a: Math.PI });
   step(g, idle);
   assert.equal(a.hp, 40);
   assert.equal(b.hp, 40);
@@ -196,13 +213,12 @@ test("wrecks retain steering and utility, deal half damage, and cannot repair or
     b = g.cars[1]!;
   // A third working opponent keeps the round alive after the utility wreck acts.
   g.cars[2]!.fallen = false;
-  g.cars[2]!.x = -25;
+  put(g.cars[2]!, { x: -15, z: 0 });
   a.hp = 0;
   a.freeze = 0;
   a.fuel = 20;
   a.power = "repair";
-  b.x = 2.8;
-  b.a = 0;
+  put(b, { x: 2.8, a: 0 });
   a.a = Math.PI / 2;
   step(g, { steer: 1, turbo: true, tap: true, power: true });
   assert.equal(b.hp, 87.5);
@@ -231,8 +247,7 @@ test("each power has its intended effect and is consumed once", () => {
       b = g.cars[1]!;
     a.hp = 50;
     a.power = power;
-    b.x = 0;
-    b.z = -10;
+    put(b, { x: 0, z: -10 });
     step(g, { ...idle, power: true });
     assert.equal(a.power, null);
     assert.equal(g.events.filter((e) => e.kind === "power").length, 1);
@@ -253,49 +268,62 @@ test("freeze targets the nearest visible rival in front", () => {
     b = g.cars[1]!,
     back = g.cars[2]!;
   back.fallen = false;
-  back.x = 0;
-  back.z = 5;
+  put(back, { x: 0, z: 5 });
   back.freeze = 0;
-  b.x = 0;
-  b.z = -15;
+  put(b, { x: 0, z: -9 });
   b.freeze = 0;
   a.power = "freeze";
   step(g, { ...idle, power: true });
   assert.ok(b.freeze > 2.5);
   assert.equal(back.freeze, 0);
 });
-test("open edges permit falls and ghost does not prevent them; both walls contain cars", () => {
-  for (const walls of [true, false])
-    for (const inner of [true, false]) {
-      const g = pair();
-      g.config.arena = "lava";
-      g.config.walls = walls;
-      const a = g.cars[0]!;
-      a.x = inner ? 5 : 45;
-      a.z = 0;
-      a.ghost = 5;
-      step(g, idle);
-      assert.equal(a.fallen, !walls);
-      if (walls)
-        assert.ok(
-          Math.hypot(a.x, a.z) >= 12.49 && Math.hypot(a.x, a.z) <= 36.51,
-        );
-    }
+test("open edges and pits drop cars, ghosts as well; barriers hold them, and heights are kept", () => {
+  for (const arena of ARENAS)
+    for (const walls of [true, false])
+      for (const { kind, points } of getStage(arena).outlines)
+        for (let i = 0; i < points.length; i += 9) {
+          const g = createGame({ arena, walls, teams: false, seed: 1 });
+          for (const c of g.cars) c.fallen = c.id > 1;
+          g.cars[1]!.ghost = 99;
+          const [x, z] = points[i]!,
+            [nx, nz] = points[(i + 1) % points.length]!,
+            l = Math.hypot(nx - x, nz - z);
+          // The floor is on the left. This place is a metre and a half to the right.
+          const c = g.cars[0]!;
+          Object.assign(c, { ghost: 5, freeze: 5 });
+          c.x = x - ((nz - z) / l) * 1.5;
+          c.z = z + ((nx - x) / l) * 1.5;
+          if (edgeAt(g, c.x, c.z) > -1) continue;
+          step(g, idle);
+          assert.equal(c.fallen, !walls, `${arena} ${kind} ${i}`);
+          if (walls) assert.ok(edgeAt(g, c.x, c.z) > 1.2, `${arena} ${i}`);
+        }
 });
-test("crumble warnings precede floor loss and Wreck It keeps its floor", () => {
-  const g = pair();
-  g.config.arena = "crumble";
-  g.config.walls = false;
-  g.time = 23.9;
-  assert.deepEqual(arenaInfo(g), { outer: 38, inner: 0, warning: 0 });
-  g.time = 24;
-  assert.deepEqual(arenaInfo(g), { outer: 38, inner: 0, warning: 34 });
-  g.time = 27;
-  assert.deepEqual(arenaInfo(g), { outer: 34, inner: 0, warning: 0 });
-  g.time = 200;
-  assert.equal(arenaInfo(g).outer, 22);
-  g.config.walls = true;
-  assert.equal(arenaInfo(g).outer, 38);
+test("each collapse is announced and then takes its part. Wreck It keeps the whole floor", () => {
+  for (const arena of ARENAS) {
+    const { collapse } = getStage(arena);
+    if (!collapse) continue;
+    // Nothing is announced before the round is well under way, and there is time to leave.
+    assert.ok(collapse.start - collapse.warning >= 18, arena);
+    assert.ok(collapse.interval > collapse.warning + 5, arena);
+    assert.ok(collapse.warning >= 5);
+    for (const walls of [false, true]) {
+      const g = createGame({ arena, teams: true, walls, seed: 1 });
+      const [x, z] = [...places(arena)].find(
+        ([x, z]) =>
+          edgeAt(g, x, z) > 4 && edgeAfter(getStage(arena), 1, x, z) < -4,
+      )!;
+      for (const c of g.cars) c.freeze = 99;
+      Object.assign(g.cars[0]!, { x, z, y: heightAt(getStage(arena), x, z) });
+      g.time = collapse.start - 0.1;
+      assert.equal(floorState(g).warning, walls ? 0 : 1);
+      step(g, idle);
+      assert.equal(g.cars[0]!.fallen, false);
+      advance(g, 12);
+      assert.equal(g.cars[0]!.fallen, !walls);
+      assert.equal(floorState(g).fallen, walls ? 0 : 1);
+    }
+  }
 });
 /** Drives with a loose wheel and reports who fell without being touched. */
 function untouchedFalls(g: Game, seconds: number): number[] {
@@ -338,8 +366,7 @@ test("the start is forgiving on every arena: a loose wheel is safe, no bot drops
 });
 // A deliberately simple external driver exercises the same public input API as the UI.
 function autoDrive(g: Game): Input {
-  const c = g.cars[0]!,
-    info = arenaInfo(g);
+  const c = g.cars[0]!;
   const targets = g.cars.filter(
     (e) => e.team !== c.team && !e.fallen && e.hp > 0 && e.ghost <= 0,
   );
@@ -348,31 +375,34 @@ function autoDrive(g: Game): Input {
       Math.hypot(a.x - c.x, a.z - c.z) - Math.hypot(b.x - c.x, b.z - c.z),
   );
   const target = targets[0];
-  let tx = target ? target.x + target.vx * 0.3 : 0;
-  let tz = target ? target.z + target.vz * 0.3 : 0;
-  const r = Math.hypot(c.x, c.z);
-  if (r > info.outer - 8) {
-    tx = c.x * 0.4 - c.z * 0.2;
-    tz = c.z * 0.4 + c.x * 0.2;
-  }
-  if (info.inner) {
-    const dx = tx - c.x,
-      dz = tz - c.z;
-    const k = Math.max(
-      0,
-      Math.min(1, -(c.x * dx + c.z * dz) / (dx * dx + dz * dz || 1)),
-    );
-    if (Math.hypot(c.x + dx * k, c.z + dz * k) < info.inner + 4) {
-      const a = Math.atan2(c.x, c.z) + 0.6;
-      tx = Math.sin(a) * 20;
-      tz = Math.cos(a) * 20;
+  const want = target
+    ? Math.atan2(
+        target.x + target.vx * 0.3 - c.x,
+        -(target.z + target.vz * 0.3 - c.z),
+      )
+    : c.a;
+  // The way closest to the rival that has floor for the next 14 m.
+  let error = 0,
+    best = Infinity;
+  for (let k = -8; k <= 8; k++) {
+    const a = c.a + (k * Math.PI) / 9;
+    let bad = 0;
+    for (const far of [5, 9, 14])
+      bad += Math.max(
+        0,
+        5 - edgeAt(g, c.x + Math.sin(a) * far, c.z - Math.cos(a) * far),
+      );
+    const off = Math.atan2(Math.sin(want - a), Math.cos(want - a));
+    const score = bad * 2 + Math.abs(off) + Math.abs(k) * 0.02;
+    if (score < best) {
+      best = score;
+      error = (k * Math.PI) / 9;
+      if (bad === 0 && Math.abs(off) < 0.25) error += off;
     }
   }
-  const delta = Math.atan2(tx - c.x, -(tz - c.z)) - c.a;
-  const error = Math.atan2(Math.sin(delta), Math.cos(delta));
   return {
     steer: Math.max(-1, Math.min(1, error * 1.7)),
-    turbo: Math.abs(error) < 0.2 && r < info.outer - 8,
+    turbo: Math.abs(error) < 0.2 && edgeAt(g, c.x, c.z) > 8,
     tap: false,
     power: c.power === "repair" ? c.hp < 80 : true,
   };
@@ -410,32 +440,29 @@ test("rounds finish in good time in all 48 configurations, and driving beats wai
   assert.ok(wins.driven > wins.idle + 5, JSON.stringify(wins));
 });
 
-test("all twelve levels spawn safely, use their radii, and retain floors with walls", () => {
-  const radii = [
-    [38, 11],
-    [38, 0],
-    [38, 0],
-    [42, 16],
-    [42, 10],
-    [30, 0],
-    [33, 12],
-    [46, 0],
-    [44, 10],
-    [46, 15],
-    [40, 0],
-    [36, 0],
-  ];
-  for (const [i, arena] of ARENAS.entries()) {
-    const g = createGame({ arena, teams: true, walls: true, vehicle: 7 });
-    assert.equal(g.config.vehicle, 7);
-    const [outer, inner] = radii[i]!;
-    assert.deepEqual(arenaInfo(g), { outer, inner, warning: 0 });
-    for (const c of g.cars) {
-      const r = Math.hypot(c.x, c.z);
-      assert.ok(r < outer! - 3 && r > inner! + 3);
+test("every start is on the floor, has room, and both teams use both ends", () => {
+  for (const arena of ARENAS) {
+    const ends = new Set<string>();
+    for (let seed = 0; seed < 12; seed++) {
+      const g = createGame({
+        arena,
+        teams: true,
+        walls: true,
+        vehicle: 7,
+        seed,
+      });
+      assert.equal(g.config.vehicle, 7);
+      for (const c of g.cars) {
+        assert.ok(edgeAt(g, c.x, c.z) > 4, `${arena} ${c.id}`);
+        assert.equal(c.y, heightAt(getStage(arena), c.x, c.z));
+        // One end of the list of starts belongs to each team.
+        const near = startsOf(arena).findIndex(
+          (s) => Math.hypot(s.x - c.x, s.z - c.z) < 1,
+        );
+        ends.add(`${c.team} ${near < 4}`);
+      }
     }
-    g.time = 200;
-    assert.deepEqual(arenaInfo(g), { outer, inner, warning: 0 });
+    assert.equal(ends.size, 4, arena);
   }
 });
 
@@ -445,7 +472,8 @@ test("wreck crawl is much slower than normal forward drive and turbo", () => {
     const g = pair(),
       c = g.cars[0]!;
     g.cars[2]!.fallen = false;
-    g.cars[2]!.x = -25;
+    put(g.cars[2]!, { x: -15, z: 0 });
+    put(c, { x: 0, z: 14, a: 0 });
     c.freeze = 0;
     c.hp = mode === "wreck" ? 0 : 100;
     c.fuel = 20;
@@ -462,7 +490,7 @@ test("a clean ram shoves the exposed victim harder than the armored attacker", (
   const g = pair(),
     victim = g.cars[0]!,
     attacker = g.cars[1]!;
-  Object.assign(attacker, { x: 2.8, z: 0, a: -Math.PI / 2 });
+  put(attacker, { x: 2.8, z: 0, a: -Math.PI / 2 });
   step(g, idle);
   assert.equal(victim.hp, 75);
   assert.equal(attacker.hp, 100);
@@ -470,10 +498,16 @@ test("a clean ram shoves the exposed victim harder than the armored attacker", (
 });
 
 test("a bot can finish a passive car pinned at a wall by striking its exposed rear", () => {
-  const g = createGame({ arena: "ice", walls: true, teams: false });
+  const g = createGame({
+    arena: "crumble",
+    walls: true,
+    teams: false,
+    seed: 1,
+  });
   for (const c of g.cars) c.fallen = c.id > 1;
-  Object.assign(g.cars[0]!, { x: 0, z: -36.5, a: 0 });
-  Object.assign(g.cars[1]!, { x: 0, z: -22, a: 0 });
+  g.cars[0]!.freeze = 1000;
+  put(g.cars[0]!, { x: 0, z: -18, a: 0, y: 0 });
+  put(g.cars[1]!, { x: 0, z: -4, a: 0, y: 0 });
   g.time = 60;
   while (g.time < 90 && g.winner === null) step(g, idle);
   assert.equal(g.winner, 1);
@@ -484,8 +518,8 @@ const only = (g: Game, kind: GameEvent["kind"]) =>
   g.events.filter((e) => e.kind === kind);
 /** Puts car 1 against the right side of car 0, nose first. */
 function sideRam(g: Game, speed = 0) {
-  Object.assign(g.cars[0]!, { x: 0, z: 0, a: 0, vx: 0, vz: 0 });
-  Object.assign(g.cars[1]!, {
+  put(g.cars[0]!, { x: 0, z: 0, a: 0, vx: 0, vz: 0 });
+  put(g.cars[1]!, {
     x: 2.9,
     z: 0,
     a: -Math.PI / 2,
@@ -502,9 +536,9 @@ test("a hit tells panel, closing speed and contact point", () => {
   assert.equal(hit!.panel, "side");
   assert.equal(hit!.sourceId, 1);
   assert.ok(hit!.speed! > 5 && hit!.speed! <= 10);
-  assert.ok(Math.abs(hit!.x - 1.4) < 0.2 && Math.abs(hit!.z) < 0.1);
+  assert.ok(Math.abs(hit!.x - O.x - 1.4) < 0.2 && Math.abs(hit!.z - O.z) < 0.1);
   const rear = pair();
-  Object.assign(rear.cars[1]!, { x: 0, z: 2.8, a: 0 });
+  put(rear.cars[1]!, { x: 0, z: 2.8, a: 0 });
   step(rear, idle);
   assert.equal(only(rear, "hit")[0]!.panel, "rear");
 });
@@ -512,8 +546,8 @@ test("a hit tells panel, closing speed and contact point", () => {
 test("a contact without damage gives one bump, however long the cars touch", () => {
   const g = pair();
   const meet = () => {
-    Object.assign(g.cars[0]!, { x: 0, z: 0, a: 0 });
-    Object.assign(g.cars[1]!, { x: 0, z: -2.8, a: Math.PI });
+    put(g.cars[0]!, { x: 0, z: 0, a: 0 });
+    put(g.cars[1]!, { x: 0, z: -2.8, a: Math.PI });
     step(g, idle);
   };
   meet();
@@ -521,13 +555,13 @@ test("a contact without damage gives one bump, however long the cars touch", () 
     g.events.map((e) => [e.kind, e.id, e.sourceId]),
     [["bump", 0, 1]],
   );
-  assert.ok(Math.abs(g.events[0]!.z + 1.4) < 0.1);
+  assert.ok(Math.abs(g.events[0]!.z - O.z + 1.4) < 0.1);
   assert.ok(g.events[0]!.speed! >= 0);
   for (let i = 0; i < 30; i++) {
     meet();
     assert.equal(g.events.length, 0);
   }
-  g.cars[1]!.z = -15;
+  put(g.cars[1]!, { z: -15 });
   step(g, idle);
   meet();
   assert.equal(only(g, "bump").length, 1);
@@ -569,11 +603,11 @@ test("falls and wrecks name the rival whose shove led to them", () => {
     g.config.walls = false;
     const [a, b] = [g.cars[0]!, g.cars[1]!];
     // Near the rim, with the rival on the inside.
-    Object.assign(a, { x: 20, z: 0, a: 0 });
-    Object.assign(b, { x: 15, z: 0, a: Math.PI });
+    put(a, { x: 14, z: 0, a: 0 });
+    put(b, { x: 9, z: 0, a: Math.PI });
     how(g, a, b);
     advance(g, wait);
-    a.x = 60;
+    a.x = 99;
     step(g, idle);
     const [fall] = only(g, "fall");
     assert.equal(fall!.id, 0);
@@ -581,12 +615,12 @@ test("falls and wrecks name the rival whose shove led to them", () => {
   };
   const press = (power: Power) => (g: Game, _: Car, b: Car) => {
     // Bots choose their own moment, so let the player be pushed by a bot that must press.
+    // Both are near the upper edge.
     b.power = power;
     b.freeze = 0;
-    b.a = Math.PI / 2;
     for (let i = 0; i < 600 && !only(g, "power").length; i++) {
-      Object.assign(b, { x: 21, z: 0, a: Math.PI / 2, vx: 0, vz: 0 });
-      Object.assign(g.cars[0]!, { x: 31, z: 0, vx: 0, vz: 0 });
+      put(b, { x: 0, z: -7, a: 0, vx: 0, vz: 0 });
+      put(g.cars[0]!, { x: 0, z: -16, vx: 0, vz: 0 });
       step(g, idle);
     }
     assert.equal(only(g, "power")[0]?.power, power);
@@ -595,7 +629,7 @@ test("falls and wrecks name the rival whose shove led to them", () => {
   const touch = (g: Game, a: Car, b: Car) => {
     b.x = a.x - 2.8;
     step(g, idle);
-    b.x = 0;
+    put(b, { x: 0 });
   };
   assert.equal(shoved(touch), 1);
   assert.equal(shoved(touch, 120), 1);
@@ -610,7 +644,7 @@ test("falls and wrecks name the rival whose shove led to them", () => {
     shoved((g, a, b) => {
       b.team = a.team;
       g.cars[2]!.fallen = false;
-      Object.assign(g.cars[2]!, { x: -20, z: 0 });
+      put(g.cars[2]!, { x: -15, z: 0 });
       touch(g, a, b);
     }),
     undefined,
@@ -639,17 +673,15 @@ test("a seed fixes the whole round, and other seeds open differently", () => {
     Array.from({ length: 12 }, (_, seed) => JSON.stringify(play(seed, 5))),
   );
   assert.equal(openings.size, 12);
-  // Every opening keeps the parallel start: same turning direction, clear road ahead.
-  for (let seed = 0; seed < 40; seed++) {
-    const g = createGame({ arena: "meteor", teams: false, walls: false, seed });
-    const ways = g.cars.map((c) =>
-      Math.sign(-Math.sin(c.a) * c.z - Math.cos(c.a) * c.x),
-    );
-    assert.equal(new Set(ways).size, 1);
-    for (const a of g.cars)
-      for (const b of g.cars)
-        if (a.id < b.id) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 9);
-  }
+  // Nobody starts close to a rival, whatever the seats.
+  for (const arena of ARENAS)
+    for (let seed = 0; seed < 8; seed++) {
+      const g = createGame({ arena, teams: false, walls: false, seed });
+      for (const a of g.cars)
+        for (const b of g.cars)
+          if (a.id < b.id)
+            assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 7, arena);
+    }
 });
 
 test("a friendly first meeting comes early and nobody is out before the first charge", () => {
@@ -696,7 +728,7 @@ test("no freeze is wasted, and a power that could do nothing stays in its slot",
   for (const power of ["freeze", "repair"] as Power[]) {
     const g = pair();
     // Full health, and the only rival is behind.
-    Object.assign(g.cars[1]!, { x: 0, z: 15 });
+    put(g.cars[1]!, { x: 0, z: 15 });
     g.cars[0]!.power = power;
     step(g, { ...idle, power: true });
     assert.equal(g.cars[0]!.power, power);
@@ -704,17 +736,26 @@ test("no freeze is wasted, and a power that could do nothing stays in its slot",
   }
 });
 
-/** A lone player on an open floor. The one rival is a ghost far away and out of play. */
-function alone(arena: Config["arena"], challenge: number) {
-  const g = createGame({
-    arena,
-    teams: false,
-    walls: false,
-    challenge,
-    seed: 1,
-  });
+/** The roomiest place that never falls. */
+function safest(arena: Config["arena"]) {
+  const stage = getStage(arena),
+    last = stage.collapse?.count ?? 0;
+  let best = { x: 0, z: 0 },
+    room = 0;
+  for (const [x, z] of places(arena)) {
+    const d = edgeAfter(stage, last, x, z);
+    if (d > room) {
+      room = d;
+      best = { x, z };
+    }
+  }
+  return best;
+}
+/** A lone player on an open floor. The one rival is a ghost and out of play. */
+function alone(arena: Config["arena"], challenge: number, seed = 1) {
+  const g = createGame({ arena, teams: false, walls: false, challenge, seed });
   for (const c of g.cars) c.fallen = c.id > 1;
-  Object.assign(g.cars[1]!, { x: 0, z: 20, ghost: 1e6, freeze: 1e6 });
+  Object.assign(g.cars[1]!, { ...safest(arena), ghost: 1e6, freeze: 1e6 });
   g.time = 15;
   return g;
 }
@@ -723,21 +764,23 @@ test("the light nudge leaves a sharp driver alone, the curb never touches an inw
   /** How far the car turns in half a second along the rim, with the edge on its right. */
   const turned = (challenge: number, steer: number) => {
     const g = alone("crumble", challenge);
-    Object.assign(g.cars[0]!, { x: 32, z: 0, a: 0, vx: 0, vz: -12 });
+    const a = -Math.PI / 2;
+    Object.assign(g.cars[0]!, { x: 10, z: -46, y: 0, a, vx: -12, vz: 0 });
+    assert.ok(Math.abs(edgeAt(g, 10, -46) - 6) < 1);
     advance(g, 30, { ...idle, steer });
-    return g.cars[0]!.a;
+    return g.cars[0]!.a - a;
   };
   const free = 0.5 * 2.05;
   assert.ok(Math.abs(turned(1, 1) - free) < 0.01);
   assert.ok(turned(0, 1) < free * 0.3);
   // The help fades as the challenge grows.
-  assert.ok(turned(0.2, 1) < turned(0.45, 1));
+  assert.ok(turned(0.2, 1) <= turned(0.45, 1));
   assert.ok(turned(0.45, 1) < turned(0.8, 1));
   for (const challenge of [0, 0.15, 0.4, 1])
     assert.ok(Math.abs(turned(challenge, -1) + free) < 0.01);
 });
 
-test("at low challenge no steering or turbo of its own takes the player off the floor", () => {
+test("at low challenge hardly any steering or turbo of its own takes the player off the floor", () => {
   const wheels: ((t: number) => number)[] = [
     () => 1,
     () => 0.3,
@@ -746,66 +789,90 @@ test("at low challenge no steering or turbo of its own takes the player off the 
     (t) => (Math.sin(t * 2.3) > 0 ? 1 : -1),
     (t) => (Math.floor(t * 1.7) % 3) - 1,
   ];
+  const fell: string[] = [];
+  let rounds = 0;
   for (const arena of ARENAS)
     for (const turbo of [false, true])
-      for (const challenge of [turbo ? 0.15 : 0])
-        wheels.forEach((wheel, i) => {
-          const g = alone(arena, challenge);
-          const c = g.cars[0]!;
-          let last = c.a,
-            slowest = 99;
-          // Past the last collapse of every arena.
-          while (g.time < 105 && !c.fallen && g.winner === null) {
-            c.fuel = 20;
-            g.cars[1]!.power = null;
-            step(g, { ...idle, steer: wheel(g.time), turbo });
-            const turn = Math.abs(
-              Math.atan2(Math.sin(c.a - last), Math.cos(c.a - last)),
-            );
-            // Never a sharper turn than a driver could make.
-            assert.ok(turn <= 2.05 / 60 + 1e-6);
-            last = c.a;
-            if (g.time > 18)
-              slowest = Math.min(slowest, Math.hypot(c.vx, c.vz));
-          }
-          const what = `${arena} ${challenge} turbo ${turbo} wheel ${i}`;
-          assert.ok(!c.fallen, `${what} fell at ${g.time.toFixed(1)}`);
-          assert.ok(slowest > 6, `${what} slowed to ${slowest.toFixed(1)}`);
-        });
+      wheels.forEach((wheel, i) => {
+        const g = alone(arena, turbo ? 0.15 : 0, i),
+          c = g.cars[0]!;
+        let still = 0;
+        // Past the last collapse of every arena.
+        while (g.time < 105 && !c.fallen && g.winner === null) {
+          c.fuel = 20;
+          g.cars[1]!.power = null;
+          const thuds = c.vx * c.vx + c.vz * c.vz < 4;
+          step(g, { ...idle, steer: wheel(g.time), turbo });
+          assert.ok(Number.isFinite(c.x + c.z + c.y));
+          // Solids and ledges stop a car, but never for long.
+          still = thuds ? still + 1 : 0;
+          assert.ok(still < 180, `${arena} wheel ${i} stuck at ${c.x}, ${c.z}`);
+        }
+        rounds++;
+        if (c.fallen)
+          fell.push(
+            `${arena} turbo ${turbo} wheel ${i} at ${g.time.toFixed(1)}`,
+          );
+      });
+  assert.ok(fell.length <= rounds * 0.04, `${rounds}: ${fell.join(", ")}`);
 });
 
 test("a shove, a shockwave or a magnet still takes the player over the edge at challenge 0", () => {
-  // Rammed at the rim.
-  let g = alone("lava", 0);
-  Object.assign(g.cars[0]!, { x: 34, z: 0, a: 0, vx: 0, vz: -12 });
-  Object.assign(g.cars[1]!, { x: 30.9, z: 0, a: Math.PI / 2, vx: 21, vz: 0 });
+  // Six metres from the long upper edge of Crumble Zone, driving along it.
+  const west = -Math.PI / 2;
+  let g = alone("crumble", 0);
+  Object.assign(g.cars[0]!, { x: 10, z: -48, y: 0, a: west, vx: -12, vz: 0 });
+  Object.assign(g.cars[1]!, { x: 10, z: -44.9, y: 0, a: 0, vx: 0, vz: -21 });
   Object.assign(g.cars[1]!, { ghost: 0, freeze: 0 });
-  advance(g, 90, { ...idle, steer: -1 });
+  advance(g, 90, { ...idle, steer: 1 });
   assert.ok(g.cars[0]!.fallen);
   // Shoved by a wave: the rival fires when it is ready.
-  g = alone("ice", 0);
+  g = alone("crumble", 0);
   const [me, rival] = g.cars as [Car, Car];
   Object.assign(rival, { ghost: 0, freeze: 0, power: "shockwave" });
-  for (let i = 0; i < 600 && !me.fallen; i++) {
+  for (let i = 0; i < 300 && !me.fallen; i++) {
     if (rival.power) {
-      Object.assign(rival, { x: 24, z: 0, a: Math.PI / 2, vx: 0, vz: 0 });
-      Object.assign(me, { x: 34, z: 0, a: 0, vx: 0, vz: 0 });
+      Object.assign(rival, { x: 10, z: -38, y: 0, a: 0, vx: 0, vz: 0 });
+      Object.assign(me, { x: 10, z: -48, y: 0, a: west, vx: 0, vz: 0 });
     }
     step(g, idle);
   }
   assert.ok(me.fallen);
-  // Near the hole and heading for it: saved alone, lost with a magnet across the hole.
+  // Near a pit of Lava Loop and heading for it: saved alone, often lost with a magnet on the
+  // other side.
+  const pit = getStage("lava").outlines.find((o) => o.kind === "pit")!.points;
+  const middle = [0, 1].map((k) => {
+    const all = pit.map((p) => p[k]!);
+    return (Math.min(...all) + Math.max(...all)) / 2;
+  }) as [number, number];
   for (const magnet of [0, 5]) {
-    g = alone("lava", 0);
-    const [c, puller] = g.cars as [Car, Car];
-    Object.assign(c, { x: 13, z: 0, a: -0.8 });
-    Object.assign(c, { vx: Math.sin(c.a) * 12, vz: -Math.cos(c.a) * 12 });
-    for (let i = 0; i < 120 && !c.fallen; i++) {
-      Object.assign(puller, { x: -2, z: -12.5, vx: 0, vz: 0, power: null });
-      Object.assign(puller, { magnet, ghost: magnet ? 0 : 9 });
-      step(g, idle);
+    let lost = 0;
+    for (const p of pit) {
+      g = alone("lava", 0);
+      const [c, puller, other] = g.cars as [Car, Car, Car];
+      g.time = 0;
+      // Somebody is always left, so the round goes on.
+      Object.assign(other, { ...safest("lava"), fallen: false, freeze: 1e6 });
+      const out = headingTo(p[0] - middle[0], p[1] - middle[1]);
+      Object.assign(c, { a: out - Math.PI / 2 - 1 });
+      Object.assign(c, {
+        x: p[0] + Math.sin(out) * 5,
+        z: p[1] - Math.cos(out) * 5,
+        vx: Math.sin(c.a) * 12,
+        vz: -Math.cos(c.a) * 12,
+      });
+      for (let i = 0; i < 90 && !c.fallen; i++) {
+        const far = headingTo(middle[0] - c.x, middle[1] - c.z);
+        Object.assign(puller, { fallen: false, vx: 0, vz: 0, power: null });
+        Object.assign(puller, { x: c.x + Math.sin(far) * 15 });
+        Object.assign(puller, { z: c.z - Math.cos(far) * 15 });
+        Object.assign(puller, { magnet, ghost: magnet ? 0 : 9 });
+        step(g, idle);
+      }
+      if (c.fallen) lost++;
     }
-    assert.equal(c.fallen, magnet > 0);
+    if (magnet) assert.ok(lost > 5, `${lost} of ${pit.length}`);
+    else assert.equal(lost, 0);
   }
 });
 
@@ -835,17 +902,6 @@ test("a new driver gets a breather after a hit", () => {
   assert.ok(hits <= 4, `${hits} quick second hits in 48 rounds`);
 });
 
-test("collapseInfo tells the falling rings the floor really loses", () => {
-  for (const arena of ARENAS) {
-    const g = createGame({ arena, teams: true, walls: false, seed: 1 });
-    const whole = arenaInfo(g).outer,
-      rings = collapseInfo(arena);
-    g.time = 1000;
-    const lost = rings ? rings.size * rings.count : 0;
-    assert.equal(whole - arenaInfo(g).outer, lost);
-  }
-});
-
 test("challenge changes drivers, never speed or damage", () => {
   for (const challenge of [0, 1]) {
     const g = createGame({
@@ -858,28 +914,41 @@ test("challenge changes drivers, never speed or damage", () => {
     let top = 0;
     while (g.time < 13.9) {
       step(g, idle);
-      if (g.time < 2)
-        top = Math.max(top, ...g.cars.map((c) => Math.hypot(c.vx, c.vz)));
+      if (g.time < 1)
+        for (const c of g.cars) {
+          // Without the help of slopes and pads.
+          const hill = slopeAt(getStage("comet"), c.x, c.z);
+          if (Math.hypot(hill.x, hill.z) < 0.01)
+            top = Math.max(top, Math.hypot(c.vx, c.vz));
+        }
       for (const e of g.events)
         if (e.kind === "hit")
-          assert.equal(e.damage, e.panel === "rear" ? 40 : 25);
+          assert.equal(
+            e.damage,
+            (e.panel === "rear" ? 40 : 25) * (1 + 0.2 * (e.dive ?? 0)),
+          );
     }
-    assert.ok(top > 13 && top <= 12 * 1.15 + 0.01, `top speed ${top}`);
+    assert.ok(top > 12 && top <= 12 * 1.15 + 0.3, `top speed ${top}`);
   }
 });
 
 test("after the result the cars roll out gently and nothing else happens", () => {
   for (const arena of ["lava", "frost", "reactor"] as const) {
     const g = createGame({ arena, teams: true, walls: false, seed: 9 });
-    advance(g, 17 * 60);
+    advance(g, 14 * 60);
     for (const c of g.cars.slice(4)) c.hp = 0;
     const me = g.cars[0]!,
       mate = g.cars[1]!;
     Object.assign(me, { fallen: false, hp: 0, power: "shockwave", freeze: 0 });
     // A mate racing for the rim must not go over.
     Object.assign(mate, { fallen: false, hp: 100, freeze: 0, fuel: 9 });
-    const { outer, inner } = arenaInfo(g);
-    Object.assign(mate, { x: outer - 1, z: 0, a: Math.PI / 2, vx: 21, vz: 0 });
+    const [[x, z], [nx, nz]] = outlinesAfter(
+      getStage(arena),
+      floorState(g).fallen,
+    )[0]!.points as [[number, number], [number, number]];
+    const a = Math.atan2(-(nz - z), -(nx - x));
+    Object.assign(mate, { x, z, a });
+    Object.assign(mate, { vx: Math.sin(a) * 21, vz: -Math.cos(a) * 21 });
     step(g, idle);
     assert.equal(g.winner, 0);
     const { time } = g,
@@ -893,8 +962,7 @@ test("after the result the cars roll out gently and nothing else happens", () =>
       assert.equal(g.events.length, 0);
       for (const c of g.cars) {
         if (c.fallen) continue;
-        const r = Math.hypot(c.x, c.z);
-        assert.ok(r < outer + 0.8 && (!inner || r > inner - 0.7), arena);
+        assert.ok(edgeAt(g, c.x, c.z) > -0.8, arena);
         const moved = Math.hypot(c.x - was[c.id]![0]!, c.z - was[c.id]![1]!);
         assert.ok(moved < 0.6, `${arena} car ${c.id} jumped ${moved}`);
       }

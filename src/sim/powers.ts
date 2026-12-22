@@ -1,4 +1,5 @@
 /** The six powers. */
+import { groundOf, hiddenFrom } from "./ground.ts";
 import { facing } from "./maths.ts";
 import {
   DT,
@@ -25,7 +26,7 @@ export function rollPower(car: Car, random: () => number): Power {
   return power;
 }
 
-/** The nearest rival in view. A working rival goes before a wreck. */
+/** The nearest rival in view, not behind a solid. A working rival goes before a wreck. */
 export function freezeTarget(game: Game, car: Car): Car | undefined {
   let best: Car | undefined,
     bestScore = Infinity;
@@ -34,7 +35,7 @@ export function freezeTarget(game: Game, car: Car): Car | undefined {
     if (!reachable(car, e) || d >= FREEZE.range) continue;
     if (facing(car.a, e.x - car.x, e.z - car.z) <= FREEZE.minCos) continue;
     const score = d + (e.hp <= 0 ? 100 : 0);
-    if (score < bestScore) {
+    if (score < bestScore && !hiddenFrom(groundOf(game).stage, car, e)) {
       bestScore = score;
       best = e;
     }
@@ -61,11 +62,12 @@ export function activate(game: Game, car: Car) {
   emit(game, car, "power", { power });
 }
 
-/** The push is a shove, so it carries equally far on ice and on rock. */
+/** The push is a shove, so it carries equally far on ice and on rock. Solids give cover. */
 function shockwave(game: Game, car: Car) {
   for (const e of game.cars) {
     const d = distance(e, car);
     if (!reachable(car, e) || d >= SHOCKWAVE.range || d < 0.01) continue;
+    if (hiddenFrom(groundOf(game).stage, car, e)) continue;
     const force = SHOCKWAVE.force * (1 - d / SHOCKWAVE.fade);
     const x = ((e.x - car.x) / d) * force,
       z = ((e.z - car.z) / d) * force;

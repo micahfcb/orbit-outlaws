@@ -5,6 +5,7 @@ import { createDisasters } from "./disasters";
 import { createDriving } from "./driving";
 import { createImpacts } from "./impacts";
 import { createKit } from "./kit";
+import { createPlaces } from "./places";
 import { createPowers } from "./powers";
 
 /**
@@ -20,10 +21,16 @@ export function createVfxPart({ shared, renderer }: PartContext): Part {
   const disasters = createDisasters(kit);
   const driving = createDriving(kit);
   const celebration = createCelebration(kit);
+  const places = createPlaces(kit);
   let warmFrames = 0;
 
   function react(e: GameEvent) {
+    kit.fromCar(e.id);
     switch (e.kind) {
+      case "land": return places.land(e);
+      case "thud": return places.thud(e);
+      case "bounce": return places.bounce(e);
+      case "pad": return places.pad(e);
       case "hit": return impacts.hit(e);
       case "bump": return impacts.bump(e);
       case "block": return impacts.block(e);

@@ -5,6 +5,8 @@ import { CHANNELS, PALETTE } from "./kit";
 import type { Kit } from "./kit";
 import type { RibbonLook } from "./ribbons";
 import { CELL, look } from "./sprites";
+import { terrain } from "../terrain";
+import { base } from "./pool";
 
 const JET = look({ cell: CELL.streak, mode: "streak", size: [0.24, 0.1], vary: 0.4, life: [0.14, 0.3], power: 2.8, drag: 3 });
 const KICK = look({ cell: CELL.flare, size: [2.6, 0.6], life: 0.2, power: 2.4 });
@@ -47,16 +49,18 @@ export function createDriving(kit: Kit) {
   function drive(c: Car, icy: boolean) {
     const p = kit.anchors[c.id],
       fx = Math.sin(p.z), fz = -Math.cos(p.z),
-      base = c.id * CHANNELS,
+      first = c.id * CHANNELS,
       moving = Math.hypot(c.vx, c.vz),
       working = c.hp > 0 && !c.fallen && c.ghost <= 0;
     kit.team(c.id, team);
+    // Everything here happens at the tail, which is lower than the middle on the way up a hill.
+    base.y = p.w - (c.air ? 0 : terrain.incline(p.x, p.y, p.z).along * 1.9);
 
     if (working && c.boosting && moving > 2) {
       if (!wasBoosting[c.id]) ignite(c, p.x, p.y, fx, fz);
       for (let k = 0; k < 2; k++) {
         const s = k ? 0.83 : -0.83;
-        kit.ribbons.extend(base + k, p.x - fx * 1.95 - fz * s, 0.8, p.y - fz * 1.95 + fx * s, fx, fz, trail);
+        kit.ribbons.extend(first + k, p.x - fx * 1.95 - fz * s, base.y + 0.8, p.y - fz * 1.95 + fx * s, fx, fz, trail);
       }
       if (!kit.reduced)
         for (let i = kit.often(26); i > 0; i--) {
@@ -64,23 +68,23 @@ export function createDriving(kit: Kit) {
           kit.sparks.emit(JET, p.x - fx * 2 - fz * s, 0.8, p.y - fz * 2 + fx * s, c.vx * 0.5 - fx * 7 + (Math.random() - 0.5) * 2, Math.random() * 1.6, c.vz * 0.5 - fz * 7 + (Math.random() - 0.5) * 2, { tint: team });
         }
     } else {
-      kit.ribbons.stop(base);
-      kit.ribbons.stop(base + 1);
+      kit.ribbons.stop(first);
+      kit.ribbons.stop(first + 1);
     }
     wasBoosting[c.id] = working && c.boosting ? 1 : 0;
 
     // Sideways speed across the tyres is a skid.
     const slip = Math.abs(c.vx * -fz + c.vz * fx),
-      grounded = !c.fallen && c.ghost <= 0 && kit.overFloor(p.x, p.y);
+      grounded = !c.fallen && !c.air && c.ghost <= 0 && kit.overFloor(p.x, p.y);
     const marks = grounded && moving > 4 && (slip > (icy ? 2.4 : 1.6) || (c.boosting && working));
     for (let k = 0; k < 2; k++) {
-      const s = k ? 1.15 : -1.15, channel = base + 2 + k;
+      const s = k ? 1.15 : -1.15, channel = first + 2 + k;
       if (!marks) {
         kit.ribbons.stop(channel);
         continue;
       }
       const x = p.x - fx * 1.1 - fz * s, z = p.y - fz * 1.1 + fx * s;
-      kit.ribbons.extend(channel, x, 0.03, z, fx, fz, icy ? scratch : rubber);
+      kit.ribbons.extend(channel, x, base.y, z, fx, fz, icy ? scratch : rubber);
     }
     if (!grounded || moving < 4) return;
     const side = Math.random() < 0.5 ? -1.15 : 1.15,

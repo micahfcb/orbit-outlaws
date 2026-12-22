@@ -2,7 +2,8 @@ export const clamp = (n: number, lo: number, hi: number) =>
   Math.max(lo, Math.min(hi, n));
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 /** Wraps an angle to -PI..PI. */
-export const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+export const wrap = (a: number) =>
+  a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
 /** Heading that points along (dx, dz). Heading 0 faces -Z. */
 export const headingTo = (dx: number, dz: number) => Math.atan2(dx, -dz);
 /** Cosine between a heading and the direction (dx, dz). 1 = straight ahead. */

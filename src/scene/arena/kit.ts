@@ -46,6 +46,7 @@ export class Kit {
   private c = new T.Vector3();
   private n = new T.Vector3();
   private e = new T.Vector3();
+  private bent = new T.Vector3();
   private paintState: Required<Paint> = {
     color: 0,
     color2: 0,
@@ -60,6 +61,8 @@ export class Kit {
   };
   private low: V3 = [0, 0, 0];
   private high: V3 = [0, 0, 0];
+  /** Moves finished points, for example from a straight piece onto a curved edge. */
+  bend: ((p: T.Vector3, n: T.Vector3) => void) | null = null;
 
   paint(p: Paint) {
     this.paintState = {
@@ -120,6 +123,10 @@ export class Kit {
     if (this.count >= this.size) this.grow();
     const i = this.count++,
       s = this.paintState;
+    if (this.bend) {
+      p = this.bent.copy(p);
+      this.bend(p, n);
+    }
     this.position.set([p.x, p.y, p.z], i * 3);
     this.normal.set([n.x * 127, n.y * 127, n.z * 127, 0], i * 4);
     const t =

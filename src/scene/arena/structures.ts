@@ -7,9 +7,9 @@ import type { Look } from "./looks";
 type V3 = [number, number, number];
 type Rand = () => number;
 /** Draws one structure at the origin, standing on y=0. `size` is about its height in metres. */
-type Sculpt = (kit: Kit, look: Look, rand: Rand, size: number) => void;
+export type Sculpt = (kit: Kit, look: Look, rand: Rand, size: number) => void;
 
-const between = (rand: Rand, a: number, b: number) => a + rand() * (b - a);
+export const between = (rand: Rand, a: number, b: number) => a + rand() * (b - a);
 const arc = (r: number, from: number, to: number, n: number, y = 0): V3[] =>
   Array.from({ length: n + 1 }, (_, i) => {
     const a = from + ((to - from) * i) / n;
@@ -24,7 +24,7 @@ function local(kit: Kit, m: ReturnType<typeof at>, draw: () => void) {
 }
 
 /** A floating island: the ground of a structure, with a ragged root below. */
-function island(kit: Kit, look: Look, rand: Rand, r: number, top?: Paint) {
+export function island(kit: Kit, look: Look, rand: Rand, r: number, top?: Paint) {
   const n = 11,
     wob = Array.from({ length: n }, () => between(rand, 0.78, 1.18));
   const ring = (k: number, y: number, x = 0, z = 0) =>
@@ -58,7 +58,7 @@ function ripple(rand: Rand, waves: number[]) {
 }
 const HOT = [0xffd060, 0xffa336, 0xff7a1e, 0xff5a14, 0xf0420f, 0xc22c0c];
 
-const volcano: Sculpt = (kit, look, rand, h) => {
+export const volcano: Sculpt = (kit, look, rand, h) => {
   const n = 34,
     w = h * between(rand, 0.56, 0.66);
   const broad = ripple(rand, [2, 3, 5]),
@@ -192,7 +192,7 @@ const volcano: Sculpt = (kit, look, rand, h) => {
   }
 };
 /** A torn cliff with lava falling over its edge into the sea. */
-const mesa: Sculpt = (kit, look, rand, h) => {
+export const mesa: Sculpt = (kit, look, rand, h) => {
   const n = 30,
     edge = ripple(rand, [3, 5, 8]),
     fine = ripple(rand, [9, 14]);
@@ -290,7 +290,7 @@ function bloom(
   }
 }
 /** A natural bridge of rock, still dripping. */
-const stoneArch: Sculpt = (kit, look, rand, h) => {
+export const stoneArch: Sculpt = (kit, look, rand, h) => {
   const wob = ripple(rand, [3, 5, 9]);
   kit.paint({
     color: look.rock,
@@ -334,7 +334,7 @@ const stoneArch: Sculpt = (kit, look, rand, h) => {
   }
   bloom(kit, look, rand, h * 0.26, h * 0.62, -h * 0.05, h * 0.3);
 };
-const spire: Sculpt = (kit, look, rand, h) => {
+export const spire: Sculpt = (kit, look, rand, h) => {
   const n = 7,
     lean = between(rand, -0.16, 0.16) * h,
     turn = rand() * TAU;
@@ -360,7 +360,7 @@ const spire: Sculpt = (kit, look, rand, h) => {
     ),
   );
 };
-const columns: Sculpt = (kit, look, rand, h) => {
+export const columns: Sculpt = (kit, look, rand, h) => {
   // Basalt organ pipes
   const s = h * 0.13;
   bloom(kit, look, rand, h * 0.36, h * 0.3, h * 0.02, h * 0.36);
@@ -393,7 +393,7 @@ const ice = (look: Look): Paint => ({
   clear: 0.85,
   gloss: 1,
 });
-const crystals: Sculpt = (kit, look, rand, h) => {
+export const crystals: Sculpt = (kit, look, rand, h) => {
   const n = 6 + Math.floor(rand() * 3);
   for (let i = 0; i < n; i++) {
     const main = i === 0,
@@ -415,7 +415,7 @@ const crystals: Sculpt = (kit, look, rand, h) => {
     );
   }
 };
-const cathedral: Sculpt = (kit, look, rand, h) => {
+export const cathedral: Sculpt = (kit, look, rand, h) => {
   // A nave of paired crystals that lean together, under one great spire
   for (let i = 0; i < 4; i++)
     for (const s of [-1, 1]) {
@@ -439,7 +439,7 @@ const cathedral: Sculpt = (kit, look, rand, h) => {
     kit.rock([h * 0.04, h * 0.08, h * 0.04], 0, rand, 0),
   );
 };
-const crane: Sculpt = (kit, look, rand, h) => {
+export const crane: Sculpt = (kit, look, rand, h) => {
   const w = h * 0.055,
     steel: Paint = {
       color: look.rock,
@@ -516,7 +516,7 @@ const crane: Sculpt = (kit, look, rand, h) => {
     );
   });
 };
-const depot: Sculpt = (kit, _look, rand, h) => {
+export const depot: Sculpt = (kit, _look, rand, h) => {
   const shades = [0x8c3d22, 0x3d5a66, 0xb98718, 0x4a4644, 0x6b6a3a];
   const s = h * 0.3;
   for (let i = 0; i < 6; i++) {
@@ -546,7 +546,7 @@ const depot: Sculpt = (kit, _look, rand, h) => {
   kit.paint({ color: 0xffd04a, glow: 1, pulse: 0.25 });
   local(kit, at(0, s * 3, 0), () => kit.box(0.4, 0.5, 0.4));
 };
-const arches: Sculpt = (kit, look, rand, h) => {
+export const arches: Sculpt = (kit, look, rand, h) => {
   // Prominences: ropes of light that leave the surface and return
   for (let i = 0; i < 3; i++) {
     const r = h * (0.95 - i * 0.24),
@@ -611,7 +611,7 @@ const arches: Sculpt = (kit, look, rand, h) => {
       ),
     );
 };
-const sunDial: Sculpt = (kit, look, rand, h) => {
+export const sunDial: Sculpt = (kit, look, rand, h) => {
   // Golden mirror petals around a burning heart
   const n = 16;
   kit.paint({
@@ -656,7 +656,7 @@ const sunDial: Sculpt = (kit, look, rand, h) => {
     kit.rock([h * 0.11, h * 0.11, h * 0.11], 2, rand, 0, true);
   });
 };
-const serac: Sculpt = (kit, look, rand, h) => {
+export const serac: Sculpt = (kit, look, rand, h) => {
   // Terraced glacier cliffs with frozen falls
   const steps = 4;
   for (let i = 0; i < steps; i++) {
@@ -716,7 +716,7 @@ const serac: Sculpt = (kit, look, rand, h) => {
         ]),
     );
 };
-const iceBridge: Sculpt = (kit, look, rand, h) => {
+export const iceBridge: Sculpt = (kit, look, rand, h) => {
   kit.paint({
     color: look.rock,
     color2: look.rock2,
@@ -747,7 +747,7 @@ const iceBridge: Sculpt = (kit, look, rand, h) => {
     );
   }
 };
-const boulder: Sculpt = (kit, look, rand, h) => {
+export const boulder: Sculpt = (kit, look, rand, h) => {
   kit.paint({
     color: look.rock,
     color2: look.rock2,
@@ -758,7 +758,7 @@ const boulder: Sculpt = (kit, look, rand, h) => {
   });
   kit.rock([h * 0.6, h * 0.45, h * 0.52], 4, rand, 0.24, true);
 };
-const mine: Sculpt = (kit, look, rand, h) => {
+export const mine: Sculpt = (kit, look, rand, h) => {
   // A drill rig and dish bolted to a giant asteroid
   local(kit, at(0, -h * 0.36, 0), () => boulder(kit, look, rand, h * 1.1));
   const steel: Paint = {
@@ -816,7 +816,7 @@ const mine: Sculpt = (kit, look, rand, h) => {
     );
   }
 };
-const coolingTower: Sculpt = (kit, look, _rand, h) => {
+export const coolingTower: Sculpt = (kit, look, _rand, h) => {
   const wall = (y: number) => h * (0.2 + 0.16 * (1.25 * y - 0.95) ** 2 + 0.02);
   const p: [number, number][] = Array.from({ length: 8 }, (_, i) => [
     wall(i / 7),
@@ -861,7 +861,7 @@ const coolingTower: Sculpt = (kit, look, _rand, h) => {
     );
   }
 };
-const coil: Sculpt = (kit, look, _rand, h) => {
+export const coil: Sculpt = (kit, look, _rand, h) => {
   kit.paint({
     color: look.rock,
     color2: look.rock2,
@@ -912,7 +912,7 @@ const coil: Sculpt = (kit, look, _rand, h) => {
     14,
   );
 };
-const gate: Sculpt = (kit, look, _rand, h) => {
+export const gate: Sculpt = (kit, look, _rand, h) => {
   // A speed gate: twin rings with racing chevrons
   local(kit, at(0, h * 0.46, 0), () => {
     kit.paint({
@@ -939,7 +939,7 @@ const gate: Sculpt = (kit, look, _rand, h) => {
     }
   });
 };
-const comet: Sculpt = (kit, look, rand, h) => {
+export const comet: Sculpt = (kit, look, rand, h) => {
   // A captured comet with a banner of light
   const y = h * between(rand, 0.35, 0.6);
   local(kit, at(0, y, 0, (rand() - 0.5) * 0.7, 1, 0, 0.14), () => {
@@ -964,7 +964,7 @@ const comet: Sculpt = (kit, look, rand, h) => {
     }
   });
 };
-const crescent: Sculpt = (kit, look, rand, h) => {
+export const crescent: Sculpt = (kit, look, rand, h) => {
   // A standing crescent moon, cut from obsidian, lit along the inner blade
   const turn = between(rand, -0.5, 0.5);
   local(kit, at(0, h * 0.52, 0, 0, 1, 0, turn), () => {
@@ -1031,7 +1031,7 @@ const crescent: Sculpt = (kit, look, rand, h) => {
     }
   });
 };
-const obelisk: Sculpt = (kit, look, rand, h) => {
+export const obelisk: Sculpt = (kit, look, rand, h) => {
   const w = h * 0.1;
   kit.paint({ color: look.rock, color2: look.rock2, y0: 0, y1: h, gloss: 1 });
   kit.loft([
@@ -1067,7 +1067,7 @@ const obelisk: Sculpt = (kit, look, rand, h) => {
     );
   });
 };
-const claws: Sculpt = (kit, look, rand, h) => {
+export const claws: Sculpt = (kit, look, rand, h) => {
   // Claws that hold a captive star
   kit.paint({
     color: look.rock,
@@ -1124,7 +1124,7 @@ const claws: Sculpt = (kit, look, rand, h) => {
     ),
   );
 };
-const pine: Sculpt = (kit, look, rand, h) => {
+export const pine: Sculpt = (kit, look, rand, h) => {
   // Frost pines: crystal tiers under fresh snow
   kit.paint({ color: look.side });
   kit.lathe(
@@ -1187,7 +1187,7 @@ const pine: Sculpt = (kit, look, rand, h) => {
     );
   }
 };
-const flower: Sculpt = (kit, look, rand, h) => {
+export const flower: Sculpt = (kit, look, rand, h) => {
   for (let ring = 0; ring < 2; ring++)
     for (let i = 0; i < 6; i++) {
       kit.paint({
@@ -1209,7 +1209,7 @@ const flower: Sculpt = (kit, look, rand, h) => {
     kit.rock([h * 0.07, h * 0.12, h * 0.07], 1, rand, 0, true),
   );
 };
-const portal: Sculpt = (kit, look, rand, h) => {
+export const portal: Sculpt = (kit, look, rand, h) => {
   // The broken frame of a gate, its pieces drifting apart
   const n = 9;
   for (let i = 0; i < n; i++) {
@@ -1245,7 +1245,7 @@ const portal: Sculpt = (kit, look, rand, h) => {
     );
   }
 };
-const talon: Sculpt = (kit, look, rand, h) => {
+export const talon: Sculpt = (kit, look, rand, h) => {
   // Dark thorns that bend toward the arena
   for (let i = 0; i < 3; i++) {
     const s = h * (1 - i * 0.24),

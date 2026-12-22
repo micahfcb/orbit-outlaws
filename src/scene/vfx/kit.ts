@@ -6,7 +6,8 @@ import { Echoes } from "./echoes";
 import { Fireballs } from "./fireballs";
 import { Hexes } from "./hexes";
 import { createLights } from "./lights";
-import { createVfxUniforms } from "./pool";
+import { base, createVfxUniforms } from "./pool";
+import { terrain } from "../terrain";
 import { Ribbons } from "./ribbons";
 import { Rings } from "./rings";
 import { Solids } from "./solids";
@@ -40,17 +41,13 @@ export type Kit = ReturnType<typeof createKit>;
 export function createKit(shared: SharedUniforms) {
   const uniforms = createVfxUniforms(shared);
   const atlas = createAtlas();
-  const floor = uniforms.uFloor.value;
-  const overFloor = (x: number, z: number) => {
-    const r = Math.hypot(x, z);
-    return r < floor.x && r > floor.y;
-  };
 
   // One draw call each. The order puts light on top of smoke, and marks below everything.
   const decals = new Sprites(uniforms, atlas, {
     capacity: 40,
     order: 10,
     fade: [0.02, 0.6],
+    flat: true,
   });
   const ribbons = new Ribbons(uniforms, CAR_COUNT * CHANNELS, 11);
   const rings = new Rings(uniforms, 12);
@@ -69,7 +66,7 @@ export function createKit(shared: SharedUniforms) {
     fade: [0.03, 0.62],
   });
   const speedLines = createSpeedLines(uniforms, 30);
-  const solids = new Solids(uniforms, overFloor, 1);
+  const solids = new Solids(uniforms, 1);
   const fireballs = new Fireballs(uniforms, 2);
   const lights = createLights(shared);
 
@@ -94,7 +91,7 @@ export function createKit(shared: SharedUniforms) {
     fireballs,
     lights,
     anchors: uniforms.uAnchor.value,
-    overFloor,
+    overFloor: terrain.onFloor,
     /** This frame's facts. */
     clock: 0,
     dt: 0,
@@ -102,6 +99,18 @@ export function createKit(shared: SharedUniforms) {
     density: 1,
     frame: null as unknown as PartFrame,
 
+    /** Heights in the next effects count from the wheels of this car. */
+    fromCar(id: number) {
+      base.y = kit.frame.heights[id] ?? 0;
+    },
+    /** Heights in the next effects count from the floor at this place. */
+    fromFloor(x: number, z: number) {
+      base.y = terrain.height(x, z);
+    },
+    /** Heights in the next effects are world heights. */
+    fromZero() {
+      base.y = 0;
+    },
     /** Particle count for the present quality tier. */
     some(n: number) {
       return Math.max(1, Math.round(n * kit.density));
@@ -150,14 +159,14 @@ export function createKit(shared: SharedUniforms) {
         (frame.reduced ? 0.7 : 1);
       uniforms.uGain.value = frame.quality.post ? 1 : 0.7;
       uniforms.uAdd.value = frame.quality.post ? 1 : 0.45;
-      floor.set(frame.info.outer, frame.info.inner);
       for (let i = 0; i < CAR_COUNT; i++)
         uniforms.uAnchor.value[i].set(
           frame.poses[i * 3],
           frame.poses[i * 3 + 1],
           frame.poses[i * 3 + 2],
-          0,
+          frame.heights[i],
         );
+      base.y = 0;
       for (const s of timed) s.begin(frame.clock);
       streams.begin();
       lights.begin(frame.clock);

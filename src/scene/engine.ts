@@ -50,6 +50,7 @@ import { createQuality } from "./quality";
 import { floorState, getStage } from "../game";
 import { radii } from "./radii";
 import { createSky } from "./sky";
+import { terrain } from "./terrain";
 import "./tone";
 
 /**
@@ -231,7 +232,8 @@ export function createEngine(
 
     // The camera moves first, so every part sees this frame's view.
     const info = radii(frame.game);
-    rig.update(frame, info, dt, width, height);
+    if (!isMenu) terrain.use(frame.game);
+    rig.update(frame, dt, width, height);
     Object.assign(partFrame, frame);
     partFrame.dt = dt;
     partFrame.clock = clock;
@@ -444,6 +446,11 @@ export function createEngine(
     };
     if (lastFrame?.view === "menu") await settled(BUILD_FRAMES);
     if (!wanted()) return false;
+    // A collapse must not cost a frame, so the floor after each one is worked out now.
+    for (const _ of terrain.prepare(game)) {
+      await nextFrame();
+      if (!wanted()) return false;
+    }
     // The floor picture of the low tier needs the reflection map of this place.
     if (!sky.ready(place)) guard("sky", () => sky.finish(place));
     // Models, floors and textures first, one part per frame. Parts keep what they have built.

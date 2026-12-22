@@ -33,6 +33,20 @@ const slope = { x: 0, z: 0 };
  * result is shared: read it before the next call.
  */
 export function slopeAt(stage: Stage, x: number, z: number) {
+  const g = stage.grid,
+    h = g.height,
+    i = cell(g, x, z);
+  const a = h[i],
+    b = h[i + 1],
+    c = h[i + g.nx],
+    d = h[i + g.nx + 1];
+  if (Math.max(a, b, c, d) - Math.min(a, b, c, d) <= BREAK) {
+    const u = (x - g.x0) / g.step - (i % g.nx),
+      v = (z - g.z0) / g.step - Math.floor(i / g.nx);
+    slope.x = ((b - a) * (1 - v) + (d - c) * v) / g.step;
+    slope.z = ((c - a) * (1 - u) + (d - b) * u) / g.step;
+    return slope;
+  }
   const here = heightAt(stage, x, z);
   const rise = (dx: number, dz: number) => {
     const on = heightAt(stage, x + dx, z + dz) - here,
