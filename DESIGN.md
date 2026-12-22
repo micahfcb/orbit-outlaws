@@ -106,11 +106,8 @@ type Game = {
 type Input = { steer: number; turbo: boolean; tap: boolean; power: boolean }; // steer -1 left, +1 right, turbo held, tap and power one-tick flags
 function createGame(config: Config): Game;
 function step(game: Game, input: Input): void; // mutates one 1/60 s tick. UI collects events after every step.
-function arenaInfo(game: Game): {
-  outer: number;
-  inner: number;
-  warning: number;
-}; // current circular radii, inner=0 for solid floors. warning=0 or next smaller radius when crumble warning active. In walls mode contain BOTH boundaries.
+function getStage(arena: Arena): Stage; // outline, height, ledges, solids, pads, lanes of the floor
+function floorState(game: Game): { fallen: number; warning: number }; // collapses so far, and the phase that shakes now (0 = none). In walls mode nothing falls.
 ```
 
 src/scene.ts exports createScene(canvas:HTMLCanvasElement) returning {render(game:Game,view:'menu'|'chase'|'cockpit',focus:number,events:GameEvent[],dt:number,reduced:boolean):void;dispose():void}. Scene handles resize including DPR itself. UI calls render every RAF with elapsed seconds (0 paused), events accumulated across ticks for frame, and car index to follow. Throw on WebGL init failure so UI shows retry message. In menu compose hero Nova centered at 70% across, 49% down, filling right half on landscape. Face 3/4 towards viewer and left. Left 43% and bottom 21% reserved for UI. Menu time independent from simulation. In match show team-colored indicators on cars. No other UI in renderer.
@@ -128,7 +125,7 @@ Open to pilot Nova within 5 seconds. Cinematic, playful, kinetic. Landscape tabl
 
 Eight distinct body designs, equal performance. Config.vehicle?: number is index 0..7, default 0. Model by car id = (id + (config.vehicle ?? 0)) % 8. UI exposes car choice in garage with 3D preview. Names in order: Nova (twin rockets), Comet (sleek fins), Titan (armored truck), Orbit (round saucer), Viper (low wedge), Volt (electric buggy), Phantom (stealth racer), Blaze (hot rod). Keep cyan team and red rival cues, individual paint, silhouettes and rear views must vary. Original instrumental arcade synth music after first interaction, settings for music and all sound. Nova normal speed about 12, wrecks ~1.65. Keep full steering while wrecked.
 
-12 selectable levels with distinct themes. Simulation owns Arena union and handling, renderer reads arenaInfo for radii and uses these theme directives. UI owns display names and level select. Keep original first 3. All modes work on every level, Wreck It prevents falling and collapsing. Numbers below are intended outer/inner radii, tune as needed for balanced gameplay.
+12 selectable levels with distinct themes. Simulation owns Arena union and handling, renderer reads getStage and floorState for the floor and uses these theme directives. UI owns display names and level select. Keep original first 3. All modes work on every level, Wreck It prevents falling and collapsing. Numbers below are the outer/inner radii of the round floors of the first releases; the stages in src/sim/stages replaced them.
 
 - lava Lava Loop, orange volcanic spires, 38/11
 - ice Ice Rink, blue crystals, low grip 38/0

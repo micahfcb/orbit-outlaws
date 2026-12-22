@@ -41,10 +41,11 @@ export function createStagePart(context: PartContext): Part {
     return m;
   };
   /** The full programs for the high tier, and small ones that light per vertex for the others. */
-  const solid = createSolidMaterial(uniforms, { near: 11, bumpers: false }),
+  const solid = createSolidMaterial(uniforms, { bumpers: false }),
+    solidHides = createSolidMaterial(uniforms, { near: 11, bumpers: false }),
     solidLow = createLowSolidMaterial(uniforms, "scenery"),
     solidNear = createLowSolidMaterial(uniforms, "near");
-  const bodyFine = createSolidMaterial(uniforms, { near: 0.1, bumpers: true }),
+  const bodyFine = createSolidMaterial(uniforms, { bumpers: true }),
     bodyLow = createLowSolidMaterial(uniforms, "body");
   /** Buildings on the floor may stand close to the lens, but not right in it. */
   const blockFine = createSolidMaterial(uniforms, { near: 3.4, bumpers: true });
@@ -54,9 +55,9 @@ export function createStagePart(context: PartContext): Part {
     shards = mesh(bodyFine, 0);
   shards.visible = false;
   const scenery = Array.from({ length: SECTORS }, () => mesh(solid, 1, true));
-  /** Never drawn in play. It only lets the engine warm up the program for things close by. */
-  const spare = mesh(solidNear, 1);
-  spare.visible = false;
+  /** Never drawn in play. They only let the engine warm up the programs for things close by. */
+  const spares = [solid, solidLow, solidNear, solidHides, blockFine].map((m) => mesh(m, 1));
+  for (const s of spares) s.visible = false;
   const glow = mesh(createGlowMaterial(uniforms), 1);
   const depths = createDepths(uniforms, baker.noise);
   depths.pit.renderOrder = 1;
@@ -66,6 +67,18 @@ export function createStagePart(context: PartContext): Part {
 
   const floor = mesh(solid, 0);
   floor.receiveShadow = true;
+  // The cars move after this part, so this waits until the floor is drawn.
+  floor.onBeforeRender = (_renderer, _scene, camera) => {
+    uniforms.uCarPose.value.forEach((c, i) => {
+      const dx = camera.position.x - c.x,
+        dz = camera.position.z - c.y,
+        l = Math.hypot(dx, dz) || 1;
+      // Without weight the car is gone, so it lies out of reach.
+      uniforms.uCarX.value[i >> 2].setComponent(i & 3, c.w < 0.01 ? 1e4 : c.x);
+      uniforms.uCarZ.value[i >> 2].setComponent(i & 3, c.y);
+      uniforms.uCarTurn.value[i].set(Math.cos(c.z), Math.sin(c.z), dx / l, dz / l);
+    });
+  };
   let fine: T.ShaderMaterial | null = null,
     low: ReturnType<typeof createLowFloor> | null = null,
     /** The stage whose floor the low tier has painted, or is painting. */
@@ -173,7 +186,7 @@ export function createStagePart(context: PartContext): Part {
       sceneryOf = "";
       const sectors = yield* buildScenery(arena, look, found);
       sectors.forEach((g, i) => replace(scenery[i], g));
-      spare.geometry = scenery[0].geometry;
+      for (const s of spares) s.geometry = scenery[0].geometry;
       sceneryOf = arena;
     }
     land = found;
@@ -286,10 +299,10 @@ export function createStagePart(context: PartContext): Part {
         z = poses[focus * 3 + 1];
       const behind = hidden(camera.position, x, z);
       uniforms.uView.value.set(x, heights[focus] + 0.7, z, behind ? 1 : 0);
-      blocks.material = rich ? blockFine : behind ? solidNear : bodyLow;
+      blocks.material = behind ? (rich ? blockFine : solidNear) : rich ? bodyFine : bodyLow;
       // Close to the edge, scenery may stand between the camera and the car. Then it must dissolve.
       const close = edgeNear(stage, camera.position.x, camera.position.z) < 3;
-      for (const s of scenery) s.material = rich ? solid : close ? solidNear : solidLow;
+      for (const s of scenery) s.material = close ? (rich ? solidHides : solidNear) : rich ? solid : solidLow;
       motes.mesh.geometry.instanceCount = Math.round(
         motes.count * (reduced ? 0.4 : rich ? 1 : quality.tier === "mid" ? 0.65 : 0.35),
       );
@@ -300,7 +313,7 @@ export function createStagePart(context: PartContext): Part {
       work = null;
       baker.dispose();
       low?.dispose();
-      for (const m of [solid, solidLow, solidNear, bodyFine, bodyLow, blockFine]) m.dispose();
+      for (const m of [solid, solidHides, solidLow, solidNear, bodyFine, bodyLow, blockFine]) m.dispose();
       for (const m of materials.values()) m.dispose();
       root.traverse((o) => {
         if (!(o instanceof T.Mesh)) return;

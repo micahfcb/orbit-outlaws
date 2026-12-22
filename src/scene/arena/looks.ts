@@ -4,8 +4,6 @@ import type { SurfaceStyle } from "./surface";
 /** Everything that makes one arena its own place, apart from geometry. Colours are sRGB. */
 export type Look = {
   surface: SurfaceStyle;
-  /** Size of one plate along the ring, metres. */
-  plate: number;
   /** Thickness of the platform, metres. */
   slab: number;
   /** Two floor tones, the groove colour and the paint colour. */
@@ -33,7 +31,6 @@ export type Look = {
   reflect: number;
   /** Rim light that bleeds onto the floor from the outer edge and from the pit. */
   spillOuter: number;
-  spillInner: number;
   pit: "molten" | "sun" | "energy" | "water" | "hole" | "plasma" | "none";
   pitDark: number;
   pitBright: number;
@@ -53,7 +50,6 @@ export type Look = {
 export const LOOKS: Record<Arena, Look> = {
   lava: {
     surface: "basalt",
-    plate: 4,
     slab: 1.3,
     base: 0x343848,
     tone: 0x5f657c,
@@ -72,7 +68,6 @@ export const LOOKS: Record<Arena, Look> = {
     roughness: 0.5,
     reflect: 1,
     spillOuter: 0.5,
-    spillInner: 1.1,
     pit: "molten",
     pitDark: 0x3a0c08,
     pitBright: 0xff7a18,
@@ -82,7 +77,6 @@ export const LOOKS: Record<Arena, Look> = {
   },
   ice: {
     surface: "ice",
-    plate: 4.4,
     slab: 1.2,
     base: 0x123f63,
     tone: 0x2d7ba0,
@@ -101,7 +95,6 @@ export const LOOKS: Record<Arena, Look> = {
     roughness: 0.14,
     reflect: 1.15,
     spillOuter: 0.4,
-    spillInner: 0,
     pit: "none",
     pitDark: 0,
     pitBright: 0,
@@ -111,7 +104,6 @@ export const LOOKS: Record<Arena, Look> = {
   },
   crumble: {
     surface: "plate",
-    plate: 4,
     slab: 1.1,
     base: 0x35383d,
     tone: 0x5c6066,
@@ -130,7 +122,6 @@ export const LOOKS: Record<Arena, Look> = {
     roughness: 0.52,
     reflect: 0.85,
     spillOuter: 0.4,
-    spillInner: 0,
     pit: "none",
     pitDark: 0,
     pitBright: 0,
@@ -140,7 +131,6 @@ export const LOOKS: Record<Arena, Look> = {
   },
   solar: {
     surface: "plate",
-    plate: 5,
     slab: 1.2,
     base: 0x4a3118,
     tone: 0x6e4a20,
@@ -159,7 +149,6 @@ export const LOOKS: Record<Arena, Look> = {
     roughness: 0.34,
     reflect: 1.25,
     spillOuter: 0.45,
-    spillInner: 1.0,
     pit: "sun",
     pitDark: 0xc23c04,
     pitBright: 0xffd257,
@@ -169,7 +158,6 @@ export const LOOKS: Record<Arena, Look> = {
   },
   glacier: {
     surface: "floes",
-    plate: 4.6,
     slab: 1.8,
     base: 0x13666a,
     tone: 0x86c9bd,
@@ -188,7 +176,6 @@ export const LOOKS: Record<Arena, Look> = {
     roughness: 0.36,
     reflect: 1,
     spillOuter: 0.35,
-    spillInner: 0.7,
     pit: "water",
     pitDark: 0x04363e,
     pitBright: 0x5ff5d8,
@@ -198,7 +185,6 @@ export const LOOKS: Record<Arena, Look> = {
   },
   meteor: {
     surface: "rock",
-    plate: 5,
     slab: 2,
     base: 0x4a342b,
     tone: 0x755342,
@@ -217,7 +203,6 @@ export const LOOKS: Record<Arena, Look> = {
     roughness: 0.8,
     reflect: 0.45,
     spillOuter: 0.4,
-    spillInner: 0,
     pit: "none",
     pitDark: 0,
     pitBright: 0,
@@ -227,7 +212,6 @@ export const LOOKS: Record<Arena, Look> = {
   },
   reactor: {
     surface: "circuit",
-    plate: 4,
     slab: 1.1,
     base: 0x1b1b28,
     tone: 0x3d3b54,
@@ -246,7 +230,6 @@ export const LOOKS: Record<Arena, Look> = {
     roughness: 0.22,
     reflect: 1.2,
     spillOuter: 0.35,
-    spillInner: 0.8,
     pit: "energy",
     pitDark: 0x06280c,
     pitBright: 0xa8ff3c,
@@ -256,7 +239,6 @@ export const LOOKS: Record<Arena, Look> = {
   },
   comet: {
     surface: "lacquer",
-    plate: 6,
     slab: 0.9,
     base: 0x35183f,
     tone: 0x552763,
@@ -275,7 +257,6 @@ export const LOOKS: Record<Arena, Look> = {
     roughness: 0.12,
     reflect: 1.2,
     spillOuter: 0.45,
-    spillInner: 0,
     pit: "none",
     pitDark: 0,
     pitBright: 0,
@@ -285,7 +266,6 @@ export const LOOKS: Record<Arena, Look> = {
   },
   eclipse: {
     surface: "circuit",
-    plate: 4,
     slab: 1.2,
     base: 0x12101f,
     tone: 0x231d3a,
@@ -304,7 +284,6 @@ export const LOOKS: Record<Arena, Look> = {
     roughness: 0.24,
     reflect: 1.2,
     spillOuter: 0.5,
-    spillInner: 0.7,
     pit: "hole",
     pitDark: 0x05020c,
     pitBright: 0xb884ff,
@@ -314,7 +293,6 @@ export const LOOKS: Record<Arena, Look> = {
   },
   core: {
     surface: "plate",
-    plate: 4.6,
     slab: 1.1,
     base: 0x1f171e,
     tone: 0x3a2b36,
@@ -333,7 +311,6 @@ export const LOOKS: Record<Arena, Look> = {
     roughness: 0.3,
     reflect: 0.8,
     spillOuter: 0.4,
-    spillInner: 1.1,
     pit: "plasma",
     pitDark: 0xd01f74,
     pitBright: 0xfff0fa,
@@ -343,7 +320,6 @@ export const LOOKS: Record<Arena, Look> = {
   },
   frost: {
     surface: "frost",
-    plate: 4,
     slab: 1.4,
     base: 0x393b7c,
     tone: 0xa5a4dd,
@@ -362,7 +338,6 @@ export const LOOKS: Record<Arena, Look> = {
     roughness: 0.42,
     reflect: 0.9,
     spillOuter: 0.35,
-    spillInner: 0,
     pit: "none",
     pitDark: 0,
     pitBright: 0,
@@ -372,7 +347,6 @@ export const LOOKS: Record<Arena, Look> = {
   },
   void: {
     surface: "fracture",
-    plate: 3.6,
     slab: 1.6,
     base: 0x1c202e,
     tone: 0x3a4258,
@@ -391,7 +365,6 @@ export const LOOKS: Record<Arena, Look> = {
     roughness: 0.46,
     reflect: 0.9,
     spillOuter: 0.45,
-    spillInner: 0,
     pit: "none",
     pitDark: 0,
     pitBright: 0,

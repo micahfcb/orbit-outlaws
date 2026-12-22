@@ -103,7 +103,9 @@ uniform float uNear;
 ${HIDE}
 void main(){
   vec3 to=cameraPosition-vWorld; float dist=length(to);
-  clearView(vWorld,uNear);
+  #ifdef HIDES
+    clearView(vWorld,uNear);
+  #endif
   vec3 V=to/dist,N=normalize(vN),L=uSun;
   vec4 t=texture2D(uSurface,vUv2*.13+vec2(0.,step(.004,vSurf.y)*uTime*.06*uWarn.w));
   float grain=.64+.5*t.b;
@@ -134,7 +136,7 @@ void main(){
   col=mix(col,vTint.rgb*(1.1+.8*ndv)*(.62+.75*t.b)*pulse,vTint.a);
   col+=vHeat*(.25+vTint.rgb)*1.3;
   for(int i=0;i<4;i++){
-    vec3 o=uFlashPos[i].xyz-vWorld; float k=1.-clamp(dot(o,o)/(uFlashPos[i].w*uFlashPos[i].w*2.+1e-3),0.,1.);
+    vec3 o=uFlashPos[i].xyz-vWorld; if(uFlashPos[i].w<.01) continue; float k=1.-clamp(dot(o,o)/(uFlashPos[i].w*uFlashPos[i].w*2.+1e-3),0.,1.);
     col+=uFlashColor[i]*k*k*(vTint.rgb+.05);
   }
   // Air: distance and depth both sink into the colour of the place
@@ -187,15 +189,16 @@ export function createLowSolidMaterial(
 
 export function createSolidMaterial(
   uniforms: StageUniforms,
-  o: { near: number; bumpers: boolean },
+  /** near = drops pixels in front of the followed car, and this close to the lens. Costs hidden surface removal. */
+  o: { near?: number; bumpers: boolean },
 ) {
   return new T.ShaderMaterial({
     name: o.bumpers ? "arena-body" : "arena-solid",
-    defines: o.bumpers ? { BUMPERS: "" } : {},
+    defines: { ...(o.bumpers ? { BUMPERS: "" } : {}), ...(o.near ? { HIDES: "" } : {}) },
     uniforms: {
       ...T.UniformsUtils.clone(T.UniformsLib.fog),
       ...uniforms,
-      uNear: { value: o.near },
+      uNear: { value: o.near ?? 0 },
     },
     vertexShader: VERTEX,
     fragmentShader: FRAGMENT,

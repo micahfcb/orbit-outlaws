@@ -194,7 +194,6 @@ export class CarMotion {
 
   /** Lays the car along the slope. In the air it keeps its attitude and the nose sinks a little. */
   private lean(car: Car, x: number, z: number, a: number, dt: number) {
-    if (terrain.round) return;
     const fx = Math.sin(a),
       fz = -Math.cos(a);
     if (car.air) {

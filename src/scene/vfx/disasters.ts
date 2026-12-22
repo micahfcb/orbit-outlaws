@@ -22,8 +22,6 @@ const EDGE_DUST = look({ cell: [CELL.puffA, CELL.puffB], size: [0.7, 2.4], vary:
 
 /** Most places kept of a part that falls. */
 const PLACES = 600;
-/** Width of the rings that fall from the old round floor. */
-const RING = 3.4;
 
 /** Wrecks, falls and the crumbling floor. */
 export function createDisasters(kit: Kit) {
@@ -184,7 +182,6 @@ export function createDisasters(kit: Kit) {
 
   /** True when the floor ends towards the inside of the stage here, at a pit. */
   function inPit(x: number, z: number) {
-    if (terrain.round) return Math.hypot(x, z) < 20;
     let near = 1e9,
       pit = false;
     for (const { kind, points } of terrain.stage.outlines)
@@ -205,15 +202,6 @@ export function createDisasters(kit: Kit) {
     if (key === part.key) return;
     part.key = key;
     part.areas = part.lines = 0;
-    if (terrain.round) {
-      // `phase` is the radius that stays.
-      for (let i = 0; i < 300; i++) {
-        const a = (i / 300) * 6.28319, s = Math.sin(a), c = Math.cos(a), r = phase + Math.random() * RING;
-        part.area.set([s * r, c * r], part.areas++ * 2);
-        part.line.set([s * phase, c * phase, s, c], part.lines++ * 4);
-      }
-      return;
-    }
     const g = terrain.stage.grid;
     let seenArea = 0,
       seenLine = 0;
@@ -268,11 +256,6 @@ export function createDisasters(kit: Kit) {
       kit.fromFloor(part.area[m], part.area[m + 1]);
       kit.sparks.emit(EMBER, part.area[m], 0, part.area[m + 1], (Math.random() - 0.5) * 2, 3 + Math.random() * 3, (Math.random() - 0.5) * 2, { delay, tint: glow, life: 1.4 });
     }
-    if (terrain.round) {
-      const to = Math.hypot(part.line[0], part.line[1]);
-      kit.rings.emit(0, 0.08, 0, { from: to - 0.2, to: to + 2.6, band: 1.4, life: 0.9, color: glow, power: 1.4, wall: 1.2, rough: true });
-      return;
-    }
     // Waves run in over the floor from a few places of the break.
     for (let i = 0; i < 5; i++) {
       const k = pick(part.line, 4, part.lines, 5 - i);
@@ -299,7 +282,7 @@ export function createDisasters(kit: Kit) {
     fall,
     update() {
       if (whole >= 0 && terrain.fallen > whole) {
-        if (!terrain.round) findPart(terrain.fallen);
+        findPart(terrain.fallen);
         crumble();
       }
       whole = terrain.fallen;

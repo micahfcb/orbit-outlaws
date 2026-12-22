@@ -2,7 +2,7 @@ import * as T from "three";
 import type { Arena } from "../../../sim/types";
 import { Kit } from "../kit";
 import type { Look } from "../looks";
-import type { Land, Line } from "./land";
+import { toSolid, type Land, type Line } from "./land";
 import { fixOf } from "./shared";
 
 type P2 = [offset: number, y: number];
@@ -68,11 +68,20 @@ export function* buildEdges(
       { s } = line;
     /** The low tier takes every second point, and simpler profiles. */
     const coarse = s.filter((_, i) => !(i % 2) || i === s.length - 1);
-    let points = s;
+    let points = s,
+      hidden = false;
+    /** Whether something that stands on the edge covers this place, `out` metres outside. */
+    const under = (along: number, out: number, room: number) => {
+      const o = on.place(along),
+        x = o.x + o.ox * out,
+        z = o.z + o.oz * out;
+      return land.stage.solids.some((b) => toSolid(b, x, z) < room);
+    };
     const strip = (from: P2, to: P2) => {
       for (let i = 0; i + 1 < points.length; i++) {
         const a = points[i],
           b = points[i + 1];
+        if (hidden && under(a, 0, 0.3) && under(b, 0, 0.3)) continue;
         on.mark((a + b) / 2, seedAt(i));
         kit.quad([a, from[1], from[0]], [b, from[1], from[0]], [b, to[1], to[0]], [a, to[1], to[0]]);
       }
@@ -89,11 +98,13 @@ export function* buildEdges(
       [-1.22, 0.02],
     ]);
     kit.paint({ color: look.rim, glow: 1 });
+    hidden = true;
     profile([
       [0.42, 0.06],
       [0.2, 0.24],
       [-0.03, 0.02],
     ]);
+    hidden = false;
     kit.paint({ color: look.side, crack: 0.8 });
     profile([
       [hull, -4.2],
@@ -120,12 +131,14 @@ export function* buildEdges(
       [0.36, 0.1],
     ]);
     kit.paint({ color: look.rim, glow: 1 });
+    hidden = true;
     profile([
       [0.4, 0.17],
       [0.2, 0.25],
       [0, 0.17],
       [-0.03, 0],
     ]);
+    hidden = false;
     // Fascia, a second line of light, then the hull tapering into the dark.
     kit.paint({ color: look.side, color2: look.rock2, y0: -1.4, y1: 0, crack: 0.5 });
     profile([
@@ -150,6 +163,7 @@ export function* buildEdges(
       pitch = line.length / marks;
     for (let i = 0; i < marks; i++) {
       const a = (i + 0.5) * pitch;
+      if (under(a, -0.6, 0.7)) continue;
       on.mark(a, seedAt(i));
       kit.paint({ color: look.rim, glow: 0.42 });
       const w = 0.42,
@@ -190,6 +204,7 @@ export function* buildEdges(
     const posts = Math.round(line.length / (line.pit ? 6.5 : 7.5));
     for (let i = 0; i < posts; i++) {
       const a = ((i + 0.5) / posts) * line.length;
+      if (under(a, 1.05, 0.6)) continue;
       on.mark(a, seedAt(i), true);
       if (walls) {
         kit.paint({ color: look.side, color2: look.rock2, y1: 1.7, gloss: 0.5 });

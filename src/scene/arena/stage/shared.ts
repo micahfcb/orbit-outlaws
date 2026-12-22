@@ -12,6 +12,10 @@ export const createStageUniforms = (shared: SharedUniforms) => ({
   uGone: { value: 0 },
   /** Place of the followed car, and 1 when something may stand in front of it. */
   uView: { value: new T.Vector4(0, 0, 0, 0) },
+  /** The cars again, sorted for the floor: x and z in fours, and cos, sin of the turn with the way to the camera. */
+  uCarX: { value: [new T.Vector4(), new T.Vector4()] },
+  uCarZ: { value: [new T.Vector4(), new T.Vector4()] },
+  uCarTurn: { value: Array.from({ length: 8 }, () => new T.Vector4()) },
   /** Painted signs: x, z, radius, turn. */
   uSpot: { value: Array.from({ length: 4 }, () => new T.Vector4(0, 0, 0, 0)) },
 });

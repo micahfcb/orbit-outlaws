@@ -367,6 +367,7 @@ uniform sampler2D uSurface;
 uniform vec4 uCarPose[8];
 uniform vec4 uCarGlow[8];
 uniform float uCarHeight[8];
+uniform vec4 uCarX[2],uCarZ[2],uCarTurn[8];
 uniform vec4 uFlashPos[4];
 uniform vec3 uFlashColor[4];
 uniform vec4 uSpot[4];
@@ -440,22 +441,24 @@ void main(){
   float shade=1.-.72*vMore.x,ao=s.ao*(1.-.62*exp(-max(gWall,0.)*1.25)); vec3 pool=vec3(0.),streak=vec3(0.);
   #ifndef BAKE
   vec2 toSun=L.xz/max(L.y,.35)*.75;
-  for(int i=0;i<8;i++){
-    vec2 o=vWorld.xz-uCarPose[i].xy; float q=dot(o,o);
-    if(q>50.) continue;
-    vec4 c=uCarPose[i]; c.w*=min(1.,2.5-q*.05);
+  // Four cars at a time: most of the floor has none of them near.
+  for(int k=0;k<2;k++){
+  vec4 ax=vWorld.x-uCarX[k],az=vWorld.z-uCarZ[k],qq=ax*ax+az*az; if(min(min(qq.x,qq.y),min(qq.z,qq.w))>50.) continue;
+  for(int n=0;n<4;n++){
+    float q=qq[n]; if(q>50.) continue;
+    int i=k*4+n; vec4 c=uCarPose[i]; vec2 o=vec2(ax[n],az[n]); c.w*=min(1.,2.5-q*.05);
     // A car in the air, or on another level, gives this place little shadow and light.
     c.w*=clamp(1.3-abs(uCarHeight[i]-vWorld.y)*.55,0.,1.);
-    float cs=cos(c.z),sn=sin(c.z);
+    vec4 turn=uCarTurn[i]; float cs=turn.x,sn=turn.y;
     vec2 l=vec2(o.x*cs+o.y*sn,o.x*sn-o.y*cs),e=max(abs(l)-vec2(.9,1.3),0.);
     ao*=1.-.86*c.w*exp(-dot(e,e)*2.4);
     vec4 g=uCarGlow[i];
     pool+=g.rgb*g.w*c.w*(exp(-q*.17)*1.05+exp(-q*.045)*.16);
       o+=toSun; l=vec2(o.x*cs+o.y*sn,o.x*sn-o.y*cs); e=max(abs(l)-vec2(1.,1.4),0.);
       shade*=1.-.62*c.w*exp(-dot(e,e)*1.6);
-      vec2 vd=normalize(cameraPosition.xz-c.xy); o-=toSun; float al=dot(o,vd),ac=dot(o,vec2(-vd.y,vd.x));
+      vec2 vd=turn.zw; o-=toSun; float al=dot(o,vd),ac=dot(o,vec2(-vd.y,vd.x));
       streak+=g.rgb*g.w*c.w*smoothstep(.2,1.8,al)*exp(-max(al,0.)*.34-ac*ac*.55);
-  }
+  }}
   #endif
   #ifdef USE_SHADOWMAP
     shade=min(shade,getShadowMask());

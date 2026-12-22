@@ -159,7 +159,8 @@ export function createSky(renderer: T.WebGLRenderer) {
     { blending: T.NoBlending },
   );
 
-  const pmrem = new T.PMREMGenerator(renderer);
+  const pmrem = new T.PMREMGenerator(renderer),
+    eye = new T.Camera();
   const studio = new T.Scene();
   const studioMaterial = new T.ShaderMaterial({
     uniforms: {
@@ -178,6 +179,19 @@ export function createSky(renderer: T.WebGLRenderer) {
     depthWrite: false,
   });
   studio.add(new T.Mesh(new T.BoxGeometry(10, 10, 10), studioMaterial));
+  // three.js builds this program anew for every reflection map, unless somebody holds on to it.
+  const held = new T.Scene();
+  held.add(
+    new T.Mesh(
+      new T.BoxGeometry(),
+      new T.MeshBasicMaterial({
+        name: "PMREM.Background",
+        side: T.BackSide,
+        depthWrite: false,
+        depthTest: false,
+      }),
+    ),
+  );
   const reflections = new Map<Arena, T.WebGLRenderTarget>();
 
   const skyMap = v<T.Texture>(cube.texture),
@@ -378,6 +392,20 @@ export function createSky(renderer: T.WebGLRenderer) {
     environment: () => reflections.get(painted ?? wanted)?.texture ?? null,
     /** The sky of this arena is in view and nothing is left to paint. */
     ready: (arena: Arena) => painted === arena && wanted === arena && !work,
+    /** Lets the driver build all sky programs in the background. */
+    compile() {
+      // The program depends on where it draws to: these three never draw to the screen.
+      const target = renderer.getRenderTarget();
+      renderer.setRenderTarget(cube);
+      const done = Promise.all([
+        nebula.compile(renderer),
+        planetPaint.compile(renderer),
+        renderer.compileAsync(studio, eye),
+        renderer.compileAsync(held, eye),
+      ]);
+      renderer.setRenderTarget(target);
+      return done;
+    },
     /** Finishes the sky of an arena at once. Used before a round and after a lost context. */
     finish(arena: Arena) {
       if (arena !== wanted) abandon();

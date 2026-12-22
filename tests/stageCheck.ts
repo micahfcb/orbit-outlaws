@@ -1,11 +1,26 @@
 /** Measures a stage against the layout rules. Returns what is wrong, in words. */
-import { LEVELS } from "../src/sim/rules.ts";
 import type { Point } from "../src/sim/stage.ts";
 import { floorAfter } from "../src/sim/stages/build.ts";
 import { builtOf, startsOf } from "../src/sim/stages/index.ts";
 import { heightAt } from "../src/sim/stages/lookup.ts";
 import { area } from "../src/sim/stages/trace.ts";
 import type { Arena } from "../src/sim/types.ts";
+
+/** Square metres of the round floors that the stages replaced. The new ones are about twice as large. */
+const ROUND_FLOOR: Record<Arena, number> = {
+  lava: 4156,
+  ice: 4536,
+  crumble: 4536,
+  solar: 4738,
+  glacier: 5228,
+  meteor: 2827,
+  reactor: 2969,
+  comet: 6648,
+  eclipse: 5768,
+  core: 5941,
+  frost: 5027,
+  void: 4072,
+};
 
 /** Half of the narrowest gap a route may have, with half a grid step of slack. */
 const NARROW = 6.6;
@@ -80,8 +95,7 @@ export function measure(arena: Arena) {
 
   // Size and shape.
   const floorSize = g.edge.filter((e) => e > 0).length * g.step ** 2;
-  const old = LEVELS[arena];
-  const ratio = floorSize / (Math.PI * (old.outer ** 2 - old.inner ** 2));
+  const ratio = floorSize / ROUND_FLOOR[arena];
   const b = stage.bounds,
     long = Math.max(b.maxX - b.minX, b.maxZ - b.minZ);
   say(

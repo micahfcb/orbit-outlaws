@@ -35,9 +35,6 @@ export type Quality = {
   post: boolean;
 };
 
-/** Draw the new stages instead of the old round floor. Goes away once the physics drives on them. */
-export const USE_STAGES: boolean = true;
-
 export const CAR_COUNT = 8;
 export const FLASH_COUNT = 4;
 /**
@@ -68,8 +65,6 @@ export type PartFrame = Frame & {
   stage: Stage;
   /** Collapses so far, and the phase that shakes now (0 = none), from floorState(). */
   floor: { fallen: number; warning: number };
-  /** @deprecated Radii of the old circular floor. Goes away when no part reads it. */
-  info: { outer: number; inner: number; warning: number };
   camera: T.PerspectiveCamera;
   quality: Quality;
 };

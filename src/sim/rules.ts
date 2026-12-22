@@ -60,55 +60,44 @@ export const MAGNET = { seconds: 5, range: 19, pull: 11 } as const;
 export const SHOCKWAVE = { range: 18, force: 26, fade: 30 } as const;
 
 export type Level = {
-  outer: number;
-  /** Radius of the hole. 0 = solid floor. */
-  inner: number;
   /** How fast the car follows its nose, per second. Low = slippery. */
   grip: number;
   /** Multiplies every car's speed. */
   speed: number;
   /** The curb of a new driver also fights a shove that ends up to this far off the floor. */
   brace?: number;
-  collapse?: { start: number; interval: number; size: number; count: number };
+  collapse?: { start: number; interval: number; count: number };
 };
 export const LEVELS: Record<Arena, Level> = {
-  lava: { outer: 38, inner: 11, grip: 3.5, speed: 1 },
-  ice: { outer: 38, inner: 0, grip: 1.9, speed: 1 },
+  lava: { grip: 3.5, speed: 1 },
+  ice: { grip: 1.9, speed: 1 },
   crumble: {
-    outer: 38,
-    inner: 0,
     grip: 3.5,
     speed: 1,
     brace: 3,
-    collapse: { start: 27, interval: 18, size: 4, count: 4 },
+    collapse: { start: 27, interval: 18, count: 4 },
   },
-  solar: { outer: 42, inner: 16, grip: 3.5, speed: 1 },
-  glacier: { outer: 42, inner: 10, grip: 1.9, speed: 1 },
-  meteor: { outer: 30, inner: 0, grip: 4.8, speed: 1 },
-  reactor: { outer: 33, inner: 12, grip: 3.8, speed: 1 },
-  comet: { outer: 46, inner: 0, grip: 3.8, speed: 1.15 },
+  solar: { grip: 3.5, speed: 1 },
+  glacier: { grip: 1.9, speed: 1 },
+  meteor: { grip: 4.8, speed: 1 },
+  reactor: { grip: 3.8, speed: 1 },
+  comet: { grip: 3.8, speed: 1.15 },
   eclipse: {
-    outer: 44,
-    inner: 10,
     grip: 3.5,
     speed: 1,
-    collapse: { start: 36, interval: 20, size: 3, count: 4 },
+    collapse: { start: 36, interval: 20, count: 4 },
   },
-  core: { outer: 46, inner: 15, grip: 3.8, speed: 1.1 },
+  core: { grip: 3.8, speed: 1.1 },
   frost: {
-    outer: 40,
-    inner: 0,
     grip: 1.7,
     speed: 1,
-    collapse: { start: 32, interval: 20, size: 3, count: 4 },
+    collapse: { start: 32, interval: 20, count: 4 },
   },
   void: {
-    outer: 36,
-    inner: 0,
     grip: 3.5,
     speed: 1,
     brace: 2,
-    collapse: { start: 24, interval: 14, size: 3, count: 4 },
+    collapse: { start: 24, interval: 14, count: 4 },
   },
 };
 /**

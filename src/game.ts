@@ -1,6 +1,6 @@
 /**
  * The authoritative 60 Hz Orbit Outlaws simulation. This is the public door:
- * createGame, step, arenaInfo and the types. The rules live in ./sim.
+ * createGame, step, getStage and the types. The rules live in ./sim.
  */
 import { driveBot } from "./sim/bots.ts";
 import { resolveContacts } from "./sim/collide.ts";
@@ -27,7 +27,6 @@ import { heightAt } from "./sim/stages/lookup.ts";
 import type { Car, Config, Game, Input } from "./sim/types.ts";
 
 export { prepareFloors } from "./sim/ground.ts";
-export { arenaInfo, collapseInfo } from "./sim/ring.ts";
 export { getStage, startsOf } from "./sim/stages/index.ts";
 export {
   edgeAfter,

@@ -170,7 +170,6 @@ export function createCameraRig() {
 
   /** How far the floor ahead lies below the car, where the view could not reach it. 0 to about 4. */
   function hiddenAhead(x: number, y: number, z: number, heading: number) {
-    if (terrain.round) return 0;
     let most = 0;
     for (const turn of [0, -0.5, 0.5]) {
       const fx = Math.sin(heading + turn),
@@ -212,7 +211,6 @@ export function createCameraRig() {
   /** Lifts the camera off the ground and out of solids. The last word, after all springs. */
   function clear(height: number) {
     const p = camera.position;
-    if (terrain.round) return;
     if (terrain.edge(p.x, p.z) > -1)
       p.y = Math.max(p.y, terrain.height(p.x, p.z) + height);
     terrain.pushOut(p, 0.6);
@@ -330,7 +328,7 @@ export function createCameraRig() {
         // Nobody is left to show, so show the whole place.
         const place = terrain.span();
         radius = place.radius + 9;
-        up = terrain.round ? 13 : radius * 0.32;
+        up = radius * 0.32;
         look.set(place.x, 0, place.z);
       } else {
         const s = terrain.view(
@@ -429,12 +427,7 @@ export function createCameraRig() {
         0,
         1,
       );
-    const out = terrain.toEdge(x, z),
-      // The old round floor has no such help at its pit.
-      pit = terrain.round && out.x * x + out.z * z < 0;
-    const danger = pit
-      ? 0
-      : clamp((11 - edge) / 8, 0, 1) * clamp(outward * 1.6, 0, 1);
+    const danger = clamp((11 - edge) / 8, 0, 1) * clamp(outward * 1.6, 0, 1);
     lift = ease(lift, danger, 2.5, dt);
     crest = ease(crest, hiddenAhead(x, y, z, heading), 2.2, dt);
     let back = 9.6 + speed * 0.07 + (reduced ? 0 : turbo * 1.1 + air * 0.8),

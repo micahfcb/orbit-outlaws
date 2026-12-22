@@ -7,7 +7,6 @@
  */
 import * as T from "three";
 import {
-  arenaInfo,
   edgeAfter,
   floorState,
   getStage,
@@ -17,7 +16,6 @@ import {
   type Stage,
 } from "../game";
 import type { Config, Game } from "../sim/types";
-import { USE_STAGES } from "./contract";
 
 /** Size of the picture. One texel is one metre. Large enough for every stage. */
 const WIDE = 192,
@@ -111,14 +109,10 @@ function createTerrain() {
   picture.minFilter = picture.magFilter = T.LinearFilter;
   const box = new T.Vector4();
   let stage = NOWHERE,
-    config: Config | null = null,
-    outer = 0,
-    inner = 0;
+    config: Config | null = null;
 
   const self = {
     uniforms: { uTerrain: { value: picture }, uTerrainBox: { value: box } },
-    /** True on the old circle, which goes away with USE_STAGES. */
-    round: !USE_STAGES,
     get stage() {
       return stage;
     },
@@ -126,20 +120,15 @@ function createTerrain() {
     /** The phase that shakes now, 0 = none. */
     warning: 0,
     get solids(): Solid[] {
-      return self.round ? [] : stage.solids;
+      return stage.solids;
     },
 
-    height: (x: number, z: number) =>
-      self.round ? 0 : heightAt(stage, x, z),
+    height: (x: number, z: number) => heightAt(stage, x, z),
     /** Metres to the edge of the floor as it is now. Below 0 where there is none. */
-    edge(x: number, z: number) {
-      if (!self.round) return edgeAfter(stage, self.fallen, x, z);
-      const r = Math.hypot(x, z);
-      return Math.min(outer - r, inner ? r - inner : 99);
-    },
+    edge: (x: number, z: number): number =>
+      edgeAfter(stage, self.fallen, x, z),
     /** Middle and half length of the whole floor. */
     span() {
-      if (self.round) return { x: 0, z: 0, radius: outer };
       const b = stage.bounds;
       return {
         x: (b.minX + b.maxX) / 2,
@@ -170,7 +159,6 @@ function createTerrain() {
      */
     incline(x: number, z: number, heading: number) {
       tilt.along = tilt.across = 0;
-      if (self.round) return tilt;
       const here = heightAt(stage, x, z),
         fx = Math.sin(heading),
         fz = -Math.cos(heading);
@@ -213,29 +201,27 @@ function createTerrain() {
         if (slope <= most) sight.slope = Math.max(sight.slope, slope);
         else if (d < sight.free) sight.free = d;
       };
-      if (!self.round) {
-        // Hills and upper decks. Their tops need a little air, or the picture skims the floor.
-        for (let d = 1.5; d < reach + 1; d += 0.75) {
-          const px = x + dx * d,
-            pz = z + dz * d;
-          if (self.edge(px, pz) > -0.5)
-            // Only a solid may pull the camera in. Over a ledge it can always climb.
-            sight.slope = Math.max(
-              sight.slope,
-              Math.min(
-                most,
-                (heightAt(stage, px, pz) + 0.35 + Math.min(1, d * 0.12) - eye) / d,
-              ),
-            );
-        }
-        for (const s of stage.solids) {
-          const h = cross(s, 0.8, x, z, dx, dz);
-          if (h && h.near < reach)
-            block(
-              Math.max(h.near, 0.1),
-              heightAt(stage, s.x, s.z) + s.h + 0.5,
-            );
-        }
+      // Hills and upper decks. Their tops need a little air, or the picture skims the floor.
+      for (let d = 1.5; d < reach + 1; d += 0.75) {
+        const px = x + dx * d,
+          pz = z + dz * d;
+        if (self.edge(px, pz) > -0.5)
+          // Only a solid may pull the camera in. Over a ledge it can always climb.
+          sight.slope = Math.max(
+            sight.slope,
+            Math.min(
+              most,
+              (heightAt(stage, px, pz) + 0.35 + Math.min(1, d * 0.12) - eye) / d,
+            ),
+          );
+      }
+      for (const s of stage.solids) {
+        const h = cross(s, 0.8, x, z, dx, dz);
+        if (h && h.near < reach)
+          block(
+            Math.max(h.near, 0.1),
+            heightAt(stage, s.x, s.z) + s.h + 0.5,
+          );
       }
       if (wall) {
         // Walls stand on the edge. Find it in steps, then exactly.
@@ -269,7 +255,6 @@ function createTerrain() {
     /** Metres to the first solid that is too tall for the slope `most`. The cheap part of `view`. */
     free(x: number, eye: number, z: number, dx: number, dz: number, reach: number, most: number) {
       let free = Infinity;
-      if (self.round) return free;
       for (const s of stage.solids) {
         const h = cross(s, 0.8, x, z, dx, dz);
         if (!h || h.near >= Math.min(reach, free)) continue;
@@ -280,7 +265,6 @@ function createTerrain() {
     },
     /** Moves a point out of any solid it is in or nearly in. */
     pushOut(p: T.Vector3, room: number) {
-      if (self.round) return;
       for (const s of stage.solids) {
         if (p.y > heightAt(stage, s.x, s.z) + s.h + room) continue;
         const ox = p.x - s.x,
@@ -310,18 +294,6 @@ function createTerrain() {
 
     /** Points everything at the floor of this round as it is now. Cheap when nothing changed. */
     use(game: Game) {
-      if (self.round) {
-        const info = arenaInfo(game);
-        // On the circle, the "phase" is the radius that will be left.
-        self.warning = info.warning;
-        if (info.outer === outer && info.inner === inner && config) return;
-        self.fallen = game.config.arena === config?.arena && info.outer < outer ? self.fallen + 1 : 0;
-        outer = info.outer;
-        inner = info.inner;
-        config = game.config;
-        paint(-WIDE / 2, -DEEP / 2);
-        return;
-      }
       const { fallen, warning } = floorState(game);
       self.warning = warning;
       const next = getStage(game.config.arena);
@@ -340,7 +312,7 @@ function createTerrain() {
     },
     /** Works out the floor after each collapse ahead of time, in small steps. */
     *prepare(game: Game) {
-      if (!self.round) yield* prepareFloors(game);
+      yield* prepareFloors(game);
     },
   };
 
@@ -351,7 +323,7 @@ function createTerrain() {
       for (let k = 0; k < WIDE; k++, i += 4) {
         const x = x0 + k,
           z = z0 + j;
-        data[i] = half(self.round ? 0 : heightAt(stage, x, z));
+        data[i] = half(heightAt(stage, x, z));
         data[i + 1] = half(self.edge(x, z));
       }
     picture.needsUpdate = true;

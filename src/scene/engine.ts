@@ -48,7 +48,6 @@ import { canDrawHdr, createPost } from "./post";
 import { createLight } from "./light";
 import { createQuality } from "./quality";
 import { floorState, getStage } from "../game";
-import { radii } from "./radii";
 import { createSky } from "./sky";
 import { terrain } from "./terrain";
 import "./tone";
@@ -124,6 +123,8 @@ export function createEngine(
     stencil: false,
     powerPreference: "high-performance",
   });
+  // Asking the driver for its messages makes the page wait for every compile that is in progress.
+  renderer.debug.checkShaderErrors = import.meta.env.DEV;
   renderer.setClearColor(0x070921);
   renderer.outputColorSpace = T.SRGBColorSpace;
   renderer.toneMapping = T.CustomToneMapping;
@@ -214,6 +215,8 @@ export function createEngine(
     renderer.setSize(w, h, false);
   }
 
+  const keyOf = ({ config: c }: Game) => [c.arena, c.teams, c.walls, c.vehicle ?? 0].join("/");
+
   function sync(game: Game, view: Frame["view"]) {
     const isMenu = view === "menu";
     if (game === syncedGame && isMenu === syncedMenu) return;
@@ -231,14 +234,12 @@ export function createEngine(
     arena.root.visible = vfx.root.visible = !isMenu;
 
     // The camera moves first, so every part sees this frame's view.
-    const info = radii(frame.game);
     if (!isMenu) terrain.use(frame.game);
     rig.update(frame, dt, width, height);
     Object.assign(partFrame, frame);
     partFrame.dt = dt;
     partFrame.clock = clock;
     partFrame.theme = THEMES[frame.game.config.arena];
-    partFrame.info = info;
     partFrame.stage = getStage(frame.game.config.arena);
     partFrame.floor = Object.assign(floor, floorState(frame.game));
     partFrame.camera = rig.camera;
@@ -299,15 +300,32 @@ export function createEngine(
       rush +=
         (Number(boosting) - rush) * (1 - Math.exp(-dt * (boosting ? 7 : 3)));
       compose(frame, dt);
+      // Play may come before the driver is done. A thing without its program would stop the page for
+      // seconds, so during the countdown each thing appears when it is ready. After GO nothing is
+      // hidden: a short stop is better than a floor that a driver cannot see.
+      const early =
+        frame.view !== "menu" &&
+        !(frame.game.time > 0) &&
+        preparing?.key === keyOf(frame.game);
+      if (early)
+        mask((m) => {
+          const program = programOf(m);
+          return !!program && proven.has(program);
+        });
       draw();
+      unmask();
     } catch (error) {
       report("frame", error);
     }
   }
 
-  /** Draws one branch of the scene, seen or not, so the driver builds its programs and buffers. */
-  function warmDraw(root: T.Object3D) {
-    const changed: [T.Object3D, boolean, boolean][] = [];
+  /**
+   * Draws a branch of the scene, seen or not, so the driver builds its programs and buffers: the next
+   * `count` materials that are not in `seen`. Returns how many it drew.
+   */
+  function warmDraw(root: T.Object3D, seen: Set<T.Material>, count: number) {
+    const changed: [T.Object3D, boolean, boolean][] = [],
+      now = new Set<T.Material>();
     for (const o of scene.children) {
       changed.push([o, o.visible, o.frustumCulled]);
       if (o !== light.root) o.visible = false;
@@ -316,15 +334,45 @@ export function createEngine(
       if (o !== root) changed.push([o, o.visible, o.frustumCulled]);
       o.visible = true;
       o.frustumCulled = false;
+      const material = (o as T.Mesh).material as T.Material | undefined;
+      if (!material) return;
+      if (!seen.has(material) && now.size < count) now.add(material);
     });
+    mask((m) => now.has(m));
     try {
       renderer.render(scene, rig.camera);
     } finally {
+      unmask();
       for (const [o, visible, culled] of changed) {
         o.visible = visible;
         o.frustumCulled = culled;
       }
     }
+    for (const m of now) {
+      seen.add(m);
+      const program = programOf(m);
+      if (program) proven.add(program);
+    }
+    return now.size;
+  }
+
+  /** Waits until the graphics chip has done what it was given. Returns the number of frames that took. */
+  async function caughtUp() {
+    const gl = renderer.getContext() as WebGL2RenderingContext,
+      fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+    let frames = 0;
+    do {
+      await nextFrame();
+      frames++;
+    } while (
+      fence &&
+      !lost &&
+      frames < 60 &&
+      gl.getSyncParameter(fence, gl.SYNC_STATUS) !== gl.SIGNALED
+    );
+    if (fence) gl.deleteSync(fence);
+    return frames;
   }
 
   /**
@@ -333,8 +381,7 @@ export function createEngine(
    */
   function prepare(game: Game): Promise<void> {
     if (disposed || lost) return Promise.resolve();
-    const { arena: place, teams, walls, vehicle } = game.config;
-    const key = [place, teams, walls, vehicle ?? 0].join("/");
+    const key = keyOf(game);
     // A rematch finds everything in place, and Play joins the work that the garage began.
     if (key === prepared && quality.reachable().every((t) => readyTiers.has(t)))
       return Promise.resolve();
@@ -344,6 +391,12 @@ export function createEngine(
     const shown = lastFrame?.game;
     preparing = job;
     prepared = "";
+    // The garage has drawn with these.
+    if (lastFrame)
+      scene.traverseVisible((o) => {
+        const m = (o as T.Mesh).material as T.Material | undefined;
+        if (m && programOf(m)) proven.add(programOf(m)!);
+      });
     readyTiers.clear();
     // A newer choice, a lost context or a running round ends this work early.
     const wanted = () =>
@@ -410,7 +463,12 @@ export function createEngine(
       dt: 0,
       reduced: false,
     };
+    // Play answers at once. The work begins with the next frame.
+    await nextFrame();
+    if (!wanted()) return false;
     resize();
+    await Promise.race([sky.compile(), pause(COMPILE_LIMIT)]);
+    if (!wanted()) return false;
     // The garage paints this sky anyway, a tile per frame. Let it, and finish only what is left.
     for (let i = 0; i < SKY_FRAMES && !sky.ready(place); i++) {
       if (lastFrame?.game.config.arena !== place) break;
@@ -462,7 +520,7 @@ export function createEngine(
     }
     await settled(BUILD_FRAMES);
     if (!wanted()) return false;
-    const roots = [arena.root, cars.root, vfx.root, sky.root];
+    const roots = [sky.root, arena.root, cars.root, vfx.root];
     // The real tier comes first. A round may step down later, so the lower ones follow.
     while (true) {
       const tier = quality.reachable().find((t) => !readyTiers.has(t));
@@ -480,10 +538,20 @@ export function createEngine(
         // The driver compiles in the background. Never wait for it for ever.
         await Promise.race([Promise.all(compiling), pause(COMPILE_LIMIT)]);
         await settled(BUILD_FRAMES);
+        if (!(await learnPrograms(roots, wanted))) return false;
+        // A first draw can take the driver long. Few at a time while it is busy, or the page waits too.
+        let batch = 1;
         for (const root of roots) {
-          if (!wanted()) return false;
-          onStage(tier, target, () => warmDraw(root));
-          await nextFrame();
+          const seen = new Set<T.Material>();
+          for (let drawn = batch; drawn === batch; ) {
+            onStage(tier, target, () => (drawn = warmDraw(root, seen, batch)));
+            const more = drawn === batch;
+            const quick = (await caughtUp()) < 3;
+            if (!wanted()) return false;
+            if (!more) break;
+            batch = quick ? 2 : 1;
+            drawn = batch;
+          }
         }
       } finally {
         target.dispose();
@@ -496,6 +564,47 @@ export function createEngine(
       }
     }
     return wanted();
+  }
+
+  type Program = { isReady(): boolean; getUniforms(): unknown; getAttributes(): unknown };
+  const programOf = (m: T.Material) =>
+    (renderer.properties.get(m) as { currentProgram?: Program }).currentProgram;
+  /** The programs that have been drawn with. The next draw costs the page no wait. */
+  const proven = new WeakSet<object>();
+  const masked: [T.Object3D, number][] = [];
+  /** Hides what does not pass, each object alone: its children may pass. Undo with unmask(). */
+  function mask(shows: (m: T.Material) => boolean) {
+    scene.traverse((o) => {
+      const m = (o as T.Mesh).material as T.Material | undefined;
+      if (!m || shows(m)) return;
+      masked.push([o, o.layers.mask]);
+      o.layers.mask = 0;
+    });
+  }
+  function unmask() {
+    for (const [o, layers] of masked) o.layers.mask = layers;
+    masked.length = 0;
+  }
+
+  /** Reads what three.js wants to know about each program, before draws keep the driver busy. */
+  async function learnPrograms(roots: T.Object3D[], wanted: () => boolean) {
+    const materials = new Set<T.Material>();
+    for (const root of roots)
+      root.traverse((o) => {
+        const m = (o as T.Mesh).material;
+        if (m) for (const one of Array.isArray(m) ? m : [m]) materials.add(one);
+      });
+    let end = performance.now() + 6;
+    for (const m of materials) {
+      const p = programOf(m);
+      p?.getUniforms();
+      p?.getAttributes();
+      if (performance.now() < end) continue;
+      await nextFrame();
+      if (!wanted()) return false;
+      end = performance.now() + 6;
+    }
+    return true;
   }
 
   function onLost(event: Event) {

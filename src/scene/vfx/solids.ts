@@ -192,7 +192,6 @@ export class Solids {
       const move = (1 - Math.exp(-k * land)) / k;
       tx = x + vx * move;
       tz = z + vz * move;
-      if (terrain.round) break;
       floor = terrain.height(tx, tz);
     }
     const lands = above && terrain.onFloor(tx, tz);

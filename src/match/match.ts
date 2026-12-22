@@ -147,7 +147,7 @@ export function createMatch(deps: {
   sim: Sim;
   prefs: PrefsStore;
   audio: MatchAudio;
-  /** The shape of an arena, or null while cars still drive on the old round floor. */
+  /** The shape of an arena. Without it, nothing reacts to hills and ledges. */
   stageOf?(arena: Arena): Stage | null;
   voice: { say(text: string): void; unlock(): void; stop(): void };
 }) {

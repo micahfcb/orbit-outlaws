@@ -1031,8 +1031,11 @@ export function* survey(
           Math.abs(gx[i]) + Math.abs(gz[i]) < 0.03 && Math.abs(crest[i]) > 0.05;
         // A sign lies on level floor or right on top. Half on a slope it would look broken.
         const r = Math.round(Math.min(6.5, room * 0.75)),
-          d = Math.round(r * 0.7),
-          round = [r, r * nx, d + d * nx, d - d * nx].flatMap((o) => [h[i + o] - h[i], h[i - o] - h[i]]);
+          round = Array.from({ length: 32 }, (_, k) => {
+            const a = (k / 16) * Math.PI,
+              q = k % 2 ? r : r * 0.6;
+            return h[i + Math.round(Math.sin(a) * q) + Math.round(Math.cos(a) * q) * nx] - h[i];
+          });
         if (!top && Math.max(...round.map(Math.abs)) > 0.05) continue;
         list.push({
           x: px(i),

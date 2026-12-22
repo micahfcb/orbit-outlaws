@@ -22,13 +22,12 @@
  * CARS
  *   layout   pack = all eight in front of the camera
  *            duel = one rival touching the player's front, the rest far away
- *            edge = the player drives along the outer rim
- *            over = the player crosses the outer rim at an angle, for falls
+ *            edge = the player drives along the nearest edge
+ *            over = the player crosses the edge at an angle, for falls
  *            spawn = the real start positions                                               (pack)
- *   off      out = the player has just crossed the outer edge, in = the edge of the pit
+ *   off      1 = the player has just crossed the nearest edge
  *   winner   team number of the winner, for view=outro
- * NEW STAGES (when USE_STAGES is on, or with stages=1)
- *   stages   1 = place the cars on the stage of the arena, 0 = on the old round floor   (USE_STAGES)
+ * PLACE
  *   floor    plain = a grey test floor of the stage instead of the arena part
  *   spot     x,z,a = the player's place, a in degrees (0 looks to -Z, 90 to +X). Height comes from
  *            the floor. Without it the player stands on the first start place. The layouts work
@@ -41,7 +40,6 @@
  *            with tilt (degrees above the horizon, 52), spin (degrees, 0) and zoom (1)
  *   cam      x,y,z,tx,ty,tz[,fov] = a free camera from a place to a target, for close pictures
  *   fallen   n = right after the n-th collapse. With collapse=warn or now: the one after that
- *   around   moves the player along the lane, degrees. 0 looks to the planet, 180 away from it   (0)
  *   speed    player speed in m/s                                                              (12)
  *   turn     -1..1, steady steering, so the car leans and the camera rolls                     (0)
  *   boost    car ids on turbo, for example 0,4
@@ -83,9 +81,7 @@
 import * as T from "three";
 import { createGame, floorState, getStage, heightAt, step as simulate } from "../src/game";
 import { createScene } from "../src/scene";
-import { USE_STAGES } from "../src/scene/contract";
 import type { Frame, View } from "../src/scene/contract";
-import { radii } from "../src/scene/radii";
 import type { Arena, Car, Game, GameEvent, Power } from "../src/sim/types";
 import { createRide, holdCamera, placer, plainFloor, wholeView } from "./stages";
 
@@ -167,9 +163,8 @@ for (const c of game.cars) c.magnet ??= 0;
 
 game.time = number("time", 5);
 if (params.has("winner")) game.winner = number("winner", 0);
-const onStage = flag("stages", USE_STAGES);
 const stageOf = getStage(game.config.arena);
-if (onStage) {
+{
   const plan = stageOf.collapse,
     done = number("fallen", 0);
   if (plan && (done || collapse)) {
@@ -177,12 +172,6 @@ if (onStage) {
     if (done) game.time = at(done) + number("time", 5);
     if (collapse) game.time = at(done + 1) - (collapse === "now" ? 0.1 : 1);
   }
-} else if (collapse) {
-  // Find the moment the first ring falls by asking the simulation.
-  game.time = 0;
-  const start = radii(game).outer;
-  while (game.time < 90 && radii(game).outer === start) game.time += 0.05;
-  game.time -= collapse === "now" ? 0.1 : 1;
 }
 const fallTime = game.time + 0.1;
 
@@ -196,7 +185,7 @@ const PACK = [
   [17, 8.4, -1.1],
   [22, 0.8, 0.5],
 ];
-function layoutOnStage(kind: string) {
+function layout(kind: string) {
   const player = game.cars[0],
     on = placer(game);
   const [laneNumber, part = 0] = words("lane").map(Number);
@@ -225,58 +214,7 @@ function layoutOnStage(kind: string) {
   player.y += number("lift", 0);
   player.air = number("lift", 0) > 0;
 }
-function layout(kind: string) {
-  const { outer, inner } = radii(game);
-  const player = game.cars[0];
-  if (onStage) return layoutOnStage(kind);
-  const lane = kind === "edge" ? outer - 3 : (outer + inner) / 2 + 3;
-  const along = number("around", 0) * (Math.PI / 180);
-  const over = kind === "over";
-  if (kind !== "spawn")
-    Object.assign(player, {
-      x: Math.sin(along) * (over ? outer + 0.4 : lane),
-      z: Math.cos(along) * (over ? outer + 0.4 : lane),
-      a: Math.PI / 2 - along + (over ? 0.9 : 0),
-    });
-  const f = { x: Math.sin(player.a), z: -Math.cos(player.a) };
-  const place = (c: Car, ahead: number, right: number, turn: number) =>
-    Object.assign(c, {
-      x: player.x + f.x * ahead - f.z * right,
-      z: player.z + f.z * ahead + f.x * right,
-      a: player.a + turn,
-    });
-  if (kind === "pack") {
-    game.cars.slice(1).forEach((c, i) => {
-      place(c, PACK[i][0], PACK[i][1], PACK[i][2]);
-      // Stay on the ring floor of small arenas.
-      const r = Math.hypot(c.x, c.z),
-        safe = Math.min(outer - 2, Math.max(inner + 2, r));
-      c.x *= safe / r;
-      c.z *= safe / r;
-    });
-  }
-  if (kind === "duel" || kind === "edge" || over)
-    game.cars.slice(1).forEach((c, i) => {
-      const a = Math.PI + i * 0.35 - 0.9;
-      Object.assign(c, { x: Math.sin(a) * lane, z: Math.cos(a) * lane, a });
-    });
-  if (kind === "duel") place(game.cars[4], 3.5, 0.3, 0.2);
-}
 layout(text("layout", "pack"));
-
-if (params.has("off") && !onStage) {
-  // The player has just crossed the outer edge, or the edge of the pit, straight outward.
-  const p = game.cars[0],
-    { outer, inner } = radii(game),
-    hole = params.get("off") === "in";
-  const r = hole ? inner - 0.5 : outer + 0.5,
-    a = hole ? 3.6 : 0.5;
-  Object.assign(p, {
-    x: Math.sin(a) * r,
-    z: Math.cos(a) * r,
-    a: hole ? -a : Math.PI - a,
-  });
-}
 
 const speed = number("speed", 12),
   turn = number("turn", 0);
@@ -375,7 +313,7 @@ function render(dt: number) {
       p.vx = Math.sin(p.a) * speed;
       p.vz = -Math.cos(p.a) * speed;
     }
-    if (onStage && dt > 0) {
+    if (dt > 0) {
       if (flag("ride", false)) driveAlong(dt);
       // Without a drive, a lifted car stays in the air for the picture.
       if (flag("ride", false) || turn || !number("lift", 0)) ride(stageOf, p, dt);
