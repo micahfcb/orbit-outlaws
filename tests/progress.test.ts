@@ -85,6 +85,9 @@ test("rivals follow the child up slowly and down faster", () => {
     nextPace({ challenge: 0.5, losses: 0 }, "win", "fallen").challenge,
     0.46,
   );
+  // A child who keeps winning is ahead of the pace.
+  const third = nextPace({ challenge: 0.25, losses: 0 }, "win", "rolling", 3);
+  assert.equal(third.challenge, 0.34);
 });
 test("the sharper cue appears only when a rise crosses a quarter", () => {
   assert.equal(sharperRivals(0.23, 0.31), true);

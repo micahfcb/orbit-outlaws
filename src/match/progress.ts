@@ -86,15 +86,20 @@ export type Pace = { challenge: number; losses: number };
 /** How the child's car ended the round. */
 export type Exit = "rolling" | "wrecked" | "fallen";
 export const FIRST_CHALLENGE = 0.15;
+/** From this many wins in a row, the rivals catch up faster. */
+const STRONG_STREAK = 3;
 /**
  * Rivals follow the child gently. Only a win with the car still working lifts the pace.
  * A fall lowers it a little even in a win: team-mates can win while the child still needs
  * the edge guide, which fades as the pace grows. A loss lowers it, a second one faster.
+ * A child who keeps winning is ahead of the pace, so it rises in larger steps.
  */
 export function nextPace(
   pace: Pace,
   ending: Ending,
   me: Exit = "rolling",
+  /** Wins in a row, with this one. */
+  streak = 1,
 ): Pace {
   if (ending === "loss") {
     const losses = pace.losses + 1;
@@ -108,7 +113,13 @@ export function nextPace(
       losses: 0,
       challenge: bound(
         pace.challenge +
-          (me === "rolling" ? 0.05 : me === "fallen" ? -0.04 : 0),
+          (me === "rolling"
+            ? streak >= STRONG_STREAK
+              ? 0.09
+              : 0.05
+            : me === "fallen"
+              ? -0.04
+              : 0),
       ),
     };
   return pace;

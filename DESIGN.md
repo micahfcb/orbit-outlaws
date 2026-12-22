@@ -161,7 +161,7 @@ The goal was a much richer picture in the same art style, smooth on a tablet, wi
 ### Rivals follow the child
 
 - `challenge` runs from 0 to 1 and starts at 0.15. It changes only rival behaviour and the edge guide. Damage, speed and powers are the same for every car.
-- Up 0.05 after a win with the car still working. Down 0.04 after a win in which the child fell. Down 0.1 after a loss, 0.16 after two in a row (`src/match/progress.ts`).
+- Up 0.05 after a win with the car still working, 0.09 from the third win in a row on. Down 0.04 after a win in which the child fell. Down 0.1 after a loss, 0.16 after two in a row (`src/match/progress.ts`).
 - The edge guide (`src/sim/guide.ts`) works like bowling bumpers. When the child's own driving would leave the floor, it steers along the edge. It is full to 0.2 and gone at 0.6. Steering inward always works, and shoves still knock the car off. It lets go some seconds after the wheel is released, so a hands-off car does not win.
 - Reason: scripted beginners fell in over 90% of open rounds. With the guide they fall in 11 to 19%.
 - Up to 0.2, only one rival targets the child at a time, with a 5 s breather after a hit.
@@ -205,7 +205,7 @@ No stage is a plain circle any more. Each of the twelve has its own outline, ter
 ### Next stage, tricks and the held hit
 
 - **Next stage:** after a win the big button leads on, with the picture of the next stage, and Again is small. After a loss or a draw Again is big. `nextArena()` goes onward through `src/catalog.ts`: first to a stage without a star, then to one with a star left. The order of the catalog is therefore the journey: neighbours never ask for the same trick, until the collapse stages at the end.
-- The next stage is built 2 s into the winning result, after the stars have landed, so Next is as fast as Again.
+- Nothing is built behind the result: all stages share one arena object, so an early build would empty the picture of the winner. Next builds during the countdown, like any change of stage.
 - **Fourth star:** saved bits are win 1, rear 2, rolling 4 and trick 8. The first three never change their meaning. `src/match/tricks.ts` gives each stage one of five tricks:
 
 | Trick  | Stages               | What counts                                                                                     |

@@ -247,7 +247,6 @@ const DESIGN: Record<Arena, string> = {
     // Sweeping two-tone speed graphics that follow the road
     float l=abs(gLane),sweep=fract(gRun/18.+l*.1),b1=smoothstep(0.,gWn*.06+.004,sweep)*(1.-smoothstep(.4,.404+gWn*.06,sweep))*ln(l,4.6,gWl);
     s.albedo=mix(s.albedo,uTone*1.5,b1*.7);
-    vec4 g=bricks(vec2(14.,9.),.3); s.albedo=mix(s.albedo,uGroove,ln(g.x,.03,gPix)*.8);
     // Lane lights that race ahead of the cars
     float no=clamp(floor((l-.45)/1.7),0.,2.),k=ln(abs(l-1.3-1.7*no),.09,gWl); s.albedo=mix(s.albedo,uPaint*.4,k); s.glow+=uRim*k*(.14+1.5*runner(36.,.5+.12*no,7.));
     float t=trim(2.6,.12); s.glow+=mix(uRim,uAccent,.6)*t*.5;
@@ -363,6 +362,9 @@ void main(){
   #endif
 }`;
 
+/** Gullies run straight down a slope and split up toward its foot. Only stages with hills need them. */
+const GULLIES = /* glsl */ `  if(gHill>0.){ float a=atan(gSlope.x,gSlope.y),q=t2.b*2.4+gH*.3+dot(gP,vec2(-gSlope.y,gSlope.x))/gSteep*.16; gGully=.5+(.3*sin(a*7.+1.7*sin(a*3.+q*1.3)+q)+.2*sin(a*15.+q*2.7))*(.55+.9*t2.b); }`;
+
 const FRAGMENT = (arena: Arena) => /* glsl */ `
 #include <common>
 #include <packing>
@@ -427,7 +429,7 @@ void main(){
   gV=V;
   t1=texture2D(uSurface,gP*uScale.x);
   t2=texture2D(uSurface,vec2(gP.y,-gP.x)*uScale.y+.37);
-  if(gHill>0.){ float a=atan(gSlope.x,gSlope.y),q=t2.b*2.4+gH*.3+dot(gP,vec2(-gSlope.y,gSlope.x))/gSteep*.16; gGully=.5+(.3*sin(a*7.+1.7*sin(a*3.+q*1.3)+q)+.2*sin(a*15.+q*2.7))*(.55+.9*t2.b); }
+${/flank|stream|gGully/.test(DESIGN[arena]) ? GULLIES : ""}
   Surface s=Surface(uBase,uRough,0.,vec3(0.),(t1.rg-.5)*1.1,1.);
   s.tilt+=(t2.rg-.5)*.25;
   s.tilt*=clamp(.5/max(gPix,.02),.15,1.);

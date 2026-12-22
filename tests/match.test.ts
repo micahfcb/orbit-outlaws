@@ -398,7 +398,7 @@ test("weak hits, hits on the child and calm mode never hold the world", async ()
     assert.ok(world.steps - before >= 29, JSON.stringify([event, prefs]));
   }
 });
-test("a win leads to the next stage, and its round is ready before the press", async () => {
+test("a win leads to the next stage, and nothing is built behind the stars", async () => {
   const built: string[] = [];
   const { world, match, prefs, run, start } = setup();
   match.attach({
@@ -410,10 +410,12 @@ test("a win leads to the next stage, and its round is ready before the press", a
   world.script = (g) => (g.winner = 0);
   run(6);
   assert.equal(match.hud().result?.next, "ice");
-  assert.deepEqual(built, ["lava", "ice"]);
+  // One arena object serves all stages: a build now would empty the picture of the winner.
+  assert.deepEqual(built, ["lava"]);
   assert.equal(match.round.current.config.arena, "lava");
   world.script = () => {};
   match.playNext();
+  assert.deepEqual(built, ["lava", "ice"]);
   assert.equal(prefs.get().arena, "ice");
   assert.equal(match.round.current.config.arena, "ice");
   assert.equal(match.round.current.time, 0);
@@ -424,7 +426,7 @@ test("a win leads to the next stage, and its round is ready before the press", a
   match.play();
   assert.equal(match.round.current.config.arena, "ice");
 });
-test("after a loss nothing is built ahead, and next still works", async () => {
+test("after a loss, next still works", async () => {
   const { world, match, run, start } = setup();
   await start();
   world.script = (g) => (g.winner = 1);

@@ -118,8 +118,6 @@ const HOLD_REAR = 0.07,
   STRONG = 14,
   /** Effects creep on during a hold, so the picture stays alive. */
   CREEP = 0.12;
-/** Seconds into the result before the next stage is built behind it. The stars land first. */
-const LOOK_AHEAD = 2;
 /** Joy stays special: seconds of rest before the next one, and jumps cheered in one round. */
 const JOY_REST = 8,
   SMASH_REST = 4,
@@ -227,8 +225,6 @@ export function createMatch(deps: {
   let stats = freshStats();
   let hold = 0,
     heldAt = -9;
-  /** The next stage's round, made while the child looks at the stars. */
-  let ahead: Game | null = null;
   let stage: Stage | null = null;
   let trick = createTrick("dive", null);
   const terrain = createTerrain();
@@ -300,21 +296,8 @@ export function createMatch(deps: {
       prefs.set(nextPace({ challenge, losses }, "loss"));
     }
   }
-  /** The round made ahead of time, when it still is the round that is asked for. */
-  function takeAhead() {
-    const game = ahead,
-      want = config() as Record<string, unknown>;
-    ahead = null;
-    if (!game || game.time > 0) return null;
-    const has = game.config as Record<string, unknown>;
-    return Object.keys(want).every((k) => has[k] === want[k]) ? game : null;
-  }
-  function lookAhead(arena: Arena) {
-    ahead = sim.createGame({ ...config(), arena });
-    scene?.prepare(ahead).catch(() => {});
-  }
   function newRound() {
-    round.current = takeAhead() ?? sim.createGame(config());
+    round.current = sim.createGame(config());
     loop.reset(round.current);
     controls.clear();
     focus.reset();
@@ -418,6 +401,7 @@ export function createMatch(deps: {
       { challenge: p.challenge, losses: p.losses },
       ending,
       me.fallen ? "fallen" : me.hp > 0 ? "rolling" : "wrecked",
+      streak,
     );
     const allStars = { ...p.stars, [p.arena]: had | stars };
     prefs.set({
@@ -714,13 +698,6 @@ export function createMatch(deps: {
         outroClock = 0;
         show("result");
       }
-      if (
-        screen === "result" &&
-        !ahead &&
-        hud.result?.ending === "win" &&
-        outroClock > LOOK_AHEAD
-      )
-        lookAhead(hud.result.next);
       return worldDt;
     }
     return screen === "paused" ? 0 : dt;
