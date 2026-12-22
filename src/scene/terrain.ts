@@ -12,6 +12,7 @@ import {
   floorState,
   getStage,
   heightAt,
+  prepareFloors,
   type Solid,
   type Stage,
 } from "../game";
@@ -337,14 +338,9 @@ function createTerrain() {
         );
       } else paintEdge();
     },
-    /** Works out the floor after each collapse ahead of time, one per step. */
+    /** Works out the floor after each collapse ahead of time, in small steps. */
     *prepare(game: Game) {
-      if (self.round || game.config.walls) return;
-      const s = getStage(game.config.arena);
-      for (let n = 1; n <= (s.collapse?.count ?? 0); n++) {
-        edgeAfter(s, n, 0, 0);
-        yield;
-      }
+      if (!self.round) yield* prepareFloors(game);
     },
   };
 

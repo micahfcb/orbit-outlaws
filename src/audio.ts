@@ -453,18 +453,25 @@ export class AudioRig implements MatchAudio {
         to: 220,
         place,
       });
-      // The springs settle.
-      this.tone(210, 0.1, force * 0.16, {
-        to: 150,
+      // A tablet speaker cannot play the deep part. This knock carries it there.
+      this.tone(620, 0.12 + force * 0.08, force * 0.5, {
+        to: 260,
         type: "triangle",
-        delay: 0.09,
+        place,
+      });
+      this.hiss("bandpass", 1500, 0.07, force * 0.4, { to: 700, place });
+      // The springs settle.
+      this.tone(520, 0.12, force * 0.2, {
+        to: 390,
+        type: "triangle",
+        delay: 0.1,
         place,
       });
     }
   }
   private spring(place: Place) {
     for (let i = 0; i < 4; i++)
-      this.tone(230 + i * 46, 0.13, 0.34 / (1 + i * 0.6), {
+      this.tone(230 + i * 46, 0.13, 0.5 / (1 + i * 0.5), {
         to: 480 + i * 60,
         type: "triangle",
         delay: i * 0.085,
@@ -480,6 +487,7 @@ export class AudioRig implements MatchAudio {
   private thud(force: number, place: Place) {
     this.tone(120, 0.18, 0.7 * force, { to: 46, place });
     this.hiss("lowpass", 900, 0.12, 0.4 * force, { to: 240, place });
+    this.tone(430, 0.12, 0.65 * force, { to: 250, type: "triangle", place });
   }
   /** Joy after a drop. The bigger one is for a drop that ends in a ram. */
   jump(smash: boolean) {
@@ -493,7 +501,7 @@ export class AudioRig implements MatchAudio {
   }
   private bump(force: number, place: Place) {
     const pitch = 330 + Math.random() * 90;
-    this.clang(pitch, 0.16 + force * 0.12, 0.24 * force, place);
+    this.clang(pitch, 0.16 + force * 0.12, 0.42 * force, place);
     this.tone(170, 0.13, 0.65 * force, { to: 62, place });
     this.hiss("bandpass", 2400, 0.06, 0.3 * force, { place });
   }

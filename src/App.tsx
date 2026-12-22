@@ -4,7 +4,6 @@ import { createMatch } from "./match/match.ts";
 import * as sim from "./game.ts";
 import { browserPrefs, type Prefs } from "./prefs.ts";
 import { createScene } from "./scene.ts";
-import { USE_STAGES } from "./scene/contract.ts";
 import { BattleHud } from "./ui/BattleHud.tsx";
 import { Dialogs, type DialogName } from "./ui/Dialogs.tsx";
 import { Garage } from "./ui/Garage.tsx";
@@ -45,7 +44,7 @@ function createServices(): Services {
       prefs,
       audio,
       voice,
-      stageOf: (arena) => (USE_STAGES ? sim.getStage(arena) : null),
+      stageOf: sim.getStage,
     }),
   };
 }

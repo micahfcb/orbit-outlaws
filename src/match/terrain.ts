@@ -1,4 +1,4 @@
-import { heightAt } from "../game.ts";
+import { edgeAfter, heightAt } from "../game.ts";
 import type { Stage } from "../sim/stage.ts";
 import type { Car, Game } from "../sim/types.ts";
 
@@ -8,7 +8,9 @@ export type TerrainKind = "leap" | "land";
 const LEAP = 0.8,
   LAND = 0.35;
 /** A drop from here on is a real jump, worth a cheer. */
-export const JUMP = 1.2;
+export const JUMP = 0.8;
+/** A step down of this height is a ledge. */
+const LEDGE = 1.2;
 
 /** Finds drops by watching how the cars move. No allocation per tick. */
 export function createTerrain(count = 8) {
@@ -60,7 +62,7 @@ export function ledgeAhead(stage: Stage, c: Car) {
       z = c.z - cos * d;
     if (!hasFloor(stage, x, z)) return false;
     const now = heightAt(stage, x, z);
-    if (before - now > JUMP) return d > 4;
+    if (before - now > LEDGE) return d > 4;
     if (now - before > 0.6) return false;
     before = now;
   }
@@ -77,6 +79,9 @@ export function coverNear(stage: Stage, c: Car) {
       return true;
   return false;
 }
+/** True when the floor under a car is gone after collapse `next`. */
+export const onFallingPart = (stage: Stage, c: Car, next: number) =>
+  !c.fallen && edgeAfter(stage, next, c.x, c.z) < 1;
 function hasFloor({ grid: g }: Stage, x: number, z: number) {
   const ix = Math.round((x - g.x0) / g.step),
     iz = Math.round((z - g.z0) / g.step);

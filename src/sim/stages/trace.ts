@@ -8,49 +8,68 @@ export type Frame = {
   nx: number;
   nz: number;
 };
+/** The cells through which the border of the positive part runs. */
+function crossings(field: Float32Array, nx: number): number[] {
+  const out: number[] = [];
+  for (let i = 0; i + nx + 1 < field.length; i++) {
+    const inside = field[i] > 0;
+    if (
+      inside !== field[i + 1] > 0 ||
+      inside !== field[i + nx] > 0 ||
+      inside !== field[i + nx + 1] > 0
+    )
+      if ((i + 1) % nx) out.push(i);
+  }
+  return out;
+}
 /** Closed lines around the positive part of a field, with that part on the left. */
 export function traceLoops(field: Float32Array, f: Frame): Point[][] {
   const { nx, nz, step, x0, z0 } = f;
   const side = nx * nz;
   // Nothing reaches beyond the grid, so every line closes.
-  for (let i = 0; i < side; i++)
-    if (i < nx || i >= side - nx || i % nx === 0 || i % nx === nx - 1)
-      field[i] = Math.min(field[i], -0.01);
+  const close = (i: number) => {
+    if (field[i] > -0.01) field[i] = -0.01;
+  };
+  for (let ix = 0; ix < nx; ix++) {
+    close(ix);
+    close(side - 1 - ix);
+  }
+  for (let i = 0; i < side; i += nx) {
+    close(i);
+    close(i + nx - 1);
+  }
   /** Line pieces by the grid edge where they begin: right edges first, then down edges. */
   const next = new Int32Array(side * 2).fill(-1);
   const starts: number[] = [];
-  for (let iz = 0; iz + 1 < nz; iz++)
-    for (let ix = 0; ix + 1 < nx; ix++) {
-      const i = iz * nx + ix;
-      const a = field[i] > 0,
-        b = field[i + 1] > 0,
-        c = field[i + nx + 1] > 0,
-        d = field[i + nx] > 0;
-      if (a === b && b === c && c === d) continue;
-      const top = i,
-        right = side + i + 1,
-        bottom = i + nx,
-        left = side + i;
-      const put = (from: number, to: number) => {
-        next[from] = to;
-        starts.push(from);
-      };
-      if (a === c && b === d) {
-        const full =
-          field[i] + field[i + 1] + field[i + nx] + field[i + nx + 1] > 0;
-        if (a) {
-          put(left, full ? bottom : top);
-          put(right, full ? top : bottom);
-        } else {
-          put(top, full ? left : right);
-          put(bottom, full ? right : left);
-        }
-        continue;
+  for (const i of crossings(field, nx)) {
+    const a = field[i] > 0,
+      b = field[i + 1] > 0,
+      c = field[i + nx + 1] > 0,
+      d = field[i + nx] > 0;
+    const top = i,
+      right = side + i + 1,
+      bottom = i + nx,
+      left = side + i;
+    const put = (from: number, to: number) => {
+      next[from] = to;
+      starts.push(from);
+    };
+    if (a === c && b === d) {
+      const full =
+        field[i] + field[i + 1] + field[i + nx] + field[i + nx + 1] > 0;
+      if (a) {
+        put(left, full ? bottom : top);
+        put(right, full ? top : bottom);
+      } else {
+        put(top, full ? left : right);
+        put(bottom, full ? right : left);
       }
-      const from = !d && a ? left : !a && b ? top : !b && c ? right : bottom;
-      const to = a && !b ? top : b && !c ? right : c && !d ? bottom : left;
-      put(from, to);
+      continue;
     }
+    const from = !d && a ? left : !a && b ? top : !b && c ? right : bottom;
+    const to = a && !b ? top : b && !c ? right : c && !d ? bottom : left;
+    put(from, to);
+  }
   const at = (edge: number): Point => {
     const down = edge >= side,
       i = down ? edge - side : edge;
@@ -149,66 +168,79 @@ export function curve(points: Point[]): Point[] {
  */
 export function distances(
   field: Float32Array,
-  f: Frame,
+  { nx, nz, step, x0, z0 }: Frame,
   loops: Point[][],
 ): Float32Array {
-  const { nx, nz, step, x0, z0 } = f;
-  const ax: number[] = [],
-    az: number[] = [],
-    ex: number[] = [],
-    ez: number[] = [];
+  let count = 0;
+  for (const loop of loops) count += loop.length;
+  /** Start x, start z, run x, run z and 1 / squared length of every line piece. */
+  const line = new Float64Array(count * 5);
   const near = new Int32Array(nx * nz).fill(-1),
     out = new Float32Array(nx * nz).fill(1e9);
   const offer = (i: number, x: number, z: number, piece: number) => {
     if (piece < 0 || piece === near[i]) return;
-    const dx = x - ax[piece],
-      dz = z - az[piece];
-    let t =
-      (dx * ex[piece] + dz * ez[piece]) / (ex[piece] ** 2 + ez[piece] ** 2);
+    const ex = line[piece + 2],
+      ez = line[piece + 3],
+      dx = x - line[piece],
+      dz = z - line[piece + 1];
+    let t = (dx * ex + dz * ez) * line[piece + 4];
     t = t < 0 ? 0 : t > 1 ? 1 : t;
-    const qx = dx - ex[piece] * t,
-      qz = dz - ez[piece] * t,
+    const qx = dx - ex * t,
+      qz = dz - ez * t,
       d = qx * qx + qz * qz;
     if (d < out[i]) {
       out[i] = d;
       near[i] = piece;
     }
   };
+  /** Every cell of a row hears from the cell before it and from two in the row `from` away. */
+  const learn = (first: number, dir: number, from: number) => {
+    const z = z0 + Math.floor(first / nx) * step;
+    let x = x0 + (first % nx) * step,
+      before = -1,
+      slant = -1;
+    for (let n = 0, i = first; n < nx; n++, i += dir, x += dir * step) {
+      offer(i, x, z, before);
+      if (from) {
+        offer(i, x, z, near[i + from]);
+        offer(i, x, z, slant);
+        slant = near[i + from];
+      }
+      before = near[i];
+    }
+  };
+  let piece = 0;
   for (const loop of loops)
-    for (let k = 0; k < loop.length; k++) {
+    for (let k = 0; k < loop.length; k++, piece += 5) {
       const a = loop[k],
-        b = loop[(k + 1) % loop.length];
-      const piece = ax.length;
-      ax.push(a[0]);
-      az.push(a[1]);
-      ex.push(b[0] - a[0] || 1e-9);
-      ez.push(b[1] - a[1]);
+        b = loop[(k + 1) % loop.length],
+        ex = b[0] - a[0] || 1e-9,
+        ez = b[1] - a[1];
+      line[piece] = a[0];
+      line[piece + 1] = a[1];
+      line[piece + 2] = ex;
+      line[piece + 3] = ez;
+      line[piece + 4] = 1 / (ex * ex + ez * ez);
       const ix = Math.floor((a[0] - x0) / step),
-        iz = Math.floor((a[1] - z0) / step);
-      for (let jz = Math.max(0, iz - 1); jz <= Math.min(nz - 1, iz + 2); jz++)
-        for (let jx = Math.max(0, ix - 1); jx <= Math.min(nx - 1, ix + 2); jx++)
+        iz = Math.floor((a[1] - z0) / step),
+        endX = Math.min(nx - 1, ix + 2),
+        endZ = Math.min(nz - 1, iz + 2);
+      for (let jz = Math.max(0, iz - 1); jz <= endZ; jz++)
+        for (let jx = Math.max(0, ix - 1); jx <= endX; jx++)
           offer(jz * nx + jx, x0 + jx * step, z0 + jz * step, piece);
     }
-  for (let pass = 0; pass < 4; pass++) {
-    const dx = pass & 1 ? -1 : 1,
-      dz = pass & 2 ? -1 : 1;
+  // Down and up again, each row both ways.
+  for (let pass = 0; pass < 2; pass++)
     for (let m = 0; m < nz; m++) {
-      const iz = dz > 0 ? m : nz - 1 - m,
-        z = z0 + iz * step;
-      const hasRow = iz - dz >= 0 && iz - dz < nz;
-      for (let n = 0; n < nx; n++) {
-        const ix = dx > 0 ? n : nx - 1 - n,
-          x = x0 + ix * step,
-          i = iz * nx + ix;
-        const hasColumn = ix - dx >= 0 && ix - dx < nx;
-        if (hasColumn) offer(i, x, z, near[i - dx]);
-        if (hasRow) offer(i, x, z, near[i - dz * nx]);
-        if (hasRow && hasColumn) offer(i, x, z, near[i - dz * nx - dx]);
-      }
+      const iz = pass ? nz - 1 - m : m,
+        from = m ? (pass ? nx : -nx) : 0;
+      learn(iz * nx, 1, from);
+      learn(iz * nx + nx - 1, -1, from);
     }
+  for (let i = 0; i < out.length; i++) {
+    const d = Math.sqrt(out[i]);
+    out[i] = field[i] > 0 ? d : -d;
   }
-  for (let i = 0; i < out.length; i++)
-    out[i] = Math.sqrt(out[i]) * (field[i] > 0 ? 1 : -1);
   return out;
 }
 

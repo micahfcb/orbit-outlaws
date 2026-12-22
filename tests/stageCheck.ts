@@ -3,6 +3,7 @@ import { LEVELS } from "../src/sim/rules.ts";
 import type { Point } from "../src/sim/stage.ts";
 import { floorAfter } from "../src/sim/stages/build.ts";
 import { builtOf, startsOf } from "../src/sim/stages/index.ts";
+import { heightAt } from "../src/sim/stages/lookup.ts";
 import { area } from "../src/sim/stages/trace.ts";
 import type { Arena } from "../src/sim/types.ts";
 
@@ -238,8 +239,24 @@ export function measure(arena: Arena) {
       say(gap >= 7.8 || gap < 0.3, `${name}: gap of ${gap.toFixed(1)} m`);
     }
   });
-  for (const p of stage.pads)
-    say(edgeOf(g.edge, p.x, p.z) > 6, `pad at ${p.x}, ${p.z} is at the edge`);
+  for (const p of stage.pads) {
+    const name = `pad at ${Math.round(p.x)}, ${Math.round(p.z)}`;
+    say(edgeOf(g.edge, p.x, p.z) > 6, `${name} is at the edge`);
+    // It must not drive anybody into a wall or straight off the floor.
+    let before = heightAt(stage, p.x, p.z);
+    for (let along = 1; along <= 22; along++) {
+      const x = p.x + Math.sin(p.a) * along,
+        z = p.z - Math.cos(p.a) * along,
+        y = heightAt(stage, x, z);
+      say(y - before < 0.8, `${name} drives into a ledge`);
+      say(edgeOf(g.edge, x, z) > 2, `${name} drives off the floor`);
+      say(
+        solids.every((o) => fromSolid(o, x, z) > 1.5 || o.bouncy),
+        `${name} drives into a solid`,
+      );
+      before = y;
+    }
+  }
 
   // Lanes stay clear of everything but ledges, which they may jump.
   for (const lane of lanes)

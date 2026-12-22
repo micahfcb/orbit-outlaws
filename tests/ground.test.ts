@@ -5,6 +5,7 @@ import {
   edgeAt,
   getStage,
   heightAt,
+  prepareFloors,
   startsOf,
   step,
   type Arena,
@@ -12,6 +13,8 @@ import {
   type Game,
   type Input,
 } from "../src/game.ts";
+import { build, floorAfter } from "../src/sim/stages/build.ts";
+import { voidStage } from "../src/sim/stages/void.ts";
 
 const ARENAS =
   "lava ice crumble solar glacier meteor reactor comet eclipse core frost void".split(
@@ -232,4 +235,21 @@ test("computer drivers stay on the floor, keep moving and never sink or jump", (
     }
   assert.ok(falls <= 2, `${falls} falls`);
   assert.ok(stuck <= 2, `${stuck} stuck`);
+});
+
+test("a stage and all its floors are built fast, in small steps", () => {
+  // Nothing has asked for this copy of the layouts yet, so the times are honest.
+  const t = performance.now();
+  const built = build(voidStage);
+  for (let n = 1; n <= built.stage.collapse!.count; n++) floorAfter(built, n);
+  const all = performance.now() - t;
+  assert.ok(all < 250, `${all.toFixed(0)} ms`);
+  // Prepared floors change nothing: a floor that is not ready is made on the spot.
+  const play = (ready: boolean) => {
+    const g = createGame({ arena: "void", teams: true, walls: false, seed: 3 });
+    if (ready) for (const _ of prepareFloors(g));
+    while (g.time < 35 && g.winner === null) step(g, idle);
+    return g.cars;
+  };
+  assert.deepEqual(play(false), play(true));
 });

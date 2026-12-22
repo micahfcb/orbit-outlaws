@@ -1,7 +1,6 @@
 import type { CSSProperties } from "react";
 import type { Arena } from "../sim/types.ts";
-import { levels, type Trait } from "../catalog.ts";
-import { USE_STAGES } from "../scene/contract.ts";
+import { levels } from "../catalog.ts";
 import type { StageTrait } from "../stageTraits.ts";
 import { useStageCard } from "./stageCards.ts";
 import { GOALS, STARS } from "../match/progress.ts";
@@ -9,7 +8,7 @@ import { ArenaArt } from "./ArenaArt.tsx";
 import { Icon, Star } from "./Icon.tsx";
 import { usePref } from "./context.ts";
 
-const traitWords: Record<Trait | StageTrait, string> = {
+const traitWords: Record<StageTrait, string> = {
   pads: "speed pads",
   bumpers: "bouncy bumpers",
   jump: "ledges to jump from",
@@ -17,7 +16,6 @@ const traitWords: Record<Trait | StageTrait, string> = {
   hill: "hills",
   slippery: "slippery",
   crumbles: "the floor falls away",
-  fast: "extra fast",
 };
 export function LevelPicker({
   onSelect,
@@ -51,7 +49,7 @@ function Tile({
   bits: number;
   onSelect: (arena: Arena) => void;
 }) {
-  const traits = useTraits(level);
+  const traits = useStageCard(level.id)?.traits ?? none;
   return (
     <button
       className={`level-tile ${selected ? "selected" : ""}`}
@@ -61,7 +59,7 @@ function Tile({
       style={{ "--level-color": level.color } as CSSProperties}
     >
       <ArenaArt level={level} />
-      <span className={`level-traits ${USE_STAGES ? "stage-traits" : ""}`}>
+      <span className="level-traits">
         {traits.map((t) => (
           <Icon key={t} name={t} />
         ))}
@@ -84,6 +82,3 @@ function Tile({
 }
 type Level = (typeof levels)[number];
 const none: StageTrait[] = [];
-const useTraits: (level: Level) => (Trait | StageTrait)[] = USE_STAGES
-  ? (level) => useStageCard(level.id)?.traits ?? none
-  : (level) => level.traits;

@@ -19,8 +19,8 @@ const SHOW_REAR = 7,
 /** The two hints about the stage show once, for this long, and then count as seen. */
 const SHOW_STAGE = 3.2,
   LOOK = 0.15,
-  /** GO! must have left the screen. */
-  SETTLED = 2;
+  /** The first seconds belong to GO! and the first look around. */
+  SETTLED = 4;
 
 /**
  * Decides which one hint is on screen. It never pauses the round and never asks anything.
@@ -44,15 +44,17 @@ export function createCoach(
     settle = 0.7;
     learned(lesson);
   };
+  /** A stage hint that has begun runs to its end, so nothing makes it come back. */
+  function running(dt: number): Cue {
+    if (!showing) return null;
+    shown += dt;
+    if (shown < SHOW_STAGE && !done.has(showing)) return showing;
+    finish(showing);
+    showing = null;
+    return null;
+  }
   /** What the stage offers right here: a ledge to jump from, or a block to hide behind. */
   function nearby(game: Game, dt: number): Cue {
-    if (showing) {
-      shown += dt;
-      if (shown < SHOW_STAGE) return showing;
-      finish(showing);
-      showing = null;
-      return null;
-    }
     look -= dt;
     if (!stage || look > 0 || game.time < SETTLED) return null;
     look = LOOK;
@@ -71,6 +73,8 @@ export function createCoach(
       if (Math.abs(steer) > 0.35) turning += dt;
       if (turning > 0.45) finish("steer");
       if (driving && me.boosting) finish("turbo");
+      const stageHint = running(dt);
+      if (stageHint) return stageHint;
       settle = Math.max(0, settle - dt);
       if (settle > 0) return null;
       if (!done.has("steer")) return "steer";

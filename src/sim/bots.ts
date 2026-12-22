@@ -128,12 +128,14 @@ export function skillOf(game: Game, c: Car): number {
 const urgency = (game: Game) =>
   clamp((game.time - (game.config.walls ? 15 : 35)) / 40, 0, 1);
 /** Long rounds get a last push: no more caution, no more saved repairs. */
-const finale = (game: Game) => clamp((game.time - 55) / 25, 0, 1);
+const finale = (game: Game) =>
+  clamp((game.time - (game.config.walls ? 34 : 55)) / 25, 0, 1);
 
 /** From here a rival after the player no longer watches the edge. */
 const BLIND_AFTER = 80;
 /** The last rivals of a long round stop dodging, forget protection and go for the player. */
-const weary = (game: Game) => clamp((game.time - 60) / 15, 0, 1);
+const weary = (game: Game) =>
+  clamp((game.time - (game.config.walls ? 39 : 60)) / 15, 0, 1);
 
 export function driveBot(game: Game, c: Car, mind: Mind): Input {
   const random = stateOf(game).random;

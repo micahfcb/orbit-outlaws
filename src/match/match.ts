@@ -17,7 +17,12 @@ import { createControls } from "./controls.ts";
 import { createFocus } from "./focus.ts";
 import { createLoop, steadyDt } from "./loop.ts";
 import { CHARGE_SECONDS } from "../sim/rules.ts";
-import { createTerrain, JUMP, type TerrainKind } from "./terrain.ts";
+import {
+  createTerrain,
+  JUMP,
+  onFallingPart,
+  type TerrainKind,
+} from "./terrain.ts";
 import {
   endingOf,
   freshStats,
@@ -86,7 +91,13 @@ const OUTRO_SKIP = 0.8;
 const WATCH_BEFORE_FAST = 3;
 const SLOW_SECONDS = 0.85;
 /** From this much `dive` on, a ram counts as straight out of a drop or down a steep hill. */
-const DIVE = 0.5;
+const DIVE = 0.3;
+/** Joy stays special: seconds of rest before the next one, and jumps cheered in one round. */
+const JOY_REST = 8,
+  SMASH_REST = 4,
+  MOST_JUMPS = 4;
+/** Seconds that the picture and the beeps of a falling part last. */
+const SHOW_WARNING = 3.5;
 const TOO_MANY_BAD_FRAMES = 40;
 
 export type Sim = {
@@ -173,14 +184,18 @@ export function createMatch(deps: {
   let square = 0,
     chargeSecond = 0,
     fallen = 0,
-    warned = 0;
+    warned = 0,
+    warnedAt = -1,
+    warnedOnIt = -9;
   let stats = freshStats();
   let stage: Stage | null = null;
   const terrain = createTerrain();
   /** Round time of the newest landing, and whether the cheer for it is still due. */
   let landed = -9,
     cheer = false,
-    cheered = false;
+    jumps = 0,
+    lastJoy = -99,
+    lastSmash = -99;
   let coach: Coach = createCoach(prefs.get().learned, learn);
   let lastHud = "";
   const events: GameEvent[] = [];
@@ -252,10 +267,14 @@ export function createMatch(deps: {
     stage = deps.stageOf?.(round.current.config.arena) ?? null;
     terrain.reset(stage, round.current);
     landed = -9;
-    cheer = cheered = false;
+    cheer = false;
+    jumps = 0;
+    lastJoy = lastSmash = -99;
     coach = createCoach(prefs.get().learned, learn, stage);
     beatClock = outroClock = goClock = watchClock = badFrames = 0;
     square = chargeSecond = warned = fallen = 0;
+    warnedAt = -1;
+    warnedOnIt = -9;
     slow = false;
     events.length = 0;
     refused = null;
@@ -370,12 +389,18 @@ export function createMatch(deps: {
     }
   }
   function joy(smash: boolean) {
+    const { time } = round.current;
     cheer = false;
+    if (smash ? time - lastSmash < SMASH_REST : !jumpIsSpecial(time)) return;
     signal({ kind: "jump", smash });
     audio.jump(smash);
-    if (smash || !cheered) voice.say(smash ? "Super smash!" : "Nice jump!");
-    cheered = true;
+    if (smash || !jumps) voice.say(smash ? "Super smash!" : "Nice jump!");
+    if (smash) lastSmash = time;
+    else jumps++;
+    lastJoy = time;
   }
+  const jumpIsSpecial = (time: number) =>
+    jumps < MOST_JUMPS && time - lastJoy >= JOY_REST;
 
   /** The result stands. The simulation only rolls the cars to a halt. */
   const rollOut = () => sim.step(round.current, controls.input);
@@ -403,15 +428,24 @@ export function createMatch(deps: {
     const floor = sim.floorState(game);
     if (floor.fallen > fallen) audio.crumble(true);
     fallen = floor.fallen;
-    if (floor.warning > 0) {
-      // Three slow beeps in the three seconds of warning.
+    if (!floor.warning) {
+      warnedAt = -1;
+      return false;
+    }
+    if (warnedAt < 0) warnedAt = game.time;
+    // Long enough to see which part it is. A child on that part keeps the warning.
+    if (stage && onFallingPart(stage, game.cars[0], floor.warning))
+      warnedOnIt = game.time;
+    const tell =
+      game.time - warnedAt < SHOW_WARNING || game.time - warnedOnIt < 1;
+    if (tell) {
       const beep = Math.floor(game.time * 1.25);
       if (beep !== warned) {
         warned = beep;
         audio.crumble(false);
       }
     }
-    return floor.warning > 0;
+    return tell;
   }
   function tell(game: Game) {
     for (const e of events) {
@@ -520,7 +554,10 @@ export function createMatch(deps: {
       focus.update(game, dt);
       buildUp(game);
       // Wait a moment: the landing may still end in a ram, and that is the bigger joy.
-      if (cheer && game.time - landed > 0.35) joy(false);
+      if (cheer && game.time - landed > 0.35) {
+        if (me.fallen) cheer = false;
+        else joy(false);
+      }
       publish(
         game,
         watchFloor(game),

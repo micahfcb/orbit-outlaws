@@ -178,10 +178,6 @@
   width: 100%;
   height: calc(100% - 26px);
 }
-/* With the real stage in front, the sky steps back. */
-.arena-bare .art-skyline {
-  opacity: 0.4;
-}
 .stage-picture {
   position: absolute;
   inset: 6px 8px 34px;
@@ -323,7 +319,9 @@
   stroke-width: 3;
   opacity: 0.6;
 }
+/* It stays behind the real stage. */
 .art-skyline {
+  opacity: 0.4;
   fill: color-mix(in srgb, var(--floor) 55%, #0a0a24);
   stroke: #0a0a24;
   stroke-width: 2.5;
@@ -351,29 +349,6 @@
   stroke-width: 3.5;
   stroke-linecap: round;
   opacity: 0.85;
-}
-.art-slab {
-  fill: color-mix(in srgb, var(--floor) 45%, #05051a);
-}
-.art-floor {
-  fill: var(--floor);
-}
-.art-rim {
-  fill: none;
-  stroke: var(--art);
-  stroke-width: 3.5;
-}
-.art-lip {
-  fill: none;
-  stroke: #0a0a24;
-  stroke-width: 2.5;
-}
-.art-crumble {
-  fill: none;
-  stroke: #0a0a24;
-  stroke-width: 9;
-  stroke-dasharray: 26 7 12 9;
-  opacity: 0.65;
 }
 
 @media (max-width: 1100px) {

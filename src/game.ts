@@ -4,7 +4,7 @@
  */
 import { driveBot } from "./sim/bots.ts";
 import { resolveContacts } from "./sim/collide.ts";
-import { groundOf, prepareGround } from "./sim/ground.ts";
+import { groundOf } from "./sim/ground.ts";
 import { guide } from "./sim/guide.ts";
 import { clamp, createRandom, wrap } from "./sim/maths.ts";
 import { apart, drive, settleHeights } from "./sim/motion.ts";
@@ -26,6 +26,7 @@ import { builtOf, startsOf } from "./sim/stages/index.ts";
 import { heightAt } from "./sim/stages/lookup.ts";
 import type { Car, Config, Game, Input } from "./sim/types.ts";
 
+export { prepareFloors } from "./sim/ground.ts";
 export { arenaInfo, collapseInfo } from "./sim/ring.ts";
 export { getStage, startsOf } from "./sim/stages/index.ts";
 export {
@@ -52,7 +53,6 @@ function shuffled<T>(list: readonly T[], random: () => number): T[] {
 export function createGame(config: Config): Game {
   const seed = config.seed ?? Math.floor(Math.random() * 4294967296);
   const random = createRandom(seed ^ 0x9e3779b9);
-  prepareGround(config.arena, config.walls);
   // The first four places belong together, and so do the last four. Teams swap ends.
   const all = startsOf(config.arena),
     ends = [all.slice(0, 4), all.slice(4)];
@@ -94,6 +94,8 @@ export function createGame(config: Config): Game {
     events: [],
   };
   attachState(game, seed);
+  // The floor as it is now. The rest can wait, see prepareFloors.
+  groundOf(game);
   return game;
 }
 

@@ -28,16 +28,22 @@ const bridge = (i: number, half = 7.8) =>
   road([p(i, 56, 8), p(i + 1, 54, -8)], half);
 const wide = (i: number) => bridge(i, 14);
 
-/** A slab at its own height. Half of its near end is a ramp, the other half a step. */
-const raise = (y: number, i: number, shape: Shape, ramp: number): Region[] => [
-  { shape, height: () => y },
-  {
-    shape: box(...p(i, 33, ramp), 7.3, 8, i * 72 * DEG),
-    height: (x, z) => {
-      const [ux, uz] = polar(i * 72, 1);
-      return y * ease((x * ux + z * uz - 25) / 15);
-    },
+/** Half of the near end of a high or low slab is a ramp, the other half stays a step. */
+const ramp = (y: number, i: number, side: number): Region => ({
+  shape: box(...p(i, 33, side), 7.3, 8, i * 72 * DEG),
+  height: (x, z) => {
+    const [ux, uz] = polar(i * 72, 1);
+    return y * ease((x * ux + z * uz - 25) / 15);
   },
+});
+/** Slab i and the next one with their bridge, at their own height. */
+const pair = (y: number, i: number): Region[] => [
+  {
+    shape: join(slab(i, 25, 80, 17), bridge(i), slab(i + 1, 25, 80, 17)),
+    height: () => y,
+  },
+  ramp(y, i, -7),
+  ramp(y, i + 1, 7),
 ];
 const pentagon = polygon(
   [0, 1, 2, 3, 4].map((i) => polar(36 + i * 72, 27)),
@@ -60,22 +66,7 @@ export const voidStage = turned(20, {
     bridge(3),
   ),
   ground: flat,
-  regions: [
-    ...raise(
-      HIGH,
-      1,
-      join(slab(1, 25, 80, 17), bridge(1), slab(2, 25, 80, 17)),
-      -7,
-    ),
-    ...raise(HIGH, 2, () => -1, 7),
-    ...raise(
-      LOW,
-      3,
-      join(slab(3, 25, 80, 17), bridge(3), slab(4, 25, 80, 17)),
-      -7,
-    ),
-    ...raise(LOW, 4, () => -1, 7),
-  ],
+  regions: [...pair(HIGH, 1), ...pair(LOW, 3)],
   solids: [round(0, 0, 5, 14, "tower")],
   lanes: [
     [

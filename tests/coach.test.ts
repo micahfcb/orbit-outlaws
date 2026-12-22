@@ -76,7 +76,10 @@ test("the stage hints show once each, after the controls are known", () => {
     stage,
   );
   const me = { x: block.x + 9, z: block.z, y: 0, a: 0, hp: 100 };
-  const game = { cars: [{ ...me, freeze: 0, fuel: 0 }] } as unknown as Game;
+  const game = {
+    time: 9,
+    cars: [{ ...me, freeze: 0, fuel: 0 }],
+  } as unknown as Game;
   let shown = 0;
   for (let i = 0; i < 600; i++)
     if (coach.update(game, 0, true, 1 / 60) === "cover") shown++;

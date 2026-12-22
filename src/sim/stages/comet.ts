@@ -74,9 +74,9 @@ export const comet = turned(-16, {
     ],
   ],
   starts: twice("leftRight", [
-    start(-60, -8, -50, -28),
-    start(-40, -33, -10, -40),
-    start(-54, 20, -34, 36),
-    start(-14, 24, -30, 34),
+    start(-56, -16, -32, -25),
+    start(-31, -36, -6, -33),
+    start(-56, 27, -38, 45),
+    start(-22, 10, -30, 33),
   ]),
 });

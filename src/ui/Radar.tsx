@@ -1,6 +1,5 @@
 import { useEffect, useRef } from "react";
-import { arenaInfo, floorState, getStage, outlinesAfter } from "../game.ts";
-import { USE_STAGES } from "../scene/contract.ts";
+import { floorState, getStage, outlinesAfter } from "../game.ts";
 import type { Game } from "../sim/types.ts";
 import { paintRadar, type RadarMap } from "./stagePaint.ts";
 import type { Match } from "../match/match.ts";
@@ -15,7 +14,7 @@ const CYAN = "#46faff",
   WHITE = "#f6f8ff";
 
 /** Metres from the middle to the rim. Stages are far longer, so distant rivals wait on the rim. */
-const REACH = USE_STAGES ? 42 : 34,
+const REACH = 42,
   ZOOM = 72 / REACH;
 
 /** The painted maps of the arena in play, one per number of collapses. */
@@ -44,7 +43,6 @@ export function radarMap(game: Game, fallen: number): RadarMap {
 export function useRadarMaps() {
   const { match } = useServices();
   useEffect(() => {
-    if (!USE_STAGES) return;
     const game = match.round.current,
       { collapse } = getStage(game.config.arena),
       last = collapse && !game.config.walls ? collapse.count : 0;
@@ -139,47 +137,6 @@ function drawStage(
   }
   c.setTransform(k, 0, 0, k, 0, 0);
 }
-/** The old round floor. Goes away with USE_STAGES. */
-function drawRing(
-  c: CanvasRenderingContext2D,
-  game: Game,
-  ox: number,
-  oz: number,
-  heading: number,
-) {
-  const info = arenaInfo(game),
-    zoom = ZOOM;
-  const mid = radarPosition(-ox, -oz, heading, zoom);
-  c.beginPath();
-  c.arc(mid.x, mid.y, info.outer * zoom, 0, Math.PI * 2);
-  c.fillStyle = "rgba(84,104,170,.5)";
-  c.fill();
-  c.lineWidth = 5;
-  c.strokeStyle = game.config.walls ? CYAN : YELLOW;
-  c.stroke();
-  if (info.warning > 0) {
-    c.beginPath();
-    c.arc(
-      mid.x,
-      mid.y,
-      ((info.outer + info.warning) / 2) * zoom,
-      0,
-      Math.PI * 2,
-    );
-    c.lineWidth = (info.outer - info.warning) * zoom;
-    c.strokeStyle = "rgba(255,138,40,.75)";
-    c.stroke();
-  }
-  if (info.inner > 0) {
-    c.beginPath();
-    c.arc(mid.x, mid.y, info.inner * zoom, 0, Math.PI * 2);
-    c.fillStyle = INK;
-    c.fill();
-    c.lineWidth = 4;
-    c.strokeStyle = "#ff8a28";
-    c.stroke();
-  }
-}
 function draw(
   c: CanvasRenderingContext2D,
   k: number,
@@ -202,8 +159,7 @@ function draw(
   c.fillStyle = "rgba(7,9,33,.82)";
   c.fill();
   c.clip();
-  if (USE_STAGES) drawStage(c, k, game, ox, oz, heading);
-  else drawRing(c, game, ox, oz, heading);
+  drawStage(c, k, game, ox, oz, heading);
   for (const car of game.cars) {
     if (car.id === id || !radarVisible(car, focus)) continue;
     const p = radarPosition(

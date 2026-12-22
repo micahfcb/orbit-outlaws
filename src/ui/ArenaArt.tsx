@@ -1,5 +1,4 @@
 import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
-import { USE_STAGES } from "../scene/contract.ts";
 import { useStageCard } from "./stageCards.ts";
 import type { levels } from "../catalog.ts";
 
@@ -99,25 +98,21 @@ function StagePicture({ level }: { level: Level }) {
   );
 }
 export function ArenaArt({ level }: { level: Level }) {
-  if (!USE_STAGES) return <Backdrop level={level} />;
   return (
     <>
-      <Backdrop level={level} bare />
+      <Backdrop level={level} />
       <StagePicture level={level} />
     </>
   );
 }
 
-/** A picture of the arena: its own sky, planet, skyline, floor and danger. */
-function Backdrop({ level, bare = false }: { level: Level; bare?: boolean }) {
-  const id = `art-${level.id}`,
-    crumbles = level.traits.includes("crumbles"),
-    slippery = level.traits.includes("slippery"),
-    fast = level.traits.includes("fast");
+/** The sky, planet and skyline of an arena. */
+function Backdrop({ level }: { level: Level }) {
+  const id = `art-${level.id}`;
   const skylineArt = skyline[level.style];
   return (
     <svg
-      className={`arena-art ${bare ? "arena-bare" : ""}`}
+      className="arena-art"
       viewBox="0 0 220 132"
       preserveAspectRatio="xMidYMid slice"
       style={{ "--art": level.color, "--floor": level.floor } as CSSProperties}
@@ -138,11 +133,6 @@ function Backdrop({ level, bare = false }: { level: Level; bare?: boolean }) {
           <stop offset=".45" stopColor={level.color} />
           <stop offset="1" stopColor={level.sky[0]} />
         </radialGradient>
-        <linearGradient id={`${id}-floor`} x2="0" y2="1">
-          <stop stopColor="#fff" stopOpacity=".32" />
-          <stop offset=".5" stopColor="#fff" stopOpacity=".04" />
-          <stop offset="1" stopOpacity=".34" />
-        </linearGradient>
       </defs>
       <path fill={`url(#${id}-sky)`} d="M0 0h220v132H0z" />
       <path
@@ -176,83 +166,6 @@ function Backdrop({ level, bare = false }: { level: Level; bare?: boolean }) {
         {skylineArt}
         <g transform="translate(220 0) scale(-1 1)">{skylineArt}</g>
       </g>
-      {!bare && (
-        <>
-          <ellipse className="art-slab" cx="110" cy="99" rx="92" ry="27" />
-          <ellipse className="art-floor" cx="110" cy="91" rx="92" ry="27" />
-          <ellipse
-            cx="110"
-            cy="91"
-            rx="92"
-            ry="27"
-            fill={`url(#${id}-floor)`}
-          />
-          {crumbles && (
-            <ellipse className="art-crumble" cx="110" cy="91" rx="82" ry="23" />
-          )}
-          {fast && (
-            <path
-              className="art-lane"
-              d="M30 86q80-24 160 0M44 100q66 20 132 0M66 82q44-11 88 0"
-            />
-          )}
-          {slippery && (
-            <path
-              className="art-shine"
-              d="M44 84q20-12 46-14l-22 12zm84 24q24-2 40-12l-12 14z"
-            />
-          )}
-          <ellipse className="art-rim" cx="110" cy="91" rx="92" ry="27" />
-          {level.hole && (
-            <>
-              <ellipse
-                cx="110"
-                cy="91"
-                rx={level.id === "solar" ? 42 : 32}
-                ry="10"
-                fill={`url(#${id}-pit)`}
-              />
-              <ellipse
-                className="art-lip"
-                cx="110"
-                cy="91"
-                rx={level.id === "solar" ? 42 : 32}
-                ry="10"
-              />
-            </>
-          )}
-          <Racer x={level.hole ? 52 : 82} color="#46faff" />
-          <Racer x={level.hole ? 168 : 138} color="#ff466e" flip />
-        </>
-      )}
     </svg>
-  );
-}
-function Racer({
-  x,
-  color,
-  flip,
-}: {
-  x: number;
-  color: string;
-  flip?: boolean;
-}) {
-  return (
-    <g transform={`translate(${x} 88) scale(${flip ? -1 : 1} 1)`}>
-      <ellipse cx="0" cy="8" rx="17" ry="4" opacity=".4" />
-      <path
-        d="M-15 0q0-6 7-6h3q3-6 8-6 6 0 8 6l5 1q3 1 3 6v4h-34z"
-        fill={color}
-        stroke="#070921"
-        strokeWidth="2"
-        strokeLinejoin="round"
-      />
-      <path d="M-3-6q3-4 6-4 4 0 5 4z" fill="#070921" />
-      <circle cx="-8" cy="5" r="4.5" fill="#070921" />
-      <circle cx="10" cy="5" r="4.5" fill="#070921" />
-      <circle cx="-8" cy="5" r="1.7" fill="#fff" />
-      <circle cx="10" cy="5" r="1.7" fill="#fff" />
-      <path d="m-16-2-10 2 10 3z" fill="#ffda37" />
-    </g>
   );
 }

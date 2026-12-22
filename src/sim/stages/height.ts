@@ -22,21 +22,29 @@ export function hill(
   return (x, z) => {
     const dx = x - cx,
       dz = z - cz;
-    const d = Math.hypot(
-      (dx * cos + dz * sin) / rx,
-      (dz * cos - dx * sin) / rz,
-    );
+    const d = length((dx * cos + dz * sin) / rx, (dz * cos - dx * sin) / rz);
     return d >= 1 ? 0 : top * 0.5 * (1 + Math.cos(Math.PI * d));
   };
 }
 
 /** Rises by `top` metres over the last `width` metres before the edge of a shape. */
-export const bank =
-  (shape: Shape, top: number, width: number): Height =>
-  (x, z) => {
+export function bank(shape: Shape, top: number, width: number): Height {
+  // Most of a floor is level. Whole blocks of 8 m are measured once, by their middle.
+  const level = new Map<number, boolean>();
+  return (x, z) => {
+    const bx = Math.floor(x / 8),
+      bz = Math.floor(z / 8),
+      key = bx * 1000 + bz;
+    let far = level.get(key);
+    if (far === undefined) {
+      far = shape(bx * 8 + 4, bz * 8 + 4) > width + 7;
+      level.set(key, far);
+    }
+    if (far) return 0;
     const t = 1 - shape(x, z) / width;
     return t <= 0 ? 0 : top * Math.min(1.2, t * t);
   };
+}
 
 /** Even slope from one height to another between two points, level beyond them. */
 export function slope(

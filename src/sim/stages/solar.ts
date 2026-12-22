@@ -45,9 +45,9 @@ export const solar: Layout = {
     [at(0, 52), at(0, 19)],
   ],
   starts: twice("leftRight", [
-    start(...at(-68, 58), ...at(-30, 58)),
-    start(...at(-22, 58), -39, -4),
-    start(...at(-80, 44), ...at(-90, 10)),
-    start(...at(-150, 19), ...at(-80, 26)),
+    start(-52, -1, -27, -5),
+    start(-27, -18, -26, 7),
+    start(-47, 24, -22, 21),
+    start(-17, 38, -26, 14),
   ]),
 };

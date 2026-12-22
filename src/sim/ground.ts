@@ -83,11 +83,11 @@ function rises(g: Grid, i: number) {
 }
 /** Solids matter for the free room up to this far away. */
 const REACH = 16;
-function roomBetween(
-  { grid: g, solids, ledges }: Stage,
-  edge: Float32Array,
-): Float32Array {
-  const free = edge.slice();
+/** Low side of a ledge: there is a wall. */
+const NARROW = 2;
+/** The most room that solids and ledges leave. The same for every state of the floor. */
+function roomBetween({ grid: g, solids, ledges }: Stage): Float32Array {
+  const most = new Float32Array(g.edge.length).fill(99);
   // Below a ledge there is a wall. Above it the way is open.
   for (const line of ledges)
     for (const [px, pz] of line) {
@@ -96,36 +96,54 @@ function roomBetween(
       for (let iz = cz - 3; iz <= cz + 3; iz++)
         for (let ix = cx - 3; ix <= cx + 3; ix++) {
           const i = iz * g.nx + ix;
-          if (free[i] > 3 && rises(g, i)) free[i] = 2;
+          if (most[i] > NARROW && rises(g, i)) most[i] = NARROW;
         }
     }
+  const cell = (v: number, from: number, last: number) =>
+    clamp(Math.round((v - from) / g.step), 0, last);
   for (const s of solids) {
     const reach = Math.hypot(s.hx, s.hz) + REACH;
-    const cell = (v: number, from: number, last: number) =>
-      clamp(Math.round((v - from) / g.step), 0, last);
     const x2 = cell(s.x + reach, g.x0, g.nx - 1),
       z2 = cell(s.z + reach, g.z0, g.nz - 1);
     for (let iz = cell(s.z - reach, g.z0, g.nz - 1); iz <= z2; iz++)
       for (let ix = cell(s.x - reach, g.x0, g.nx - 1); ix <= x2; ix++) {
         const i = iz * g.nx + ix;
-        if (free[i] < 0) continue;
         const d = fromSolid(s, g.x0 + ix * g.step, g.z0 + iz * g.step) + 1;
-        if (d < free[i]) free[i] = d;
+        if (d < most[i]) most[i] = d;
       }
+  }
+  return most;
+}
+/** Room to drive on one state of the floor. */
+function freeRoom(edge: Float32Array, most: Float32Array): Float32Array {
+  const free = edge.slice();
+  for (let i = 0; i < free.length; i++) {
+    const room = most[i];
+    // Next to an edge the ledge makes no difference.
+    if (free[i] >= 0 && room < free[i] && (room !== NARROW || free[i] > 3))
+      free[i] = room;
   }
   return free;
 }
 
-const floors = new Map<Arena, Floor[]>();
+type Floors = { most: Float32Array; list: Floor[] };
+const cache = new Map<Arena, Floors>();
+function floorsOf(arena: Arena): Floors {
+  let floors = cache.get(arena);
+  if (!floors) {
+    floors = { most: roomBetween(builtOf(arena).stage), list: [] };
+    cache.set(arena, floors);
+  }
+  return floors;
+}
+/** One state of the floor. Made on the spot if nobody has prepared it. */
 function floorOf(arena: Arena, fallen: number): Floor {
-  let list = floors.get(arena);
-  if (!list) floors.set(arena, (list = []));
+  const { most, list } = floorsOf(arena);
   return (list[fallen] ??= (() => {
     const built = builtOf(arena),
-      { grid } = built.stage;
-    const { edge } = floorAfter(built, fallen);
-    const free = roomBetween(built.stage, edge);
-    return { edge, free, nav: createNav(grid, free) };
+      { edge } = floorAfter(built, fallen),
+      free = freeRoom(edge, most);
+    return { edge, free, nav: createNav(built.stage.grid, free) };
   })());
 }
 
@@ -142,11 +160,22 @@ function exitOf(arena: Arena, n: number): Field {
   ));
 }
 
-/** Works out every state of the floor ahead of time, so that no collapse costs a frame. */
-export function prepareGround(arena: Arena, walls: boolean) {
-  const count = walls ? 0 : (builtOf(arena).stage.collapse?.count ?? 0);
-  for (let i = 1; i <= count; i++) exitOf(arena, i);
-  floorOf(arena, 0);
+/**
+ * Works out the floor after every collapse ahead of time, in small steps, so that no
+ * collapse costs a frame. Whatever is not ready in time is made on the spot.
+ */
+export function* prepareFloors({ config }: Game): Generator<void> {
+  const { arena, walls } = config,
+    built = builtOf(arena),
+    count = walls ? 0 : (built.stage.collapse?.count ?? 0);
+  for (let n = 1; n <= count; n++) {
+    floorAfter(built, n);
+    yield;
+    floorOf(arena, n);
+    yield;
+    exitOf(arena, n);
+    yield;
+  }
 }
 
 export function groundOf(game: Game): Ground {
@@ -157,6 +186,7 @@ export function groundOf(game: Game): Ground {
     old = s.ground;
   if (old?.stage === stage && old.fallen === fallen && old.warning === warning)
     return old;
+  if (warning) exitOf(arena, warning);
   return (s.ground = {
     stage,
     grid: stage.grid,

@@ -48,8 +48,11 @@ export const glacier: Layout = {
       round(48, -44, 3, 6, "ice"),
     ]),
   ],
-  // Up to the jump on the outside of each bend.
-  pads: twice("turn", [{ x: -64, z: -32, hx: 4.5, hz: 3, a: 2.5 }]),
+  // Off the jump on the outside of each bend, always downhill.
+  pads: [
+    { x: -64, z: -32, hx: 4.5, hz: 3, a: 2.5 },
+    { x: 64, z: 11, hx: 4.5, hz: 3, a: -2.5 },
+  ],
   lanes: [
     [
       [22, -40],
@@ -79,9 +82,9 @@ export const glacier: Layout = {
     ],
   ],
   starts: twice("turn", [
-    start(22, -47, -10, -46),
-    start(-2, -37, -28, -37),
-    start(-38, -46, -57, -26),
-    start(34, -5, 4, -7),
+    start(36, -47, 28, -23),
+    start(-3, -46, -26, -56),
+    start(-24, -37, -49, -40),
+    start(42, -1, 17, -6),
   ]),
 };

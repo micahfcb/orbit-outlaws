@@ -729,25 +729,6 @@
 .hint-crumble {
   border-color: var(--amber);
 }
-.hint-crumble svg {
-  width: 190px;
-  height: 104px;
-}
-.crumble-gone {
-  fill: var(--coral);
-  stroke: var(--amber);
-  stroke-width: 5;
-  stroke-dasharray: 15 8;
-  animation: glow 0.9s ease-in-out infinite;
-}
-.crumble-safe {
-  fill: #43569e;
-  stroke: #fff;
-  stroke-width: 3;
-}
-.crumble-go {
-  fill: #fff;
-}
 @keyframes glow {
   50% {
     opacity: 0.45;
@@ -1107,6 +1088,15 @@
   display: block;
   height: 100%;
   width: auto;
+}
+.falling-part svg {
+  position: absolute;
+  width: 20px;
+  height: 24px;
+  margin: -12px 0 0 -10px;
+  fill: #fff;
+  stroke: var(--bg);
+  stroke-width: 3;
 }
 .falling-part canvas + canvas {
   position: absolute;

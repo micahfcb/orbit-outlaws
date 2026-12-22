@@ -6,7 +6,7 @@ import { DriveButtons } from "./DriveButtons.tsx";
 import { Impacts, SideCar } from "./Impacts.tsx";
 import { Radar, radarMap } from "./Radar.tsx";
 import { floorState } from "../game.ts";
-import { USE_STAGES } from "../scene/contract.ts";
+import type { RadarMap } from "./stagePaint.ts";
 import { Wheel } from "./Wheel.tsx";
 import {
   useFrame,
@@ -148,31 +148,7 @@ function Hints() {
         role="status"
         aria-label="The floor is falling. Drive to the blue part."
       >
-        {USE_STAGES ? (
-          <FallingPart />
-        ) : (
-          <svg viewBox="0 0 200 110" aria-hidden="true">
-            <ellipse
-              className="crumble-gone"
-              cx="100"
-              cy="58"
-              rx="94"
-              ry="42"
-            />
-            <ellipse
-              className="crumble-safe"
-              cx="100"
-              cy="58"
-              rx="58"
-              ry="25"
-            />
-            <path
-              className="crumble-go"
-              d="m22 50 24 8-24 8zm156 0-24 8 24 8zM92 12h16l-8 14zm0 92h16l-8-14z"
-            />
-            <CarTop className="team-us" x={100} y={58} size={0.62} />
-          </svg>
-        )}
+        <FallingPart />
       </div>
     );
   if (cue === "jump" || cue === "cover") return <StageHint cue={cue} />;
@@ -208,10 +184,13 @@ function Hints() {
 function FallingPart() {
   const { match } = useServices(),
     base = useRef<HTMLCanvasElement>(null),
-    red = useRef<HTMLCanvasElement>(null);
+    red = useRef<HTMLCanvasElement>(null),
+    you = useRef<SVGSVGElement>(null),
+    shown = useRef<RadarMap | null>(null);
   useEffect(() => {
     const game = match.round.current,
       m = radarMap(game, floorState(game).fallen);
+    shown.current = m;
     for (const [el, image] of [
       [base.current, m.map],
       [red.current, m.shaking],
@@ -222,10 +201,22 @@ function FallingPart() {
       el.getContext("2d")!.drawImage(image, 0, 0);
     }
   }, [match]);
+  useFrame(({ poses }) => {
+    const m = shown.current;
+    if (!you.current || !m) return;
+    const x = ((poses[0] - m.x0) * m.scale) / m.map.width,
+      y = ((poses[1] - m.z0) * m.scale) / m.map.height;
+    you.current.style.left = `${x * 100}%`;
+    you.current.style.top = `${y * 100}%`;
+    you.current.style.rotate = `${poses[2]}rad`;
+  });
   return (
     <span className="falling-part">
       <canvas ref={base} />
       <canvas ref={red} />
+      <svg ref={you} viewBox="-12 -14 24 28" aria-hidden="true">
+        <path d="M0-12 9 11 0 6-9 11z" />
+      </svg>
     </span>
   );
 }
