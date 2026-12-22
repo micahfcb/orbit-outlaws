@@ -6,7 +6,7 @@ import type { Arena, Game } from "../sim/types.ts";
 
 /**
  * The fourth star: one trick per stage, made from what is special there.
- * dive: ram a rival out of a drop or down a hill. pad: ram soon after a speed pad.
+ * dive: ram a rival out of a drop or down a hill, or just after a jump off a ledge. pad: ram soon after a speed pad.
  * bounce: ram soon after a springy bumper.
  * crash: ram a rival so that it slams into a block. The round barrier does not count.
  * flee: drive on the shaking part, leave in time and see it fall.
@@ -18,7 +18,11 @@ export const DIVE = 0.3;
 /** Seconds after a pad or a bumper in which a ram still counts. */
 const FRESH = 3,
   /** Seconds a rammed rival may slide before it slams into something. */
-  SLIDE = 0.9;
+  SLIDE = 0.6,
+  /** Seconds after the wheels left a ledge in which a ram still comes from above. */
+  LEAP = 1.5,
+  /** A drop of this many metres is a ledge, a smaller one just a bump in the floor. */
+  LEDGE = 0.5;
 
 const TRICKS: Record<Arena, Trick> = {
   lava: "pad",
@@ -51,6 +55,9 @@ export const trickWords: Record<Trick, { short: string; spoken: string }> = {
 /** Watches one trick through one round. `observe` is true in the one tick where it succeeds. */
 export function createTrick(trick: Trick, stage: Stage | null) {
   let helped = -99,
+    /** Height and round time when the wheels were last on the floor, and of the last leap. */
+    stood = { y: 0, at: 0 },
+    leapt = -99,
     shaking = 0,
     done = false;
   /** Round time of the child's newest ram on each car. */
@@ -69,6 +76,8 @@ export function createTrick(trick: Trick, stage: Stage | null) {
         shaking = warning;
       return survived;
     }
+    if (!me.air) stood = { y: me.y, at: game.time };
+    else if (stood.y - me.y > LEDGE) leapt = stood.at;
     for (const e of game.events) {
       if (e.id === 0 && e.kind === (trick === "pad" ? "pad" : "bounce"))
         helped = game.time;
@@ -83,7 +92,11 @@ export function createTrick(trick: Trick, stage: Stage | null) {
       if (e.id === 0 || e.sourceId !== 0) continue;
       if (e.kind !== "hit" || !e.damage || me.hp <= 0) continue;
       rammed.set(e.id, game.time);
-      if (trick === "dive" && (e.dive ?? 0) >= DIVE) return true;
+      if (
+        trick === "dive" &&
+        ((e.dive ?? 0) >= DIVE || game.time - leapt <= LEAP)
+      )
+        return true;
       if (
         (trick === "pad" || trick === "bounce") &&
         game.time - helped <= FRESH

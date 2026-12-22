@@ -47,8 +47,14 @@ function stop(
   }
   const fresh = game.time - h.leanedAt > 0.4;
   h.leanedAt = game.time;
-  if (fresh) h.pinnedAt = game.time;
-  if (game.winner === null && fresh && (spring || into > KNOCK))
+  if (fresh) {
+    h.pinnedAt = game.time;
+    h.knock = 0;
+  }
+  // A car that rubs along a wall is quiet, until something throws it against it.
+  const loud = into > h.knock + KNOCK;
+  if (loud) h.knock = into;
+  if (game.winner === null && (spring ? fresh : loud))
     emit(game, c, spring ? "bounce" : "thud", { speed: Math.max(0, into) });
   if (c.hp > 0 && c.freeze <= 0 && facing(c.a, nx, nz) < -0.2) {
     // The side is chosen once, or a corner would turn it to and fro.

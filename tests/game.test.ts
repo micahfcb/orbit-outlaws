@@ -1075,3 +1075,23 @@ test("a ram in turbo throws a rival much farther and hurts the same", () => {
   const [soft, hard] = [0.15, 1].map((c) => ram(5, 0, true, c).far);
   assert.ok(soft! < 6 && hard! > soft! * 1.5, `${soft} and ${hard}`);
 });
+test("a car that rubs along a block thuds again when it is thrown against it", () => {
+  const g = createGame({ arena: "ice", teams: true, walls: true, seed: 2 });
+  const s = getStage("ice").solids.find((b) => b.shape === "box" && !b.bouncy)!;
+  const c = g.cars[5]!;
+  for (const o of g.cars) if (o !== c) o.ghost = 99;
+  /** The outside of the block, a car's radius away. */
+  const nx = Math.cos(s.a),
+    nz = Math.sin(s.a),
+    out = s.hx + 1.5;
+  /** Pushes the car against the block at this speed and tells whether that was heard. */
+  const push = (speed: number) => {
+    Object.assign(c, { x: s.x + nx * out, z: s.z + nz * out, freeze: 9 });
+    Object.assign(c, { vx: -nx * speed, vz: -nz * speed });
+    step(g, idle);
+    return g.events.some((e) => e.kind === "thud" && e.id === 5);
+  };
+  assert.ok(!push(2), "a soft touch is quiet");
+  assert.ok(push(15), "the slam counts, though the car already leaned there");
+  for (let i = 0; i < 20; i++) assert.ok(!push(6), "rubbing on is quiet");
+});

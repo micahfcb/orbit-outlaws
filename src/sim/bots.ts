@@ -120,10 +120,11 @@ const rolls = (c: Car) => Math.hypot(c.vx, c.vz) > 4;
 /** Extra skill of low-challenge rivals on open floors, at full curb. */
 const CURB_SPIRIT = 0.55;
 
-/** Rivals of the player follow the challenge. Team-mates always drive at the default. */
+/** Rivals of the player follow the challenge. Team-mates of a new driver leave it some work. */
 export function skillOf(game: Game, c: Car): number {
-  if (c.team === game.cars[0].team) return 0.5;
   const challenge = challengeOf(game.config);
+  if (c.team === game.cars[0].team)
+    return Math.min(0.5, lerp(-0.05, 0.5, challenge * 2));
   if (challenge >= 0.5) return lerp(0.4, 0.65, challenge * 2 - 1);
   // Where the curb holds the player on the floor, rivals may be livelier.
   const spirit = game.config.walls ? 0 : curbStrength(challenge) * CURB_SPIRIT;
@@ -158,9 +159,13 @@ export function driveBot(game: Game, c: Car, mind: Mind): Input {
     mind.lookAt = now;
     mind.chaseFrom = now;
     mind.side = random() < 0.5 ? 1 : -1;
-    // Nobody turns off into a new driver who has just been hit.
     const player = game.cars[0];
-    if (breather(game) && c.team !== player.team && distance(c, player) < 20)
+    // Off and away from a new driver who has just been hit, and from anybody near an edge.
+    const spares =
+      breather(game) ||
+      (!game.config.walls &&
+        blend(ground.grid, ground.now.edge, player.x, player.z) < BRINK);
+    if (spares && c.team !== player.team && distance(c, player) < 20)
       mind.side =
         -Math.sign(wrap(headingTo(player.x - c.x, player.z - c.z) - c.a)) || 1;
   }
@@ -206,7 +211,8 @@ const gentleness = (game: Game) =>
 /**
  * Guests: not before `from`. They come after `unseen` seconds with nobody in view, or after
  * `idle` seconds without a ram of the player, `lead` seconds ahead of it, and stay for `stay`.
- * In view they roll at `cruise` metres per second, looking for somebody.
+ * In view they roll at `cruise` metres per second, looking for somebody, and slow down to
+ * `calm` when nobody has hit anybody for a while. An escort stays `ahead` metres in front.
  */
 const SHOW = {
   from: 1,
@@ -215,6 +221,8 @@ const SHOW = {
   lead: 1.4,
   stay: 6,
   cruise: 8,
+  calm: 5,
+  ahead: 18,
 } as const;
 
 /**
@@ -231,6 +239,21 @@ const VIEW = { far: 35, cos: 0.75 } as const;
 const inView = (player: Car, c: Car) =>
   distance(c, player) < VIEW.far &&
   facing(player.a, c.x - player.x, c.z - player.z) > VIEW.cos;
+/** Closer than this to an edge the player is not pushed again after a bump, in metres. */
+const BRINK = 10;
+/** Rivals that drive for the player to see, not after somebody. */
+const shows = (game: Game, c: Car) =>
+  stateOf(game).guest === c.id || stateOf(game).escort === c.id;
+/** 0 just after a hit on or by the player, 1 when there was none for some seconds. */
+function quiet(game: Game) {
+  const { playerHitAt, playerHurtAt } = stateOf(game);
+  return clamp(
+    (game.time - Math.max(playerHitAt, playerHurtAt, 0) - 2) / 5,
+    0,
+    1,
+  );
+}
+
 /**
  * Keeps something happening for the player. When no rival was in view for a while, or a new
  * driver has not rammed anybody for a while, the rival that can be there first drives into
@@ -251,36 +274,61 @@ export function inviteGuest(game: Game) {
   const guest = game.cars[s.guest];
   if (guest && (!works(guest) || now > s.guestUntil || !works(player)))
     s.guest = -1;
+  const escort = game.cars[s.escort];
+  if (escort && (!works(escort) || now > s.escortUntil || s.guest === s.escort))
+    s.escort = -1;
   // Nobody shows off to a player who does not steer.
   if (!works(player) || now - s.cars[0].steeredAt > SHOW.idle * 2) return;
   let seen = false;
   for (const c of game.cars)
     if (c.team !== player.team && works(c) && inView(player, c)) seen = true;
   if (seen) s.playerSawAt = now;
-  if (
-    s.guest >= 0 ||
-    now < SHOW.from ||
-    weary(game) > (game.config.walls ? 0 : 0.99)
-  )
-    return;
+  if (now < SHOW.from || weary(game) > (game.config.walls ? 0 : 0.99)) return;
   const eager = clamp((0.75 - challengeOf(game.config)) / 0.5, 0, 1);
   const lonely = now - s.playerSawAt > lerp(9, SHOW.unseen, eager);
   const idle =
     gentleness(game) > 0 &&
     now - Math.max(s.playerHitAt, s.guestUntil, 0) >
       SHOW.idle / gentleness(game);
-  if (!lonely && !idle) return;
-  let soonest = Infinity;
+  if (s.guest < 0 && (lonely || idle)) {
+    s.guest = nearestFree(game);
+    s.guestUntil = now + Math.min(soonest, 5) + SHOW.stay;
+  }
+  // The guest is caught or missed within seconds. The escort is still in view then.
+  // With walls the player sees enough without one, and would only win more.
+  if (
+    s.guest >= 0 &&
+    now > SHOW.stay &&
+    s.escort < 0 &&
+    !game.config.walls &&
+    (lonely || gentleness(game) === 1)
+  ) {
+    s.escort = nearestFree(game);
+    s.escortUntil = now + SHOW.stay + 2;
+  }
+}
+
+/** Seconds that the rival found by `nearestFree` needs. */
+let soonest = Infinity;
+/** The rival that can be ahead of the player first and is not busy with it, or -1. */
+function nearestFree(game: Game) {
+  const s = stateOf(game),
+    player = game.cars[0];
+  let best = -1;
+  soonest = Infinity;
   for (const c of game.cars) {
     if (c.team === player.team || !works(c) || c.freeze > 0) continue;
-    if (s.cars[c.id].mind.plan === "peel") continue;
+    const { plan, target } = s.cars[c.id].mind;
+    if (plan === "peel" || s.guest === c.id || s.escort === c.id) continue;
+    // Whoever is after the player stays after it.
+    if (s.guest >= 0 && target === 0) continue;
     const time = entrance(game, c, player);
     if (time < soonest) {
       soonest = time;
-      s.guest = c.id;
+      best = c.id;
     }
   }
-  s.guestUntil = now + Math.min(soonest, 5) + SHOW.stay;
+  return best;
 }
 
 /** Seconds until a car can be ahead of the player. The place is left in `seen`. */
@@ -308,7 +356,7 @@ function playerCap(game: Game) {
   if (breather(game) || (game.time < CHARGE_SECONDS && challenge < 0.75))
     return 0;
   if (weary(game) === 1) return 4;
-  if (gentleness(game) === 1) return 1;
+  if (gentleness(game) === 1) return game.time < 20 ? 1 : 2;
   return (challenge < 0.75 ? 1 : 2) + Math.round(finale(game) * 2);
 }
 
@@ -449,10 +497,10 @@ function choosePlan(
   const now = game.time;
   if (now < LAP + mind.phase * 1.5) {
     if (greets(game, c)) mind.plan = "meet";
-    if (stateOf(game).guest !== c.id) return;
+    if (!shows(game, c)) return;
   }
   if (mind.plan === "peel" && now < mind.planUntil) return;
-  if (stateOf(game).guest === c.id) {
+  if (shows(game, c)) {
     mind.plan = "show";
     mind.target = 0;
     mind.targetUntil = mind.chaseFrom = now;
@@ -643,6 +691,48 @@ function cutOff(game: Game, c: Car, player: Car): number {
   return Infinity;
 }
 
+/** Where a guest or an escort drives. Sets its speed as well. */
+function showPlace(game: Game, c: Car, mind: Mind, player: Car, d: number) {
+  const s = stateOf(game),
+    inSight = inView(player, c);
+  const fx = Math.sin(player.a),
+    fz = -Math.cos(player.a);
+  if (s.escort === c.id) {
+    // Far ahead of the player, swinging from side to side.
+    const weave = Math.sin(game.time * 1.3 + mind.phase * 6) * 8;
+    if (inSight)
+      mind.cruise = d > SHOW.ahead + 4 ? 6 : d < SHOW.ahead - 8 ? 14 : 10;
+    const on = after(game, player, 0.8);
+    on.x += fx * SHOW.ahead - fz * weave;
+    on.z += fz * SHOW.ahead + fx * weave;
+    return on;
+  }
+  if (inSight) {
+    // Along the road of the player, ahead of it, weaving, so that a straight chase wins ground.
+    const calm = quiet(game);
+    mind.cruise = lerp(SHOW.cruise, SHOW.calm, calm);
+    const weave = Math.sin(game.time * 2.6 + mind.phase * 6) * 7 * (1 - calm);
+    const on = after(game, player, Math.min(d / SPEED.normal + 1.2, 6));
+    on.x -= fz * weave;
+    on.z += fx * weave;
+    return on;
+  }
+  mind.cruise = SPEED.normal;
+  // Far away, perhaps across a pit: straight towards it. Going ahead of it would only lead
+  // round and round.
+  if (d > 26) return after(game, player, 1);
+  if (game.time - s.playerSawAt < 4) {
+    // Beside or behind a player who turns: away from it, so that it finds the tail.
+    const k = 1 + 10 / Math.max(1, d);
+    seen.x = c.x + (c.x - player.x) * k;
+    seen.z = c.z + (c.z - player.z) * k;
+    return seen;
+  }
+  mind.cruise = Infinity;
+  entrance(game, c, player);
+  return seen;
+}
+
 /** Picks a place to drive to. A car that starts or roams likes to go on straight ahead. */
 function pickTrip(
   c: Car,
@@ -712,18 +802,7 @@ function aim(
       x = ahead.x + fx * 14 - fz * weave;
       z = ahead.z + fz * 14 + fx * weave;
     } else if (mind.plan === "show") {
-      // Into view from the side or from behind, with room. Then along the road of the player,
-      // ahead of it, weaving, so that a straight chase wins ground.
-      if (inView(target, c)) {
-        mind.cruise = SHOW.cruise;
-        const on = after(game, target, Math.min(d / SPEED.normal + 1.2, 6));
-        const weave = Math.sin(game.time * 2.6 + mind.phase * 6) * 7;
-        x = on.x - fz * weave;
-        z = on.z + fx * weave;
-      } else {
-        entrance(game, c, target);
-        ({ x, z } = seen);
-      }
+      ({ x, z } = showPlace(game, c, mind, target, d));
     } else if (mind.plan === "meet") {
       // Cross just in front of the player, so either car can make the bump. All cars are
       // equally fast, so it has to cut the corner: whoever follows never arrives.

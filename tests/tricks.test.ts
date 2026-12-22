@@ -69,6 +69,22 @@ test("from above: only the child's own damaging ram out of a drop", () => {
   assert.ok(at(1, [ram({ dive: 0.6 })]));
   assert.ok(!at(1, [ram({ dive: 0.6 })]), "once a round");
 });
+test("from above: a ram just after a leap off a ledge counts too", () => {
+  /** Drives off a drop of `deep` metres, lands, and rams `later` seconds after the edge. */
+  const leap = (deep: number, later: number) => {
+    const { at, game } = watch("dive", "crumble"),
+      me = game.cars[0];
+    Object.assign(me, { y: 3, air: false });
+    at(1);
+    Object.assign(me, { y: 3 - deep, air: true });
+    at(0.4);
+    me.air = false;
+    return at(later - 0.4, [ram({ dive: 0 })]);
+  };
+  assert.ok(leap(3, 1.3));
+  assert.ok(!leap(3, 1.8), "too late");
+  assert.ok(!leap(0.4, 1), "a bump in the floor is no ledge");
+});
 test("pad and bounce: the ram must follow within four seconds", () => {
   for (const [trick, kind] of [
     ["pad", "pad"],

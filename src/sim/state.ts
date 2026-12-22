@@ -27,6 +27,8 @@ export type Hidden = {
   leanSince: number;
   /** When the present touch began. */
   pinnedAt: number;
+  /** The hardest knock of the present touch, in metres per second. */
+  knock: number;
   lean: number;
   /** When a pad last drove it, and when a pad or a bumper last threw it. */
   paddedAt: number;
@@ -60,6 +62,9 @@ export type State = {
   /** The rival that shows itself to the player, or -1, and until when. */
   guest: number;
   guestUntil: number;
+  /** A second rival that drives farther ahead of the player, or -1, and until when. */
+  escort: number;
+  escortUntil: number;
   /** Where the player was, x and z in turns, every `STRIDE` seconds. The newest is at `trailAt`. */
   trail: Float32Array;
   trailAt: number;
@@ -96,6 +101,7 @@ export function attachState(game: Game, seed: number): State {
       leanedAt: -99,
       leanSince: 0,
       pinnedAt: 0,
+      knock: 0,
       lean: 0,
       paddedAt: -99,
       carriedAt: -99,
@@ -113,6 +119,8 @@ export function attachState(game: Game, seed: number): State {
     playerLooksAt: 0,
     guest: -1,
     guestUntil: 0,
+    escort: -1,
+    escortUntil: 0,
     trail: new Float32Array(TRAIL * 2),
     trailAt: -1,
     trailSize: 0,

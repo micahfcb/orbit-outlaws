@@ -213,12 +213,12 @@ No stage is a plain circle any more. Each of the twelve has its own outline, ter
 | ------ | -------------------- | ----------------------------------------------------------------------------------------------- |
 | pad    | lava, meteor, solar  | own ram within 3 s after a speed pad                                                            |
 | bounce | comet, core          | own ram within 3 s after a springy bumper                                                       |
-| dive   | crumble, glacier     | own ram out of a drop or down a hill (`dive` of 0.3 or more)                                    |
-| crash  | ice, reactor         | a rival slams into a block within 0.9 s after the child's ram; the round barrier does not count |
+| dive   | crumble, glacier     | own ram out of a drop or down a hill (`dive` of 0.3 or more), or within 1.5 s after a ledge     |
+| crash  | ice, reactor         | a rival slams into a block within 0.6 s after the child's ram; the round barrier does not count |
 | flee   | frost, eclipse, void | stand on the shaking floor, leave it, and still be in when it falls                             |
 
-- With walls the floor never falls, so `flee` becomes `crash` there.
-- A trick is a goal and not a gift: a scripted beginner should get it by accident in 10-40% of rounds. Measure again after a change of a stage.
+- With walls the floor never falls, so `flee` becomes `crash` there. Void has only one block, so its walls version stays rare, about 10%.
+- A trick is a goal and not a gift: a scripted beginner should get it by accident in 15-40% of rounds. Measure again after a change of a stage.
 - A trick shows the same picture on the picker, in the countdown, in its cheer, on the result and in the help.
 - **Held hit:** the child's own ram stops the world for 70 ms on a rear, 40 ms on another strong hit, at most once in 0.6 s, and never with reduced motion. Only real time passes. Inputs wait, and effects creep on at 12% speed.
 - **Stickers** hang right under the row of cars, one at a time. They start 170 ms after the hit, so the 3D burst and the cars stay in view.
@@ -228,7 +228,7 @@ No stage is a plain circle any more. Each of the twelve has its own outline, ter
 
 ### More action, and an end to every round
 
-- **A rival in view:** when a new driver has seen no rival for 2.5 s, or has rammed nobody for 3 s, one rival drives into view and rolls along ahead. It gives way instead of ramming, and it never comes to a player who does not steer.
+- **A rival in view:** when a new driver has seen no rival for 2.5 s, or has rammed nobody for 3 s, one rival drives into view and rolls along ahead. It gives way instead of ramming, and it never comes to a player who does not steer. On open floors a second one stays about 18 m ahead. Near an edge a rival turns away from the child after a bump, because the second push is what threw it off.
 - **Turbo ram:** throws a rival about twice as far as a plain ram. Damage stays independent of speed. A rival's turbo ram on the child is gentle for beginners and grows with the challenge.
 - **Rounds with walls** end after 150 s at the latest: more working cars win, then more health left, then a draw. In the last 20 s everybody gets a charge every 5 s and all magnets are on. After 60 s, charges with walls give only magnet, shockwave or freeze, because repairs and shields made rounds drag on.
 - **Picture of a hit:** the burst stands behind the cars. The struck car hops and spins in the picture only, the simulation keeps its heading. Shield domes have the colour of the ring: thorns for a rival.
