@@ -449,6 +449,20 @@ test("the trick is cheered once a round and earns its star", async () => {
   run(0.1);
   assert.equal(prefs.get().stars.crumble, 15);
 });
+test("a cheered star is kept when the child leaves the round early", async () => {
+  const { world, match, prefs, run, start } = setup({ arena: "crumble" });
+  await start();
+  world.script = (g) => emit(g, ram({ dive: 0.5 }));
+  run(0.5);
+  world.script = (g) => {
+    g.cars[0].fallen = true;
+  };
+  run(0.5);
+  match.play();
+  assert.equal(prefs.get().stars.crumble, 10);
+  match.garage();
+  assert.equal(prefs.get().stars.crumble, 10);
+});
 test("without graphics the round waits, comes back paused, or offers a restart", async () => {
   const { world, match, run, start } = setup();
   await start();

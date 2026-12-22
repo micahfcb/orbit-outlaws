@@ -206,6 +206,7 @@ No stage is a plain circle any more. Each of the twelve has its own outline, ter
 
 - **Next stage:** after a win the big button leads on, with the picture of the next stage, and Again is small. After a loss or a draw Again is big. `nextArena()` goes onward through `src/catalog.ts`: first to a stage without a star, then to one with a star left. The order of the catalog is therefore the journey: neighbours never ask for the same trick, until the collapse stages at the end.
 - Nothing is built behind the result: all stages share one arena object, so an early build would empty the picture of the winner. Next builds during the countdown, like any change of stage.
+- Stars cheered in a round (rear and trick) are kept when the child leaves it early.
 - **Fourth star:** saved bits are win 1, rear 2, rolling 4 and trick 8. The first three never change their meaning. `src/match/tricks.ts` gives each stage one of five tricks:
 
 | Trick  | Stages               | What counts                                                                                     |

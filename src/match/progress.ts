@@ -55,13 +55,16 @@ export function endingOf(game: Game): Ending {
   return game.winner === game.cars[0].team ? "win" : "loss";
 }
 
+/** Stars that a round keeps even when the child leaves it early: they were cheered when they happened. */
+export const earnedStars = (stats: RoundStats) =>
+  (stats.rears > 0 ? STARS.rear : 0) | (stats.trick ? STARS.trick : 0);
+
 export function starsFor(game: Game, stats: RoundStats) {
   const me = game.cars[0];
   return (
+    earnedStars(stats) |
     (endingOf(game) === "win" ? STARS.win : 0) |
-    (stats.rears > 0 ? STARS.rear : 0) |
-    (me.hp > 0 && !me.fallen ? STARS.rolling : 0) |
-    (stats.trick ? STARS.trick : 0)
+    (me.hp > 0 && !me.fallen ? STARS.rolling : 0)
   );
 }
 

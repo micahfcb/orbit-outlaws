@@ -468,3 +468,29 @@
     height: 15px;
   }
 }
+/* Small phones: room for the longest stage name beside four stars, and for the dots beside the car. */
+@media (max-width: 800px) and (max-height: 430px) and (orientation: landscape) {
+  .option-foot {
+    gap: 3px;
+    padding: 0 6px 2px;
+  }
+  .option-foot strong {
+    font-size: 11px;
+  }
+  .option-foot .star {
+    width: 13px;
+    height: 13px;
+  }
+  .car-name {
+    gap: 18px;
+  }
+}
+@media (max-width: 700px) and (max-height: 430px) and (orientation: landscape) {
+  .option-foot {
+    gap: 2px;
+    padding: 0 4px 2px;
+  }
+  .option-foot strong {
+    font-size: 10px;
+  }
+}

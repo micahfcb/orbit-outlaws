@@ -32,6 +32,7 @@ import {
   type Trick,
 } from "./tricks.ts";
 import {
+  earnedStars,
   endingOf,
   freshStats,
   nextArena,
@@ -285,16 +286,23 @@ export function createMatch(deps: {
       done();
     }
   }
-  /** A child who is out and leaves counts as a loss for the pace, so the next round is kinder. */
+  /**
+   * The stars cheered so far are kept. A child who is out and leaves counts as a loss for the pace,
+   * so the next round is kinder.
+   */
   function leaveRound() {
     const me = round.current.cars[0],
       live =
         hud.screen === "playing" ||
         (hud.screen === "paused" && resumeTo === "playing");
-    if (live && round.current.winner === null && (me.fallen || me.hp <= 0)) {
-      const { challenge, losses } = prefs.get();
+    if (!live || round.current.winner !== null) return;
+    const { challenge, losses, stars } = prefs.get(),
+      { arena } = round.current.config,
+      had = stars[arena] ?? 0,
+      now = had | earnedStars(stats);
+    if (now !== had) prefs.set({ stars: { ...stars, [arena]: now } });
+    if (me.fallen || me.hp <= 0)
       prefs.set(nextPace({ challenge, losses }, "loss"));
-    }
   }
   function newRound() {
     round.current = sim.createGame(config());
