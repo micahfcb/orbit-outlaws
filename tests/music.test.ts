@@ -37,3 +37,9 @@ test("music clock discards a background stall rather than scheduling a burst", (
   clock.schedule(100, () => count++);
   assert.equal(count, 1);
 });
+test("the last cars add layers to the same phrase", () => {
+  const calm = musicStep(3),
+    hot = musicStep(3, 1);
+  assert.deepEqual(hot.slice(0, calm.length), calm);
+  assert.ok(hot.length > calm.length);
+});

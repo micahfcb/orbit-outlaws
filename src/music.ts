@@ -5,8 +5,11 @@ export type MusicNote = {
   note: number;
   duration: number;
   volume: number;
+  /** Seconds after the step, for notes between two steps. */
+  offset?: number;
 };
-export function musicStep(step: number): MusicNote[] {
+/** `heat` runs from 0 to 1. It adds layers to the same phrase as the last cars fight it out. */
+export function musicStep(step: number, heat = 0): MusicNote[] {
   const n = ((step % 64) + 64) % 64;
   const root = [45, 41, 48, 43][Math.floor(n / 16)];
   const third = Math.floor(n / 16) === 0 ? 3 : 4;
@@ -44,6 +47,28 @@ export function musicStep(step: number): MusicNote[] {
       duration: 0.18,
       volume: 0.065,
     });
+  if (heat > 0.3) {
+    notes.push({
+      kind: "hat",
+      note: 0,
+      duration: 0.035,
+      volume: 0.03,
+      offset: MUSIC_STEP / 2,
+    });
+    if (n % 2)
+      notes.push({ kind: "bass", note: root, duration: 0.15, volume: 0.1 });
+  }
+  if (heat > 0.6) {
+    notes.push({
+      kind: "lead",
+      note: root + 36 + [0, third, 7, 12][n % 4],
+      duration: 0.12,
+      volume: 0.032,
+      offset: MUSIC_STEP / 2,
+    });
+    if (n % 8 === 7)
+      notes.push({ kind: "snare", note: 0, duration: 0.07, volume: 0.05 });
+  }
   return notes;
 }
 /** Time-based lookahead, independent of rendering. No catch-up bursts on resume. */

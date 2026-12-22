@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Stage: loading</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #070921;
+        overflow: hidden;
+        color: #f6f8ff;
+        font:
+          12px/1.35 ui-monospace,
+          monospace;
+      }
+      canvas {
+        display: block;
+        width: 100vw;
+        height: 100vh;
+      }
+      #panel {
+        position: fixed;
+        left: 8px;
+        bottom: 8px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        max-width: 70vw;
+      }
+      #panel button {
+        font: inherit;
+        color: inherit;
+        background: #142338cc;
+        border: 1px solid #46faff66;
+        padding: 4px 7px;
+      }
+      #info {
+        position: fixed;
+        right: 8px;
+        bottom: 8px;
+        background: #070921cc;
+        padding: 4px 7px;
+        white-space: pre;
+      }
+      #info:empty { display: none; }
+    </style>
+  </head>
+  <body>
+    <canvas></canvas>
+    <div id="panel"></div>
+    <div id="info"></div>
+    <script type="module" src="./stage.ts"></script>
+  </body>
+</html>

@@ -1,7 +1,9 @@
 # Orbit Outlaws
+
 Build a landscape-first 3D arcade vehicle combat game for a tablet. The player starts in Nova, a compact rocket car with twin exhausts and a thick wraparound bumper. Ram rivals from the side or rear, dodge the edge and keep the last working car on your side.
 
 ## Game rules
+
 - Eight cars. Offer 4v4 and eight-way free-for-all. Switch between a chase camera and a driver's seat view.
 - Drive forward automatically. No reverse or tilt controls. Wheel on the left, turbo at bottom right, separate power directly above turbo. Support simultaneous steering and button presses.
 - Every 14 seconds the three squares fill automatically, awarding up to 20 seconds of turbo and a random power. Hits do not charge the meter. Tap for a burst or hold for sustained thrust.
@@ -12,6 +14,7 @@ Build a landscape-first 3D arcade vehicle combat game for a tablet. The player s
 - Double Danger has open edges and damage. Wreck It has barriers and damage. Use Moon League's space theme with neon accents and comic impacts.
 
 ## Proposed defaults for playtesting
+
 - One human and seven computer drivers. Open on a rotating Nova with a single Play button. Default to 4v4, Double Danger, Lava Loop and chase view. Keep mode, arena and camera choices locally. Offer sound, reduced motion and instant rematch. No account or grind.
 - Stage the first view low behind Nova. Frame a huge ringed planet above a dark violet horizon. Use pearl ceramic panels, dark rubber, cyan engine rings, hot coral opponents, and distinct team symbols. Keep rear target lights visible. Reserve short hand-drawn starbursts and directional sparks for contact. Add stereo engine pitch, a charge chime, and distinct impact sounds.
 - Lava Loop is a broad basalt ring above molten rock with a glowing inner rim. Ice Rink has low lateral grip and crystal banks outside the drive line. Crumble Zone telegraphs tile loss with amber cracks and a warning tone before the outer rings fall. In Wreck It, guard all drops and keep the floor intact. Change cracked tiles to rough patches.
@@ -21,6 +24,7 @@ Build a landscape-first 3D arcade vehicle combat game for a tablet. The player s
 - Keep controls inside safe areas with at least 64 CSS pixel targets. Release steering smoothly to center. Pause on loss of focus. Keep HUD clear of the driving line. Verify wheel plus turbo, wheel plus power, interrupted touches, camera switch, and both handed grips on a landscape tablet.
 
 ## Technical vocabulary for the build, in priority order
+
 1. [Fixed timestep](https://gafferongames.com/post/fix_your_timestep/) advances physics at regular intervals. Run collisions and power timers at 60 ticks per second and interpolate visible motion.
 2. [Pointer capture](https://developer.mozilla.org/en-US/docs/Web/API/Pointer_events) keeps each touch assigned to its control when a thumb slips outside. Track separate pointer IDs and clear canceled touches.
 3. [Perspective projection](https://threejs.org/docs/pages/PerspectiveCamera.html) makes distant cars look smaller. Keep depth readable in both driving views.
@@ -31,41 +35,101 @@ Build a landscape-first 3D arcade vehicle combat game for a tablet. The player s
 8. [Instanced rendering](https://threejs.org/docs/pages/InstancedMesh.html) draws repeated shapes together. Batch floor tiles and arena lights to reduce draw calls.
 
 ## Borrowed design techniques
+
 - Cinematography uses framing and lead room to show where action is going. Leave room ahead of Nova, but never cut away from live steering for a cinematic hit.
 - Sports broadcasts use team markings and a score bug. Count working cars on each side in a compact overlay. Keep wrecks visibly distinct because they remain in play.
 - Comic artists use lines of action and impact bursts. Align a burst with the collision normal and fade it within a fraction of a second so the next threat is visible.
 
 ## Shared implementation contract
+
+The current contract lives in code: `src/sim/types.ts` (simulation) and `src/scene/contract.ts` (scene). The text below is the first version, kept for its reasons. Where they differ, the code and "Third release" win.
+
 One authoritative simulation. The UI owns the RAF, controls, sound, screens and persistence. Scene owns all 3D assets, game VFX, menu diorama and camera. Simulation owns types below, rules, bots, arena shape and tests. Agree changes with manager first.
 
 src/game.ts exports these types and functions (no TS enums or parameter properties, node:test strips types). Dimensions in metres and seconds. Planar x,z. Heading a=0 faces world -Z, positive turns RIGHT, forward=(sin(a),-cos(a)). Car radius 1.5, body width ~2.8 length ~3.6. y=0 floor. IDs match array indices, 0 = human. Team 0 blue, 1 red, FFA team=id. All clocks in seconds, effect values are seconds remaining.
 
 ```ts
-type Arena='lava'|'ice'|'crumble'|'solar'|'glacier'|'meteor'|'reactor'|'comet'|'eclipse'|'core'|'frost'|'void'
-type Power='shield'|'magnet'|'shockwave'|'freeze'|'repair'|'ghost'
-type Config={arena:Arena; teams:boolean; walls:boolean;vehicle?:number} // true = 4v4, true = Wreck It
-type Car={id:number;team:number;x:number;z:number;a:number;vx:number;vz:number;hp:number;fallen:boolean;fuel:number;boosting:boolean;power:Power|null;shield:number;ghost:number;freeze:number;hit:number} // hp 0 wreck, hit flash starts .3
-type GameEvent={kind:'hit'|'wreck'|'fall'|'power'|'charge';id:number;x:number;z:number;power?:Power;damage?:number;sourceId?:number}
-type Game={config:Config;cars:Car[];time:number;winner:number|null;events:GameEvent[]} // winner team, -1 draw, null ongoing. events cleared each step.
-type Input={steer:number;turbo:boolean;tap:boolean;power:boolean} // steer -1 left, +1 right, turbo held, tap and power one-tick flags
-function createGame(config:Config):Game
-function step(game:Game,input:Input):void // mutates one 1/60 s tick. UI collects events after every step.
-function arenaInfo(game:Game):{outer:number;inner:number;warning:number} // current circular radii, inner=0 for solid floors. warning=0 or next smaller radius when crumble warning active. In walls mode contain BOTH boundaries.
+type Arena =
+  | "lava"
+  | "ice"
+  | "crumble"
+  | "solar"
+  | "glacier"
+  | "meteor"
+  | "reactor"
+  | "comet"
+  | "eclipse"
+  | "core"
+  | "frost"
+  | "void";
+type Power = "shield" | "magnet" | "shockwave" | "freeze" | "repair" | "ghost";
+type Config = {
+  arena: Arena;
+  teams: boolean;
+  walls: boolean;
+  vehicle?: number;
+}; // true = 4v4, true = Wreck It
+type Car = {
+  id: number;
+  team: number;
+  x: number;
+  z: number;
+  a: number;
+  vx: number;
+  vz: number;
+  hp: number;
+  fallen: boolean;
+  fuel: number;
+  boosting: boolean;
+  power: Power | null;
+  shield: number;
+  ghost: number;
+  freeze: number;
+  hit: number;
+}; // hp 0 wreck, hit flash starts .3
+type GameEvent = {
+  kind: "hit" | "wreck" | "fall" | "power" | "charge";
+  id: number;
+  x: number;
+  z: number;
+  power?: Power;
+  damage?: number;
+  sourceId?: number;
+};
+type Game = {
+  config: Config;
+  cars: Car[];
+  time: number;
+  winner: number | null;
+  events: GameEvent[];
+}; // winner team, -1 draw, null ongoing. events cleared each step.
+type Input = { steer: number; turbo: boolean; tap: boolean; power: boolean }; // steer -1 left, +1 right, turbo held, tap and power one-tick flags
+function createGame(config: Config): Game;
+function step(game: Game, input: Input): void; // mutates one 1/60 s tick. UI collects events after every step.
+function arenaInfo(game: Game): {
+  outer: number;
+  inner: number;
+  warning: number;
+}; // current circular radii, inner=0 for solid floors. warning=0 or next smaller radius when crumble warning active. In walls mode contain BOTH boundaries.
 ```
+
 src/scene.ts exports createScene(canvas:HTMLCanvasElement) returning {render(game:Game,view:'menu'|'chase'|'cockpit',focus:number,events:GameEvent[],dt:number,reduced:boolean):void;dispose():void}. Scene handles resize including DPR itself. UI calls render every RAF with elapsed seconds (0 paused), events accumulated across ticks for frame, and car index to follow. Throw on WebGL init failure so UI shows retry message. In menu compose hero Nova centered at 70% across, 49% down, filling right half on landscape. Face 3/4 towards viewer and left. Left 43% and bottom 21% reserved for UI. Menu time independent from simulation. In match show team-colored indicators on cars. No other UI in renderer.
 
 ## Art direction and navigation, December 21 2026
+
 Open to pilot Nova within 5 seconds. Cinematic, playful, kinetic. Landscape tablet first. Both themes use deep navy #070921, text #f6f8ff, cyan #46faff, watermelon #ff466e, yellow #ffda37. Use very heavy slanted racing display lettering for the original two-line title and bold condensed sans for labels. Strong outline and offset extrusion for title. Give the O an orbital swoosh. Designed illustrated iconography (no emoji), aggressive skew cuts, white and electric yellow masthead. One yellow primary Play with graphic arrow. No generic cards. All art must be original. The hero is a detailed big twin turbine race car with real bumper, cockpit, fins, vents and decals on a glowing sci-fi launch platform. Add a giant textured ringed planet, nebula and star depth, with dark calm left for logo. Full bleed.
+
 - Garage start screen: big Play, arena, team and rules choices, settings. No scroll. Persist choices, sound, wins and best streak locally. Show progression via victories. First run preselected. Settings carries build label. Loading message if needed, useful recovery if WebGL fails. Keep landscape playable on short phones and compose a custom rotate illustration in portrait if necessary.
 - Battle: short countdown, wheel, power above turbo, working team counts, camera, pause. Instant feedback. Fallen human watches a surviving car. Pause allows resume or garage. No jump, no paid upgrades, no online multiplayer.
 - Result: victory, defeat or draw, match stats, rematch or garage. Charged power can never be overwritten. If a screen is tight, shorten labels or adapt layout.
 - Tier 2. Shared contract above is definitive. No additional data files required. Standard config {arena:'lava',teams:true,walls:false}. Initial player {id:0,team:0,hp:100,fallen:false,fuel:0,power:null} with all timers zero. Keep time to first fall forgiving, allow learning and charge before most rounds finish. No unattended stalemates. Use original synthesized sound.
 
-
 ## Second release expansion
+
 Eight distinct body designs, equal performance. Config.vehicle?: number is index 0..7, default 0. Model by car id = (id + (config.vehicle ?? 0)) % 8. UI exposes car choice in garage with 3D preview. Names in order: Nova (twin rockets), Comet (sleek fins), Titan (armored truck), Orbit (round saucer), Viper (low wedge), Volt (electric buggy), Phantom (stealth racer), Blaze (hot rod). Keep cyan team and red rival cues, individual paint, silhouettes and rear views must vary. Original instrumental arcade synth music after first interaction, settings for music and all sound. Nova normal speed about 12, wrecks ~1.65. Keep full steering while wrecked.
 
 12 selectable levels with distinct themes. Simulation owns Arena union and handling, renderer reads arenaInfo for radii and uses these theme directives. UI owns display names and level select. Keep original first 3. All modes work on every level, Wreck It prevents falling and collapsing. Numbers below are intended outer/inner radii, tune as needed for balanced gameplay.
+
 - lava Lava Loop, orange volcanic spires, 38/11
 - ice Ice Rink, blue crystals, low grip 38/0
 - crumble Crumble Zone, yellow industrial, collapsing 38/0
@@ -80,4 +144,53 @@ Eight distinct body designs, equal performance. Config.vehicle?: number is index
 - void Void Collapse, red hazard abyss, aggressive rapid crumbling 36/0
 
 ## Playtest revisions
-The first critic could win the default round without input. Vary bot interception and peel-away routes. Fade edge assistance gradually after the first charge so steering decisions matter. Keep contact damage independent of speed. Use a heading-relative radar, highlight the car the player hit and show the player's own hits in results. Show warning cracks across collapsing rings before they fall. Keep an adaptive pixel ratio and direct rendering instead of a full-screen bloom buffer. Rely on bright edge materials and painted glow. All levels and cars are available immediately.
+
+The first critic could win the default round without input. Vary bot interception and peel-away routes. Fade edge assistance gradually after the first charge so steering decisions matter. Keep contact damage independent of speed. Use a heading-relative radar, highlight the car the player hit and show the player's own hits in results. Show warning cracks across collapsing rings before they fall. (Replaced in the third release: high and mid now use a small bloom chain. Low still renders directly.) All levels and cars are available immediately.
+
+## Third release, December 21 2026: a big-studio look, fairer rounds, less waiting
+
+The goal was a much richer picture in the same art style, smooth on a tablet, with roughly the same gameplay. The player is about 5 to 8 and may not read yet.
+
+### Rules that changed (all numbers: `src/sim/rules.ts`)
+
+- Grip: ice and glacier 1.9, frost 1.7 (were 1.35 and 1.2). Turbo turns wider: 1.5 instead of 1.6 rad/s. Every car drives at 12.
+- Shield lasts 7 s, and ramming a shielded car throws the attacker back. Shockwave reaches 18 m with force 26 and a lasting shove.
+- Repair at full health and Freeze with no rival in view stay in the slot. The button shows a picture that says "not now".
+- The start is seeded: rotation, direction and seats vary, so no two openings are the same.
+- A fall or wreck within 2.5 s of a rival's shove is credited to that rival. A ring-out counts like a wreck.
+- After the winner is known, cars roll for 3.5 s and the round clock stands still.
+- Unchanged: damage 25 and 40 by hit location, speeds 12, 21 and 1.65, the 14 s charge, 20 s of fuel, magnet, freeze and ghost times, collapse timing.
+
+### Rivals follow the child
+
+- `challenge` runs from 0 to 1 and starts at 0.15. It changes only rival behaviour and the edge guide. Damage, speed and powers are the same for every car.
+- Up 0.05 after a win with the car still working. Down 0.04 after a win in which the child fell. Down 0.1 after a loss, 0.16 after two in a row (`src/match/progress.ts`).
+- The edge guide (`src/sim/guide.ts`) works like bowling bumpers. When the child's own driving would leave the floor, it steers along the edge. It is full to 0.2 and gone at 0.6. Steering inward always works, and shoves still knock the car off. It lets go some seconds after the wheel is released, so a hands-off car does not win.
+- Reason: scripted beginners fell in over 90% of open rounds. With the guide they fall in 11 to 19%.
+- Up to 0.2, only one rival targets the child at a time, with a 5 s breather after a hit.
+
+### Learning by playing
+
+- Three picture goals, the same in every round: win, ram a rival's rear, still be driving at the end. The best set per arena is saved. No locks and no currency.
+- The rear target on rivals is the main skill cue. It lights up most when the child is lined up behind.
+- Coach pictures appear once each in play: steer, aim for the rear, turbo, power. They never pause the game.
+- Status is shown with pictures. Power names are also spoken when the device has a voice.
+
+### Never make a child wait
+
+- The camera stays on the child's fall for 1.5 s, then cuts to a friend. "Again" appears at once, and the watched battle runs at double speed after 3 s.
+- An outro of about 2.6 s, then results. A loss says "Good fight!".
+
+### Picture
+
+- Every arena has its own floor, structures, sky, key light and one contrast colour (`src/scene/arena/looks.ts`, `src/scene/skies.ts`). Floors stay darker and calmer than cars.
+- Friend or rival differs by colour and shape: round ring and planet badge against thorn ring, horns and bullseye.
+- The floor draws contact shadows, car light and explosion light itself, from shared uniforms. Do not add real lights.
+- Each power, hit type, wreck, fall and collapse has its own shape and motion. No strobing above 3 flashes a second. Reduced motion removes shake, roll and speed lines.
+
+### Speed budget
+
+- Tiers low, mid and high (`src/scene/quality.ts`). Touch devices start at mid or lower. `prepare()` times real frames before GO and steps down when they are slow. `?tier=low|mid|high` forces one.
+- Limits for a battle frame: 60, 85 and 110 draw calls; 110k, 180k and 260k triangles. The first version used about 190 draw calls.
+- Nothing compiles, uploads or is built after GO.
+- `dev/stage.html` is the visual test page. Its parameters are at the top of `dev/stage.ts`.

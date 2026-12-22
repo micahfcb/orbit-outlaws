@@ -1,0 +1,1157 @@
+/* The middle of the picture belongs to the cars. Everything sits in the corners. */
+.battle {
+  --wheel: 204px;
+  --turbo-w: 188px;
+  --turbo-h: 124px;
+  --power-w: 150px;
+  --power-h: 104px;
+  --square: 46px;
+  --radar: 138px;
+  --car-x: 50%;
+  --car-y: 66%;
+  pointer-events: none;
+}
+.battle button {
+  pointer-events: auto;
+}
+.battle-actions {
+  position: absolute;
+  top: var(--safe-t);
+  right: var(--safe-r);
+  display: flex;
+  gap: 10px;
+}
+
+/* Health */
+.health {
+  position: absolute;
+  top: var(--safe-t);
+  left: var(--safe-l);
+  display: flex;
+  align-items: center;
+  height: 58px;
+}
+.health .car-icon {
+  z-index: 1;
+  width: 46px;
+  height: 62px;
+  transform: rotate(-14deg);
+}
+.health > .icon {
+  z-index: 1;
+  width: 32px;
+  height: 32px;
+  margin: 0 -10px 0 -4px;
+  color: var(--coral);
+  stroke: var(--bg);
+  stroke-width: 6;
+  paint-order: stroke;
+}
+.health-track {
+  position: relative;
+  width: 172px;
+  height: 25px;
+  overflow: hidden;
+  background: #151b40;
+  border: 4px solid var(--bg);
+  border-radius: 8px;
+  box-shadow: 0 0 0 2px #5a68a6;
+  transform: skew(-14deg);
+}
+.health-track i,
+.health-track b {
+  position: absolute;
+  inset: 0;
+  transform-origin: left;
+}
+.health-track b {
+  background: #fff;
+  transition: transform 0.5s 0.25s ease-in;
+}
+.health-track i {
+  background: linear-gradient(#aefdff, var(--cyan) 45%, #1fb7d8);
+}
+.health[data-level="mid"] i {
+  background: linear-gradient(#fff3a0, var(--yellow) 45%, #f0a912);
+}
+.health[data-level="low"] i {
+  background: linear-gradient(#ff9db2, var(--coral) 45%, #c61f4c);
+}
+.health[data-level="low"] > .icon {
+  animation: heartbeat 0.8s ease-in-out infinite;
+}
+.is-wrecked .car-icon {
+  opacity: 0.45;
+}
+@keyframes heartbeat {
+  50% {
+    transform: scale(1.28);
+  }
+}
+
+/* Who is still in */
+.crew {
+  position: absolute;
+  top: var(--safe-t);
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 16px;
+  background: #070921c9;
+  border: 3px solid var(--line);
+  border-radius: 14px;
+  transform: translateX(-50%) skew(-6deg);
+}
+.crew-side {
+  display: flex;
+  gap: 5px;
+}
+.crew-car {
+  position: relative;
+  width: 27px;
+  height: 40px;
+}
+.crew-car .car-icon {
+  width: 100%;
+  height: 100%;
+}
+.crew-side:last-child .car-icon {
+  transform: scaleY(-1);
+}
+.crew-car .icon {
+  position: absolute;
+  inset: 8px 1px;
+  width: 25px;
+  height: 25px;
+  color: var(--text);
+  stroke: var(--bg);
+  stroke-width: 9;
+  paint-order: stroke;
+  animation: stamp 0.3s ease-out;
+}
+.crew-wreck .car-icon {
+  opacity: 0.35;
+}
+.crew-out .car-icon {
+  opacity: 0.12;
+}
+.crew-versus {
+  width: 26px;
+  height: 26px;
+  color: var(--yellow);
+}
+.crew-solo .crew-side:first-child .crew-car {
+  width: 34px;
+  height: 46px;
+}
+@keyframes stamp {
+  from {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+
+.radar {
+  position: absolute;
+  top: calc(var(--safe-t) + 70px);
+  left: var(--safe-l);
+  width: var(--radar);
+  height: var(--radar);
+}
+
+/* Wheel */
+.wheel-wrap {
+  position: absolute;
+  left: var(--safe-l);
+  bottom: var(--safe-b);
+  width: var(--wheel);
+  height: var(--wheel);
+}
+.wheel {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  touch-action: none;
+}
+/* A thumb that lands beside the wheel still grabs it. */
+.wheel:before {
+  content: "";
+  position: absolute;
+  inset: -34px -40px -20px -24px;
+  border-radius: 40%;
+}
+.wheel:active:not(:disabled) {
+  transform: none;
+  filter: none;
+}
+.wheel svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  transition: none;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.wheel-drop {
+  stroke: #03061699;
+  stroke-width: 32;
+}
+.wheel-well {
+  fill: #070921a0;
+}
+.wheel-spokes {
+  stroke: #4a5aa6;
+  stroke-width: 19;
+}
+.wheel-edge {
+  stroke: var(--bg);
+  stroke-width: 34;
+}
+.wheel-ring {
+  stroke: #dfe6fb;
+  stroke-width: 24;
+}
+.wheel-grip {
+  stroke: #333f7a;
+  stroke-width: 24;
+}
+.wheel-gloss {
+  stroke: #fff;
+  stroke-width: 7;
+}
+.wheel-notch {
+  stroke: var(--yellow);
+  stroke-width: 24;
+  stroke-linecap: butt;
+}
+.wheel-hub {
+  fill: #18204c;
+  stroke: var(--cyan);
+  stroke-width: 6;
+}
+.wheel-emblem {
+  fill: var(--cyan);
+}
+.wheel:active .wheel-ring {
+  stroke: #fff;
+}
+.wheel:active .wheel-hub {
+  fill: #2c4a86;
+}
+.is-frozen .wheel {
+  opacity: 0.4;
+}
+.wheel-ice {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  color: #dff5ff;
+  background: radial-gradient(
+    circle,
+    #5fc4ffcc,
+    #2f86d8b0 60%,
+    transparent 71%
+  );
+  border-radius: 50%;
+}
+.wheel-ice .icon {
+  width: 84px;
+  height: 84px;
+}
+.wheel-ice i,
+.active-power i {
+  display: block;
+  width: 76px;
+  height: 12px;
+  overflow: hidden;
+  background: var(--bg);
+  border: 2px solid var(--bg);
+  border-radius: 6px;
+}
+.wheel-ice b,
+.active-power b {
+  display: block;
+  height: 100%;
+  background: currentColor;
+  transform-origin: left;
+}
+
+/* Right thumb: charge, power, turbo */
+.drive-buttons {
+  position: absolute;
+  right: var(--safe-r);
+  bottom: calc(var(--safe-b) + 12px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 23px;
+}
+.charge-squares {
+  display: flex;
+  gap: 8px;
+  transform-origin: 80% 50%;
+}
+.charge-squares span {
+  position: relative;
+  width: var(--square);
+  height: var(--square);
+  overflow: hidden;
+  background: #0b1030e0;
+  border: 4px solid #6f7fbd;
+  border-radius: 11px;
+}
+.charge-squares i {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#fff3a0, var(--yellow) 50%, var(--amber));
+  transform: scaleY(0);
+  transform-origin: bottom;
+}
+/* Already topped up: the next charge fills quietly. */
+.charge-squares.topped {
+  opacity: 0.8;
+}
+.charge-squares.nearly {
+  animation: tremble 0.16s linear infinite;
+}
+@keyframes tremble {
+  0%,
+  100% {
+    transform: translateX(-2px) rotate(-1deg);
+  }
+  50% {
+    transform: translateX(2px) rotate(1deg);
+  }
+}
+.charge-flash {
+  position: absolute;
+  right: -30px;
+  bottom: -20px;
+  width: 260px;
+  height: 260px;
+  border: 16px solid var(--yellow);
+  border-radius: 50%;
+  opacity: 0;
+}
+.power-button,
+.turbo-button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 2px;
+  border: 4px solid var(--bg);
+  border-radius: 24px;
+  touch-action: none;
+}
+.button-word {
+  font: 900 italic 17px/1 var(--display);
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
+}
+.power-shield {
+  --power: #46faff;
+  --deep: #0f8cb4;
+}
+.power-magnet {
+  --power: #f178ee;
+  --deep: #9a2f9e;
+}
+.power-shockwave {
+  --power: #ffda37;
+  --deep: #d07a0c;
+}
+.power-freeze {
+  --power: #9bdfff;
+  --deep: #3c7fd0;
+}
+.power-repair {
+  --power: #65ffad;
+  --deep: #139a62;
+}
+.power-ghost {
+  --power: #b6a3ff;
+  --deep: #5e46c4;
+}
+.power-button {
+  width: var(--power-w);
+  height: var(--power-h);
+}
+.power-button.ready {
+  --ink: var(--deep);
+  color: var(--bg);
+  background: radial-gradient(circle at 50% 22%, #fff, var(--power) 62%);
+  box-shadow:
+    0 0 0 3px var(--power),
+    0 9px 0 3px var(--deep),
+    0 14px 0 3px var(--shadow);
+}
+.power-button .icon {
+  width: calc(var(--power-h) * 0.58);
+  height: calc(var(--power-h) * 0.58);
+}
+.power-button.empty {
+  border: 4px dashed #59658f;
+  background: #0b1030d0;
+}
+.empty-slot {
+  width: 22px;
+  height: 22px;
+  background: #3a4678;
+  border-radius: 50%;
+}
+.turbo-button {
+  width: var(--turbo-w);
+  height: var(--turbo-h);
+  overflow: visible;
+  color: #7885b4;
+  background: #121839e6;
+  border-color: #59658f;
+}
+.turbo-button > .icon:not(.broken-mark) {
+  z-index: 1;
+  width: calc(var(--turbo-h) * 0.52);
+  height: calc(var(--turbo-h) * 0.52);
+}
+.turbo-button .button-word {
+  z-index: 1;
+  font-size: 24px;
+}
+.turbo-well {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 19px;
+}
+.turbo-well i {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#6b5a2e, #473a2b);
+  transform: scaleY(0);
+  transform-origin: bottom;
+}
+.turbo-button.ready {
+  --ink: var(--yellow);
+  color: var(--bg);
+  background: radial-gradient(
+    circle at 50% 18%,
+    #fffbe0,
+    var(--yellow) 58%,
+    #ffbf1a
+  );
+  border-color: var(--bg);
+  box-shadow:
+    0 0 0 3px var(--yellow),
+    0 10px 0 3px #dd7a10,
+    0 15px 0 3px var(--shadow);
+}
+.power-button.ready:active,
+.turbo-button.down,
+.turbo-button.boosting {
+  transform: translateY(8px);
+}
+.power-button.ready:active {
+  box-shadow:
+    0 0 0 3px #fff,
+    0 1px 0 3px var(--deep);
+}
+.turbo-button.ready.down,
+.turbo-button.ready.boosting {
+  background: radial-gradient(circle at 50% 70%, #fff, #ffb13b 50%, #ff6a2c);
+  box-shadow:
+    0 0 0 4px #fff,
+    0 2px 0 4px #dd7a10;
+}
+.turbo-button.boosting > .icon:not(.broken-mark) {
+  animation: tremble 0.12s linear infinite;
+}
+.fuel-track {
+  position: absolute;
+  left: 13px;
+  right: 13px;
+  bottom: 8px;
+  height: 12px;
+  overflow: hidden;
+  background: #7d4a10;
+  border-radius: 6px;
+}
+.fuel-track i {
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  transform-origin: left;
+}
+.turbo-button.ready {
+  padding-bottom: 14px;
+}
+.turbo-button.broken {
+  opacity: 0.55;
+}
+.broken-mark {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 84px;
+  height: 84px;
+  margin: auto;
+  color: var(--coral);
+  stroke: var(--bg);
+  stroke-width: 8;
+  paint-order: stroke;
+}
+
+.active-powers {
+  position: absolute;
+  left: 50%;
+  bottom: var(--safe-b);
+  display: flex;
+  gap: 12px;
+  transform: translateX(-50%);
+}
+.active-power {
+  --ink: var(--bg);
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  color: var(--power);
+  filter: drop-shadow(0 3px 0 var(--bg));
+  animation: stamp 0.25s ease-out;
+}
+.active-power .icon {
+  width: 46px;
+  height: 46px;
+}
+
+/* Contact, around the child's own car */
+.compass {
+  position: absolute;
+  left: var(--car-x);
+  top: var(--car-y);
+  width: 0;
+  height: 0;
+  transform: scaleY(0.66);
+}
+.impacts-cockpit .compass {
+  top: 54%;
+  transform: scale(1.5, 1.2);
+}
+.wedge {
+  position: absolute;
+  width: 460px;
+  height: 460px;
+  margin: -230px;
+  opacity: 0;
+  color: var(--coral);
+}
+.wedge svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.wedge-edge {
+  fill: var(--bg);
+  stroke: var(--bg);
+  stroke-width: 22;
+  stroke-linejoin: round;
+}
+.wedge-face {
+  fill: currentColor;
+  stroke: #fff;
+  stroke-width: 6;
+  stroke-linejoin: round;
+}
+.wedge-back {
+  display: none;
+  fill: #fff;
+  stroke: var(--bg);
+  stroke-width: 12;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+.wedge[data-how="rear"] .wedge-back {
+  display: block;
+}
+.wedge[data-how="block"] {
+  color: var(--cyan);
+}
+.wedge[data-how="bump"] {
+  color: #ffffffe0;
+}
+.landed,
+.knocked {
+  position: absolute;
+  left: 50%;
+  top: 20%;
+  width: 236px;
+  height: 172px;
+  margin-left: -118px;
+  opacity: 0;
+}
+.landed-burst {
+  position: absolute;
+  inset: -12px 0 0;
+  width: 100%;
+  height: calc(100% + 24px);
+  color: var(--amber);
+  stroke: var(--bg);
+  stroke-width: 2.5;
+}
+.landed[data-how="rear"] .landed-burst {
+  color: var(--yellow);
+}
+.landed svg:not(.landed-burst, .landed-star),
+.knocked svg:not(.landed-burst) {
+  position: absolute;
+  inset: 0;
+  width: 58%;
+  margin: auto;
+}
+.landed[data-how="rear"] .landed-side,
+.landed[data-how="side"] .landed-rear {
+  display: none;
+}
+.landed-spark {
+  fill: #fff;
+  stroke: var(--coral);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+.landed-star {
+  display: none;
+  position: absolute;
+  right: 2px;
+  top: -18px;
+  width: 78px;
+  height: 78px;
+}
+.landed[data-star="true"] .landed-star {
+  display: block;
+}
+.knocked .landed-burst {
+  color: var(--cyan);
+}
+.knocked-mark {
+  stroke: #fff;
+  stroke-width: 11;
+  stroke-linecap: round;
+  paint-order: stroke;
+}
+
+/* Picture hints */
+.hint {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--safe-t) + 76px);
+  padding: 8px 18px;
+  background: #070921d9;
+  border: 4px solid var(--yellow);
+  border-radius: 20px;
+  transform: translateX(-50%);
+  animation: hint-in 0.3s ease-out;
+}
+.hint svg {
+  display: block;
+  width: 236px;
+  height: 98px;
+  overflow: visible;
+}
+@keyframes hint-in {
+  from {
+    transform: translate(-50%, -24px);
+    opacity: 0;
+  }
+}
+.hint-target {
+  fill: var(--yellow);
+  stroke: var(--bg);
+  stroke-width: 3;
+}
+.hint-target.in {
+  fill: #f0384e;
+  stroke: none;
+}
+.hint-ram {
+  animation: ram 1.6s ease-in infinite;
+}
+.hint-rival {
+  animation: rammed 1.6s ease-out infinite;
+}
+.hint-spark {
+  fill: var(--yellow);
+  stroke: #fff;
+  stroke-width: 3;
+  transform-origin: 118px 51px;
+  animation: spark 1.6s linear infinite;
+}
+@keyframes ram {
+  0% {
+    transform: translateX(-34px);
+  }
+  46%,
+  100% {
+    transform: translateX(32px);
+  }
+}
+@keyframes rammed {
+  0%,
+  46% {
+    transform: none;
+  }
+  64%,
+  100% {
+    transform: translateX(22px);
+  }
+}
+@keyframes spark {
+  0%,
+  44% {
+    transform: scale(0);
+    opacity: 1;
+  }
+  54% {
+    transform: scale(1.05);
+    opacity: 1;
+  }
+  78%,
+  100% {
+    transform: scale(1.2);
+    opacity: 0;
+  }
+}
+.hint-crumble {
+  border-color: var(--amber);
+}
+.hint-crumble svg {
+  width: 190px;
+  height: 104px;
+}
+.crumble-gone {
+  fill: var(--coral);
+  stroke: var(--amber);
+  stroke-width: 5;
+  stroke-dasharray: 15 8;
+  animation: glow 0.9s ease-in-out infinite;
+}
+.crumble-safe {
+  fill: #43569e;
+  stroke: #fff;
+  stroke-width: 3;
+}
+.crumble-go {
+  fill: #fff;
+}
+@keyframes glow {
+  50% {
+    opacity: 0.45;
+  }
+}
+.thumb {
+  overflow: visible;
+  filter: drop-shadow(0 4px 0 #03061699);
+}
+.thumb-ring {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 5;
+}
+.thumb-hand {
+  fill: #fff;
+  stroke: var(--bg);
+  stroke-width: 4.5;
+  stroke-linejoin: round;
+}
+.thumb-cuff {
+  fill: var(--coral);
+  stroke: var(--bg);
+  stroke-width: 4.5;
+  stroke-linejoin: round;
+}
+.cue-steer {
+  position: absolute;
+  inset: 0;
+}
+.cue-steer .thumb {
+  position: absolute;
+  left: calc(50% - 38px);
+  top: 26%;
+  width: 104px;
+  animation: slide 2.4s ease-in-out infinite;
+}
+@keyframes slide {
+  0%,
+  100% {
+    transform: translateX(-62px);
+  }
+  50% {
+    transform: translateX(62px);
+  }
+}
+.cue-press {
+  position: absolute;
+  z-index: 3;
+  right: 62%;
+  top: 14%;
+  width: 92px;
+  animation: press 1s ease-in-out infinite;
+}
+@keyframes press {
+  0%,
+  100% {
+    transform: translate(-16px, 14px) rotate(24deg);
+  }
+  45% {
+    transform: translate(12px, -6px) rotate(24deg) scale(0.92);
+  }
+}
+
+.countdown {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  padding-bottom: 14vh;
+}
+.countdown strong,
+.go,
+.outro h1 {
+  font: 900 italic clamp(110px, 27vh, 230px) / 1 var(--display);
+  letter-spacing: -0.06em;
+  color: var(--yellow);
+  -webkit-text-stroke: 16px var(--bg);
+  paint-order: stroke fill;
+  text-shadow: 9px 11px 0 var(--coral);
+}
+.countdown strong {
+  animation: slam 0.26s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+.countdown-goal {
+  position: absolute;
+  top: calc(var(--safe-t) + 76px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 22px;
+  background: #070921d9;
+  border: 4px solid var(--yellow);
+  border-radius: 18px;
+}
+.countdown-goal .goal-picture {
+  width: 150px;
+}
+.go {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 25%;
+  text-align: center;
+  animation: go 0.9s ease-out both;
+}
+@keyframes slam {
+  from {
+    transform: scale(2.1);
+    opacity: 0;
+  }
+}
+@keyframes go {
+  0% {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  18% {
+    transform: scale(1.14);
+    opacity: 1;
+  }
+  32%,
+  66% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.7);
+    opacity: 0;
+  }
+}
+
+.again {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--safe-b) + 8px);
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  transform: translateX(-50%);
+}
+.again-button {
+  min-width: 270px;
+  min-height: 112px;
+  gap: 16px;
+  font-size: 42px;
+  animation: again-in 0.35s 0.1s cubic-bezier(0.2, 0.9, 0.3, 1.2) backwards;
+}
+.again-button .icon {
+  width: 58px;
+  height: 58px;
+}
+.again-small .again-button {
+  min-width: 170px;
+  min-height: 78px;
+  font-size: 26px;
+}
+.again-small .again-button .icon {
+  width: 36px;
+  height: 36px;
+}
+@keyframes again-in {
+  from {
+    transform: skew(-6deg) translateY(90px);
+    opacity: 0;
+  }
+}
+.watching {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 74px;
+  padding: 0 18px;
+  background: #070921d9;
+  border: 3px solid var(--line);
+  border-radius: 16px;
+}
+.watching .car-icon {
+  width: 34px;
+  height: 50px;
+}
+
+/* The power would do nothing now, and the picture says why. */
+.power-place {
+  position: relative;
+}
+.not-now {
+  position: absolute;
+  right: calc(100% + 22px);
+  top: 50%;
+  width: 132px;
+  margin-top: -56px;
+  padding: 8px;
+  background: #f5f7ff;
+  border: 4px solid var(--bg);
+  border-radius: 20px;
+  opacity: 0;
+  pointer-events: none;
+}
+.not-now:after {
+  content: "";
+  position: absolute;
+  right: -13px;
+  top: calc(50% - 11px);
+  width: 18px;
+  height: 18px;
+  background: #f5f7ff;
+  border: solid var(--bg);
+  border-width: 4px 4px 0 0;
+  transform: rotate(45deg);
+}
+.not-now svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+.not-now .icon {
+  x: 18px;
+  y: 4px;
+  width: 84px;
+  height: 84px;
+  color: var(--coral);
+}
+.not-now-tick {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 11;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.not-now-view {
+  fill: #9bdfff;
+}
+.not-now-nobody {
+  fill: none;
+  stroke: #59658f;
+  stroke-width: 4;
+  stroke-dasharray: 6 6;
+}
+.wedge[data-how="bump"] svg {
+  transform: scale(1.02, 0.96);
+}
+.wedge[data-how="bump"] path {
+  transform: translateY(-46px) scale(0.62);
+}
+
+@media (max-height: 650px) and (orientation: landscape) {
+  .battle {
+    --wheel: 172px;
+    --turbo-w: 160px;
+    --turbo-h: 102px;
+    --power-w: 128px;
+    --power-h: 86px;
+    --square: 36px;
+    --radar: 116px;
+  }
+  .drive-buttons {
+    gap: 19px;
+  }
+  .button-word {
+    font-size: 15px;
+  }
+  .turbo-button .button-word {
+    font-size: 20px;
+  }
+  .wedge {
+    width: 370px;
+    height: 370px;
+    margin: -185px;
+  }
+  .landed,
+  .knocked {
+    width: 220px;
+    height: 160px;
+    margin-left: -110px;
+  }
+  .hint svg {
+    width: 190px;
+    height: 78px;
+  }
+  .again-button {
+    min-height: 92px;
+  }
+}
+@media (max-height: 430px) and (orientation: landscape) {
+  .not-now {
+    width: 96px;
+    margin-top: -44px;
+  }
+  .battle {
+    --wheel: 138px;
+    --turbo-w: 132px;
+    --turbo-h: 82px;
+    --power-w: 108px;
+    --power-h: 72px;
+    --square: 27px;
+    --radar: 88px;
+  }
+  .health {
+    height: 46px;
+  }
+  .health .car-icon {
+    width: 34px;
+    height: 48px;
+  }
+  .health-track {
+    width: 118px;
+    height: 20px;
+  }
+  .radar {
+    top: calc(var(--safe-t) + 52px);
+  }
+  .crew {
+    padding: 4px 12px;
+  }
+  .crew-car {
+    width: 20px;
+    height: 31px;
+  }
+  .crew-car .icon {
+    inset: 6px 0;
+    width: 20px;
+    height: 20px;
+  }
+  .drive-buttons {
+    gap: 17px;
+  }
+  .charge-squares {
+    gap: 6px;
+  }
+  .charge-squares span {
+    border-width: 3px;
+    border-radius: 7px;
+  }
+  .button-word {
+    font-size: 12px;
+  }
+  .turbo-button .button-word {
+    font-size: 16px;
+  }
+  .fuel-track {
+    height: 9px;
+    bottom: 6px;
+  }
+  .wheel:before {
+    inset: -22px -30px -12px -16px;
+  }
+  .wheel-ice .icon {
+    width: 56px;
+    height: 56px;
+  }
+  .wedge {
+    width: 290px;
+    height: 290px;
+    margin: -145px;
+  }
+  .landed,
+  .knocked {
+    top: 17%;
+    width: 170px;
+    height: 124px;
+    margin-left: -85px;
+  }
+  .hint {
+    top: calc(var(--safe-t) + 54px);
+    padding: 4px 12px;
+  }
+  .hint svg {
+    width: 146px;
+    height: 60px;
+  }
+  .cue-press {
+    width: 68px;
+  }
+  .cue-steer .thumb {
+    width: 76px;
+    left: calc(50% - 28px);
+  }
+  .countdown strong,
+  .go {
+    -webkit-text-stroke-width: 11px;
+  }
+  .countdown-goal {
+    top: calc(var(--safe-t) + 54px);
+    padding: 4px 14px;
+  }
+  .countdown-goal .goal-picture {
+    width: 84px;
+  }
+  .again-button {
+    min-width: 200px;
+    min-height: 76px;
+    font-size: 30px;
+  }
+  .again-button .icon {
+    width: 42px;
+    height: 42px;
+  }
+  .again-small .again-button {
+    min-width: 136px;
+    min-height: 64px;
+    font-size: 21px;
+  }
+  .watching {
+    height: 58px;
+  }
+}

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createGame } from "../src/game.ts";
 import {
-  hitPanel,
+  bearing,
   radarPosition,
   radarVisible,
   watchedCar,
@@ -40,10 +40,8 @@ test("spectator radar follows the same surviving allied car as camera selection"
   for (const c of g.cars) if (c.team === 0) c.fallen = true;
   assert.equal(watchedCar(g).id, 4);
 });
-test("personal hit labels preserve side and rear classification for wreck damage", () => {
-  assert.equal(hitPanel(40), "REAR");
-  assert.equal(hitPanel(20), "REAR");
-  assert.equal(hitPanel(25), "SIDE");
-  assert.equal(hitPanel(12.5), "SIDE");
-  assert.equal(hitPanel(0), "RIVAL");
+test("bearing is 0 ahead, positive to the right, and wraps", () => {
+  assert.ok(Math.abs(bearing(0, 0, 0, 0, -5)) < 1e-9);
+  assert.ok(Math.abs(bearing(0, 0, 0, 5, 0) - Math.PI / 2) < 1e-9);
+  assert.ok(Math.abs(bearing(0, 0, 3, 0, 5) - (Math.PI - 3)) < 1e-9);
 });

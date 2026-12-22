@@ -1,0 +1,401 @@
+:root {
+  --bg: #070921;
+  --panel: #10152f;
+  --raised: #1b2350;
+  --line: #444d70;
+  --text: #f6f8ff;
+  --muted: #aebbd8;
+  --cyan: #46faff;
+  --coral: #ff466e;
+  --yellow: #ffda37;
+  --amber: #ff9a2e;
+  --shadow: #030616;
+  --font: "Helvetica Neue", Arial, system-ui, sans-serif;
+  /* Arial Black is missing on tablets. There the system face at weight 900 is the heavy cut. */
+  --display: "Arial Black", system-ui, "Roboto", Arial, sans-serif;
+  --s: 14px;
+  --m: 17px;
+  --l: 22px;
+  --xl: 32px;
+  --speed: 90ms;
+  --safe-l: max(22px, env(safe-area-inset-left));
+  --safe-r: max(22px, env(safe-area-inset-right));
+  --safe-t: max(18px, env(safe-area-inset-top));
+  --safe-b: max(18px, env(safe-area-inset-bottom));
+}
+@media (max-height: 650px) and (orientation: landscape) {
+  :root {
+    --safe-l: max(16px, env(safe-area-inset-left));
+    --safe-r: max(16px, env(safe-area-inset-right));
+    --safe-t: max(10px, env(safe-area-inset-top));
+    --safe-b: max(12px, env(safe-area-inset-bottom));
+    --s: 13px;
+    --m: 15px;
+    --l: 19px;
+    --xl: 26px;
+  }
+}
+@media (display-mode: standalone) {
+  :root {
+    --safe-t: max(24px, env(safe-area-inset-top));
+  }
+}
+* {
+  box-sizing: border-box;
+}
+html,
+body,
+#root {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+}
+html {
+  overscroll-behavior: none;
+  color-scheme: dark;
+}
+body {
+  font: 700 var(--m) / 1.3 var(--font);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  border: 0;
+  padding: 0;
+  background: none;
+  transition: transform var(--speed) ease-out;
+}
+button:active:not(:disabled) {
+  transform: translateY(4px) scale(0.965);
+  filter: brightness(1.18);
+}
+button:focus-visible {
+  outline: 4px solid var(--cyan);
+  outline-offset: 4px;
+}
+button:disabled {
+  cursor: default;
+}
+h1,
+h2,
+p,
+ol {
+  margin: 0;
+  padding: 0;
+}
+h1,
+h2,
+.display {
+  font-family: var(--display);
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: -0.045em;
+  line-height: 1;
+}
+.app {
+  position: relative;
+  height: 100vh;
+  height: 100dvh;
+  isolation: isolate;
+}
+.world {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -2;
+}
+.screen {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+/* Icons: filled stickers. "Ink" parts are the dark cut-outs. */
+.icon {
+  display: block;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  overflow: visible;
+}
+.icon-line {
+  fill: none;
+  stroke-width: 6.5;
+}
+.icon-thick {
+  stroke-width: 10;
+}
+.icon-ink {
+  fill: var(--ink, var(--bg));
+  stroke: none;
+}
+.icon-ink-line {
+  stroke: var(--ink, var(--bg));
+}
+.icon-hot {
+  fill: var(--amber);
+  stroke: none;
+}
+.icon-shine {
+  fill: #fff;
+  stroke: none;
+  opacity: 0.42;
+}
+.team-us {
+  color: var(--cyan);
+}
+.team-them {
+  color: var(--coral);
+}
+.car-icon {
+  display: block;
+  overflow: visible;
+}
+.car-top {
+  stroke: var(--bg);
+  stroke-width: 3.5;
+  stroke-linejoin: round;
+}
+.car-body {
+  fill: currentColor;
+}
+.car-wheels {
+  fill: #232b52;
+}
+.car-glass {
+  fill: #0f1740;
+  stroke-width: 2;
+}
+.car-bumper {
+  fill: var(--text);
+}
+.car-stripe {
+  fill: #fff;
+  opacity: 0.7;
+  stroke: none;
+}
+.car-fire {
+  fill: var(--yellow);
+  stroke-width: 2;
+}
+.star {
+  display: block;
+  overflow: visible;
+  stroke-linejoin: round;
+}
+.star-back {
+  fill: #a65b00;
+  stroke: var(--bg);
+  stroke-width: 7;
+}
+.star-face {
+  fill: var(--yellow);
+  stroke: #fff2a8;
+  stroke-width: 2.5;
+}
+.star-glint {
+  fill: #fffbe0;
+}
+.star-off .star-back {
+  fill: var(--bg);
+  stroke-width: 6;
+  opacity: 0.75;
+}
+.star-off .star-face {
+  fill: #252d58;
+  stroke: #59658f;
+  stroke-width: 2.5;
+}
+.star-off .star-glint {
+  display: none;
+}
+.goal-picture {
+  display: block;
+  overflow: visible;
+}
+.goal-cup {
+  fill: var(--yellow);
+  stroke: var(--bg);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+.goal-pop {
+  fill: #fff;
+  stroke: var(--amber);
+  stroke-width: 4;
+  stroke-linejoin: round;
+}
+.goal-heart {
+  fill: var(--coral);
+  stroke: #fff;
+  stroke-width: 7;
+}
+.goal-road {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 6;
+  stroke-linecap: round;
+  opacity: 0.55;
+}
+
+/* Shared controls */
+.icon-btn {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  color: var(--text);
+  background: #10152fd9;
+  border: 3px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 5px 0 var(--shadow);
+}
+.btn-primary {
+  --ink: var(--yellow);
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  min-height: 76px;
+  padding: 0 28px 8px;
+  color: var(--bg);
+  background: linear-gradient(#fff3a0, var(--yellow) 34%, #ffc71f);
+  border-radius: 16px;
+  box-shadow:
+    inset 0 -9px 0 #f08a12,
+    inset 0 3px 0 #fffbe0,
+    0 7px 0 var(--shadow);
+  font: 900 italic var(--xl) / 1 var(--display);
+  letter-spacing: -0.04em;
+  text-transform: uppercase;
+  transform: skew(-6deg);
+}
+.btn-primary:active:not(:disabled) {
+  transform: skew(-6deg) translateY(5px) scale(0.98);
+}
+.btn-primary:disabled {
+  opacity: 0.55;
+}
+.secondary {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 84px;
+  min-height: 76px;
+  color: var(--text);
+  background: linear-gradient(#2b3670, var(--raised));
+  border: 3px solid #5a68a6;
+  border-radius: 16px;
+  box-shadow: 0 6px 0 var(--shadow);
+}
+.secondary .icon {
+  width: 40px;
+  height: 40px;
+}
+
+.wordmark {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  margin: 0 0 14px 5px;
+  font-family: var(--display);
+  font-weight: 900;
+  font-style: italic;
+  line-height: 0.86;
+  transform: skew(-6deg) rotate(-3deg);
+  filter: drop-shadow(0 9px 0 var(--shadow));
+}
+.orbit-word,
+.outlaws-word {
+  position: relative;
+  display: block;
+  font-size: clamp(54px, 9.4vw, 148px);
+  letter-spacing: -0.075em;
+  -webkit-text-stroke: 2px var(--bg);
+  paint-order: stroke fill;
+  text-shadow:
+    3px 3px 0 var(--bg),
+    6px 6px 0 var(--cyan);
+}
+.outlaws-word {
+  color: var(--yellow);
+  font-size: clamp(41px, 6.95vw, 110px);
+  letter-spacing: -0.065em;
+  text-shadow:
+    3px 3px 0 var(--bg),
+    6px 6px 0 var(--coral);
+}
+.orbit-word svg {
+  position: absolute;
+  inset: -6% 0 0 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: var(--cyan);
+  stroke-width: 4;
+}
+.logo-streak {
+  display: block;
+  width: 96%;
+  height: 8px;
+  margin-top: 14px;
+  background: var(--yellow);
+  clip-path: polygon(8% 0, 100% 0, 94% 100%, 0 100%);
+}
+
+.loading {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: grid;
+  place-items: center;
+  background: var(--bg);
+}
+.loading-orbit {
+  width: 74px;
+  height: 74px;
+  border: 7px solid var(--raised);
+  border-top-color: var(--cyan);
+  border-right-color: var(--yellow);
+  border-radius: 50%;
+  animation: turn 0.8s linear infinite;
+}
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  button:hover:not(:disabled) {
+    filter: brightness(1.1);
+  }
+}
+/* Calm motion. On by default when the device asks for less motion. */
+.calm *,
+.calm *:before,
+.calm *:after {
+  animation: none !important;
+  transition: none !important;
+}
+.calm .loading-orbit {
+  animation: turn 2.4s linear infinite !important;
+}

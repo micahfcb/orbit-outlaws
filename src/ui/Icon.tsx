@@ -1,0 +1,255 @@
+import type { ReactNode } from "react";
+import type { Power } from "../sim/types.ts";
+import type { Goal } from "../match/progress.ts";
+
+/** Sticker icons: one bold filled shape with a dark edge, readable at thumb size. 64 x 64 grid. */
+const art = {
+  play: <path d="M17 8 54 32 17 56z" />,
+  pause: <path d="M14 9h13v46H14zM37 9h13v46H37z" />,
+  again: (
+    <>
+      <path className="icon-line icon-thick" d="M49 19A22 22 0 1 0 54 38" />
+      <path d="M59 5v24H35z" />
+    </>
+  ),
+  home: <path d="M32 6 5 30l6 7 4-3v22h13V41h8v15h13V34l4 3 6-7z" />,
+  close: (
+    <path d="m14 7 18 18L50 7l7 7-18 18 18 18-7 7-18-18-18 18-7-7 18-18L7 14z" />
+  ),
+  question: (
+    <>
+      <path d="M31 6C19 6 13 13 12 22h12c1-4 3-6 7-6 4 0 7 2 7 6 0 6-12 7-12 19h12c0-8 13-9 13-20C51 12 43 6 31 6z" />
+      <circle cx="32" cy="52" r="7" />
+    </>
+  ),
+  bolt: <path d="M38 4 12 36h15l-5 24 29-34H35z" />,
+  rocket: (
+    <>
+      <path d="M52 6c-14 0-24 7-31 18l-11 3-5 11 12 1 8 8 1 12 11-5 3-11C51 36 58 24 58 6z" />
+      <circle className="icon-ink" cx="40" cy="24" r="6" />
+      <path className="icon-hot" d="M15 44c-6 1-9 6-10 15 9-1 14-4 15-10z" />
+    </>
+  ),
+  settings: (
+    <>
+      <path d="m27 5-2 8-5 2-7-4-7 8 5 7-2 5-8 2v9l8 2 2 5-5 7 7 7 7-4 5 2 2 8h10l2-8 5-2 7 4 7-7-5-7 2-5 8-2v-9l-8-2-2-5 5-7-7-8-7 4-5-2-2-8z" />
+      <circle className="icon-ink" cx="32" cy="36" r="9" />
+    </>
+  ),
+  sound: (
+    <>
+      <path d="M6 22h13L35 8v48L19 42H6z" />
+      <path className="icon-line" d="M43 23q7 9 0 18m8-26q14 17 0 34" />
+    </>
+  ),
+  mute: (
+    <>
+      <path d="M6 22h13L35 8v48L19 42H6z" />
+      <path className="icon-line" d="m44 25 14 14m0-14L44 39" />
+    </>
+  ),
+  music: <path d="M22 10 54 4v38a9 8 0 1 1-8-8V18l-16 3v28a9 8 0 1 1-8-8z" />,
+  voice: (
+    <>
+      <path d="M8 10h48v33H33L19 56V43H8z" />
+      <path
+        className="icon-line icon-ink-line"
+        d="M20 22v9m8-13v17m8-14v11m8-8v5"
+      />
+    </>
+  ),
+  camera: (
+    <>
+      <path d="M5 18h13l5-9h18l5 9h13v36H5z" />
+      <circle className="icon-ink" cx="32" cy="35" r="11" />
+      <circle cx="32" cy="35" r="5" />
+    </>
+  ),
+  calm: <path d="M38 5A27 27 0 1 0 59 41 23 23 0 0 1 38 5z" />,
+  trophy: (
+    <path d="M16 6h32v5h10v8c0 9-6 14-14 15-2 4-5 6-8 7v6h9v9H19v-9h9v-6c-3-1-6-3-8-7C12 33 6 28 6 19v-8h10zm0 11h-4c0 5 2 8 5 9zm32 0-1 9c3-1 5-4 5-9z" />
+  ),
+  flame: (
+    <>
+      <path d="M34 3c2 13 18 19 18 37 0 12-9 21-20 21S12 52 12 40c0-9 5-14 9-20 2 6 4 8 7 9 2-9 1-17 6-26z" />
+      <path
+        className="icon-ink"
+        d="M33 35c1 6 8 8 8 14 0 5-4 8-9 8s-9-3-9-8c0-5 4-6 5-9 2 2 4 0 5-5z"
+      />
+    </>
+  ),
+  heart: (
+    <path d="M32 57C15 44 5 34 5 21 5 7 24 3 32 17 40 3 59 7 59 21c0 13-10 23-27 36z" />
+  ),
+  burst: (
+    <path d="m32 2 7 15 14-9-3 16 13 3-11 10 8 14-16-1-2 14-11-10-11 9-1-15-16 1 8-13L1 25l14-2L12 7l14 9z" />
+  ),
+  tick: <path d="m24 55-19-18 9-9 10 9L50 9l9 9z" />,
+  // Powers
+  shield: (
+    <>
+      <path d="M32 4 56 13c1 23-6 38-24 47C14 51 7 36 8 13z" />
+      <path className="icon-shine" d="M32 13v37C20 43 16 33 16 19z" />
+    </>
+  ),
+  magnet: (
+    <>
+      <path d="M8 6h16v27a8 8 0 0 0 16 0V6h16v27a24 24 0 0 1-48 0z" />
+      <path className="icon-ink" d="M10 9h12v9H10zm32 0h12v9H42z" />
+    </>
+  ),
+  shockwave: (
+    <>
+      <circle cx="32" cy="32" r="10" />
+      <path
+        className="icon-line"
+        d="M19 17a20 20 0 0 0 0 30M45 17a20 20 0 0 1 0 30M10 8a34 34 0 0 0 0 48M54 8a34 34 0 0 1 0 48"
+      />
+    </>
+  ),
+  freeze: (
+    <path
+      className="icon-line"
+      d="M32 5v54M9 18l46 28M9 46l46-28M23 7l9 9 9-9M23 57l9-9 9 9M8 29l12-4-3-12M56 35l-12 4 3 12M8 35l12 4-3 12M56 29l-12-4 3-12"
+    />
+  ),
+  repair: (
+    <path d="M57 15 46 26l-8-1-1-8L48 6C38 2 27 8 26 19l1 6L6 46c-6 7 5 18 12 12l21-21 6 1c11-1 17-12 12-23z" />
+  ),
+  ghost: (
+    <>
+      <path d="M8 59V30C8 14 18 4 32 4s24 10 24 26v29l-8-6-8 7-8-7-8 7-8-7z" />
+      <path className="icon-ink" d="M19 24h9v12h-9zm17 0h9v12h-9z" />
+    </>
+  ),
+  // Arena traits
+  slippery: (
+    <path
+      className="icon-line"
+      d="M10 14q11-8 20 4t24 0M10 32q11-8 20 4t24 0M10 50q11-8 20 4t24 0"
+    />
+  ),
+  crumbles: (
+    <>
+      <path d="M5 13h54v17l-8 6-6-7-9 8-8-7-9 8-7-8-7 5z" />
+      <path d="m13 43 9-2 2 10-9 2zm24 3 10-2 3 11-11 1z" />
+    </>
+  ),
+  hole: (
+    <>
+      <ellipse cx="32" cy="34" rx="28" ry="18" />
+      <ellipse className="icon-ink" cx="32" cy="36" rx="16" ry="9" />
+    </>
+  ),
+  fast: <path d="M4 8h15l15 24-15 24H4l15-24zm26 0h15l15 24-15 24H30l15-24z" />,
+} satisfies Record<string, ReactNode>;
+
+export type IconName = keyof typeof art;
+export function Icon({
+  name,
+  className = "",
+}: {
+  name: IconName | Power;
+  className?: string;
+}) {
+  return (
+    <svg className={`icon ${className}`} viewBox="0 0 64 64" aria-hidden="true">
+      {art[name]}
+    </svg>
+  );
+}
+
+/** A toy car from above, nose up. Colour comes from CSS `color`. */
+export function CarTop({ x = 0, y = 0, turn = 0, size = 1, className = "" }) {
+  return (
+    <g
+      className={`car-top ${className}`}
+      transform={`translate(${x} ${y}) rotate(${turn}) scale(${size})`}
+    >
+      <path
+        className="car-wheels"
+        d="M-22-21h8v15h-8zM14-21h8v15h-8zM-23 9h9v17h-9zM14 9h9v17h-9z"
+      />
+      <path className="car-fire" d="M-12 28h9l-4 12zM3 28h9l-5 12z" />
+      <path
+        className="car-body"
+        d="M-9-28H9q7 1 8 9l1 18-2 23q-1 7-8 7H-8q-7 0-8-7L-18-1l1-18q1-8 8-9z"
+      />
+      <path className="car-bumper" d="M-19-24Q0-40 19-24l-3 8Q0-27-16-16z" />
+      <path className="car-glass" d="M-9-3Q0-13 9-3l1 13q-10 6-20 0z" />
+      <path className="car-stripe" d="M-3 14h6v14h-6z" />
+    </g>
+  );
+}
+/** The same car as a small stand-alone picture. */
+export function CarIcon({ className = "" }) {
+  return (
+    <svg
+      className={`car-icon ${className}`}
+      viewBox="-26 -38 52 80"
+      aria-hidden="true"
+    >
+      <CarTop />
+    </svg>
+  );
+}
+const STAR =
+  "M32 5 40.5 22.5 59.5 25 45.5 38.5 49 57.5 32 48.3 15 57.5 18.5 38.5 4.5 25 23.5 22.5z";
+export function Star({
+  on,
+  className = "",
+}: {
+  on: boolean;
+  className?: string;
+}) {
+  return (
+    <svg
+      className={`star ${on ? "star-on" : "star-off"} ${className}`}
+      viewBox="0 0 64 64"
+      aria-hidden="true"
+    >
+      <path className="star-back" d={STAR} transform="translate(0 3)" />
+      <path className="star-face" d={STAR} />
+      <path className="star-glint" d="M24 27 31 13l1 8-3 6z" />
+    </svg>
+  );
+}
+/** The three goals, always the same three pictures. */
+export function GoalPicture({ goal }: { goal: Goal }) {
+  return (
+    <svg
+      className={`goal-picture goal-${goal}`}
+      viewBox="0 0 120 84"
+      aria-hidden="true"
+    >
+      {goal === "win" && (
+        <g transform="translate(24 4) scale(1.15)" className="goal-cup">
+          {art.trophy}
+        </g>
+      )}
+      {goal === "rear" && (
+        <>
+          <g className="goal-pop" transform="translate(37 17) scale(.8)">
+            {art.burst}
+          </g>
+          <CarTop className="team-us" x={24} y={42} turn={90} size={0.85} />
+          <CarTop className="team-them" x={91} y={42} turn={90} size={0.85} />
+        </>
+      )}
+      {goal === "rolling" && (
+        <>
+          <path className="goal-road" d="M2 14h30M8 42h20M2 70h30" />
+          <CarTop className="team-us" x={70} y={42} turn={90} size={1.05} />
+          <g className="goal-heart" transform="translate(55 28) scale(.45)">
+            {art.heart}
+          </g>
+        </>
+      )}
+    </svg>
+  );
+}
+export const goalWords: Record<Goal, { short: string; spoken: string }> = {
+  win: { short: "Win", spoken: "Win the round" },
+  rear: { short: "Back bump", spoken: "Bump a rival from behind" },
+  rolling: { short: "Still rolling", spoken: "Still rolling at the end" },
+};

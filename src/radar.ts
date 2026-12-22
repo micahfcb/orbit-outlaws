@@ -1,11 +1,12 @@
-import type { Car, Game } from "./game.ts";
+import type { Car, Game } from "./sim/types.ts";
 
-/** The radar and 3D camera follow the same surviving driver. */
+/** The driver to follow: the child, else a working friend, else a working rival, else anyone left. */
 export function watchedCar(game: Game): Car {
   const player = game.cars[0];
   if (!player.fallen) return player;
   return (
     game.cars.find((c) => !c.fallen && c.hp > 0 && c.team === player.team) ||
+    game.cars.find((c) => !c.fallen && c.hp > 0) ||
     game.cars.find((c) => !c.fallen) ||
     player
   );
@@ -28,9 +29,14 @@ export function radarVisible(car: Car, focus: Car) {
   return !car.fallen && !(car.team !== focus.team && car.ghost > 0);
 }
 
-/** Only a front ram into the side or rear causes damage; wrecks deal half. */
-export function hitPanel(damage: number) {
-  if (damage === 40 || damage === 20) return "REAR";
-  if (damage === 25 || damage === 12.5) return "SIDE";
-  return "RIVAL";
+/** Direction of a point as seen by a driver: 0 ahead, positive to the right, in radians. */
+export function bearing(
+  fromX: number,
+  fromZ: number,
+  heading: number,
+  x: number,
+  z: number,
+) {
+  const d = Math.atan2(x - fromX, -(z - fromZ)) - heading;
+  return Math.atan2(Math.sin(d), Math.cos(d));
 }

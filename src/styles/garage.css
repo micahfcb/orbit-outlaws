@@ -1,0 +1,473 @@
+.garage {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  padding: var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l);
+  background:
+    linear-gradient(0deg, #070921e0, transparent 34%),
+    linear-gradient(90deg, #070921b8, transparent 52%);
+}
+.masthead {
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.league {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-right: auto;
+  font-size: var(--m);
+  font-style: italic;
+  font-weight: 900;
+}
+.league-mark {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 38px;
+  color: var(--yellow);
+  font: 900 32px/1 var(--display);
+  transform: skew(-12deg);
+}
+.league-mark span {
+  position: absolute;
+  width: 46px;
+  height: 14px;
+  border: 3px solid var(--text);
+  border-radius: 50%;
+  transform: rotate(-30deg);
+}
+.tally {
+  display: flex;
+  gap: 18px;
+  height: 58px;
+  padding: 0 20px;
+  align-items: center;
+  background: #10152fd9;
+  border: 3px solid var(--line);
+  border-radius: 14px;
+  transform: skew(-6deg);
+}
+.tally > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tally strong {
+  font: 900 italic 28px/1 var(--display);
+}
+.tally .star {
+  width: 38px;
+  height: 38px;
+}
+.tally .icon {
+  width: 32px;
+  height: 32px;
+  color: var(--amber);
+}
+.hero-copy {
+  align-self: center;
+  width: 46%;
+}
+.tagline {
+  position: relative;
+  margin-top: 10px;
+  padding-left: 8px;
+  font-size: clamp(16px, 2vw, 27px);
+  font-weight: 400;
+}
+.car-chooser {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.car-chooser button {
+  pointer-events: auto;
+}
+.car-arrow {
+  position: absolute;
+  top: 40%;
+  right: var(--safe-r);
+  display: grid;
+  place-items: center;
+  width: 78px;
+  height: 92px;
+  color: var(--cyan);
+  background: linear-gradient(#22306ce6, #131a40e6);
+  border: 3px solid #4a62a8;
+  border-radius: 18px;
+  box-shadow: 0 6px 0 var(--shadow);
+}
+.car-arrow:first-child {
+  right: auto;
+  left: 45%;
+}
+.car-arrow:first-child .icon {
+  transform: scaleX(-1);
+}
+.car-arrow .icon {
+  width: 38px;
+  height: 38px;
+}
+.car-name {
+  position: absolute;
+  left: 71%;
+  bottom: calc(var(--safe-b) + 142px);
+  display: grid;
+  justify-items: center;
+  gap: 9px;
+  transform: translateX(-50%);
+}
+.car-name strong {
+  font: 900 italic clamp(30px, 4vw, 52px) / 1 var(--display);
+  letter-spacing: -0.04em;
+  text-transform: uppercase;
+  -webkit-text-stroke: 7px var(--bg);
+  paint-order: stroke fill;
+  animation: name-in 0.22s ease-out;
+}
+.car-name span {
+  display: flex;
+  gap: 9px;
+}
+.car-name i {
+  width: 13px;
+  height: 13px;
+  background: #35406f;
+  border: 2px solid var(--bg);
+  transform: skew(-12deg);
+}
+.car-name i.on {
+  background: var(--yellow);
+  transform: skew(-12deg) scale(1.35);
+}
+@keyframes name-in {
+  from {
+    transform: translateX(26px);
+    opacity: 0;
+  }
+}
+.launch-console {
+  z-index: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(230px, 27%);
+  gap: 16px;
+}
+.race-options {
+  display: grid;
+  grid-template-columns: 1.12fr 1.3fr 1.3fr;
+  gap: 12px;
+  min-width: 0;
+}
+.option {
+  position: relative;
+  height: 122px;
+  min-width: 0;
+  overflow: hidden;
+  background: linear-gradient(#1c2554, #11183c);
+  border: 3px solid #4a5a97;
+  border-radius: 18px;
+  box-shadow: 0 6px 0 var(--shadow);
+}
+.arena-art {
+  position: absolute;
+  inset: 0 0 26px;
+  display: block;
+  width: 100%;
+  height: calc(100% - 26px);
+}
+.option-foot,
+.level-foot {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  height: 34px;
+  padding: 0 9px 2px;
+  background: #070921cc;
+  text-align: left;
+}
+.option-foot strong,
+.level-foot strong {
+  overflow: hidden;
+  font: 900 italic var(--m) / 1.1 var(--display);
+  letter-spacing: -0.04em;
+  white-space: nowrap;
+}
+.level-stars {
+  display: flex;
+  flex: none;
+}
+.level-stars .star {
+  width: 24px;
+  height: 24px;
+  margin-left: -1px;
+}
+/* Two pictures, one lit: press to swap. */
+.option-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+  padding: 8px;
+}
+.option-pair > span {
+  position: relative;
+  display: grid;
+  place-items: center;
+  border: 3px solid transparent;
+  border-radius: 12px;
+  background: #0a0f2c;
+}
+.option-pair svg {
+  width: 100%;
+  height: 100%;
+  max-height: 94px;
+  overflow: visible;
+  opacity: 0.38;
+}
+.option-pair > .on {
+  background: radial-gradient(circle at 50% 40%, #35458f, #1b2558);
+  border-color: var(--yellow);
+}
+.option-pair > .on svg {
+  opacity: 1;
+}
+.rule-floor {
+  fill: #53639f;
+  stroke: var(--bg);
+  stroke-width: 2;
+}
+.rule-edge {
+  stroke: var(--amber);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+.rule-wall {
+  fill: none;
+  stroke: var(--cyan);
+  stroke-width: 5;
+  stroke-linejoin: round;
+}
+.rule-fall {
+  stroke: var(--text);
+  stroke-width: 3;
+  stroke-linecap: round;
+  opacity: 0.7;
+}
+.play-button {
+  min-height: 122px;
+  gap: 20px;
+  padding: 0 24px 12px;
+  border-radius: 22px;
+  font-size: clamp(38px, 5vw, 68px);
+}
+.play-button .icon {
+  width: 0.9em;
+  height: 0.9em;
+}
+.play-button:not(:disabled):after {
+  content: "";
+  position: absolute;
+  inset: -7px;
+  border: 4px solid var(--yellow);
+  border-radius: 28px;
+  opacity: 0;
+  animation: beckon 2.6s ease-out infinite;
+}
+@keyframes beckon {
+  0%,
+  45% {
+    transform: scale(0.98);
+    opacity: 0;
+  }
+  55% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(1.09, 1.2);
+    opacity: 0;
+  }
+}
+
+/* Arena pictures */
+.art-stars {
+  stroke: #fff;
+  stroke-width: 2;
+  stroke-linecap: round;
+  opacity: 0.8;
+}
+.art-ring {
+  fill: none;
+  stroke: var(--art);
+  stroke-width: 3;
+  opacity: 0.6;
+}
+.art-skyline {
+  fill: color-mix(in srgb, var(--floor) 55%, #0a0a24);
+  stroke: #0a0a24;
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+.art-vein {
+  fill: none;
+  stroke: var(--art);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.art-shine {
+  fill: #fff;
+  stroke: none;
+  opacity: 0.4;
+}
+.art-shade {
+  fill: #0a0a24;
+  stroke: none;
+  opacity: 0.45;
+}
+.art-lane {
+  fill: none;
+  stroke: var(--art);
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  opacity: 0.85;
+}
+.art-slab {
+  fill: color-mix(in srgb, var(--floor) 45%, #05051a);
+}
+.art-floor {
+  fill: var(--floor);
+}
+.art-rim {
+  fill: none;
+  stroke: var(--art);
+  stroke-width: 3.5;
+}
+.art-lip {
+  fill: none;
+  stroke: #0a0a24;
+  stroke-width: 2.5;
+}
+.art-crumble {
+  fill: none;
+  stroke: #0a0a24;
+  stroke-width: 9;
+  stroke-dasharray: 26 7 12 9;
+  opacity: 0.65;
+}
+
+@media (max-width: 1100px) {
+  .league {
+    font-size: var(--s);
+  }
+  .car-arrow {
+    width: 70px;
+    height: 80px;
+  }
+}
+@media (max-height: 650px) and (orientation: landscape) {
+  .option,
+  .play-button {
+    height: 98px;
+    min-height: 98px;
+  }
+  .car-name {
+    bottom: calc(var(--safe-b) + 112px);
+  }
+  .wordmark {
+    margin-bottom: 8px;
+  }
+  .logo-streak {
+    height: 6px;
+    margin-top: 9px;
+  }
+  .orbit-word {
+    font-size: clamp(50px, 8.6vw, 104px);
+  }
+  .outlaws-word {
+    font-size: clamp(38px, 6.4vw, 78px);
+  }
+  .level-stars .star {
+    width: 20px;
+    height: 20px;
+  }
+}
+@media (max-height: 430px) and (orientation: landscape) {
+  .masthead {
+    gap: 10px;
+  }
+  .tally {
+    height: 48px;
+    padding: 0 14px;
+    gap: 12px;
+  }
+  .tally strong {
+    font-size: 22px;
+  }
+  .tally .star,
+  .tally .icon {
+    width: 27px;
+    height: 27px;
+  }
+  .hero-copy {
+    width: 40%;
+  }
+  .tagline {
+    display: none;
+  }
+  .race-options {
+    gap: 8px;
+  }
+  .launch-console {
+    gap: 12px;
+    grid-template-columns: minmax(0, 1fr) 25%;
+  }
+  .option,
+  .play-button {
+    height: 82px;
+    min-height: 82px;
+  }
+  .option-pair {
+    gap: 5px;
+    padding: 5px;
+  }
+  .play-button {
+    padding: 0 14px 8px;
+    gap: 10px;
+    font-size: 34px;
+  }
+  .car-arrow {
+    top: 36%;
+    width: 64px;
+    height: 72px;
+  }
+  /* One line on the rim of the pad, clear of the car. */
+  .car-name {
+    bottom: calc(var(--safe-b) + 87px);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .car-name span {
+    gap: 6px;
+  }
+  .car-name strong {
+    font-size: 22px;
+    -webkit-text-stroke-width: 5px;
+    white-space: nowrap;
+  }
+  .car-name i {
+    width: 9px;
+    height: 9px;
+  }
+  .option-foot strong {
+    font-size: 12px;
+  }
+  .option-foot .star {
+    width: 15px;
+    height: 15px;
+  }
+}

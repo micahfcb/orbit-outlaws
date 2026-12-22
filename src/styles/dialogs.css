@@ -1,0 +1,334 @@
+dialog {
+  width: min(700px, calc(100% - 28px));
+  max-width: none;
+  max-height: calc(100dvh - 20px);
+  padding: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  color: var(--text);
+  background: linear-gradient(#1a2250, #0d1230);
+  border: 4px solid #5a68a6;
+  border-radius: 26px;
+  box-shadow: 0 12px 0 #03061699;
+}
+dialog[open] {
+  animation: dialog-in 0.2s ease-out;
+}
+@keyframes dialog-in {
+  from {
+    transform: scale(0.94) translateY(16px);
+    opacity: 0;
+  }
+}
+dialog::backdrop {
+  background: #070921d1;
+}
+.dialog-body {
+  padding: 14px 20px 20px;
+}
+.dialog-body header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.dialog-body h2 {
+  font-size: var(--xl);
+  color: var(--yellow);
+  text-transform: uppercase;
+  -webkit-text-stroke: 6px var(--bg);
+  paint-order: stroke fill;
+  text-shadow: 3px 4px 0 var(--coral);
+}
+
+/* Arena picker */
+.dialog-levels {
+  width: min(1080px, calc(100% - 28px));
+}
+.level-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 13px;
+}
+.level-tile {
+  position: relative;
+  height: clamp(92px, calc((100dvh - 190px) / 3), 178px);
+  overflow: hidden;
+  border: 4px solid #3b4779;
+  border-radius: 18px;
+  box-shadow: 0 5px 0 var(--shadow);
+}
+.level-tile.selected {
+  border-color: var(--yellow);
+  box-shadow:
+    0 0 0 3px var(--yellow),
+    0 8px 0 2px #b86a0c;
+}
+.level-traits {
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  display: flex;
+  gap: 5px;
+}
+.level-traits .icon {
+  width: 36px;
+  height: 36px;
+  padding: 6px;
+  color: #fff;
+  background: #070921c9;
+  border-radius: 10px;
+}
+.level-here {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  color: var(--bg);
+  background: var(--yellow);
+  border: 3px solid var(--bg);
+  border-radius: 50%;
+}
+.level-here .icon {
+  width: 20px;
+  height: 20px;
+}
+.level-foot .star {
+  width: 27px;
+  height: 27px;
+}
+
+/* Settings */
+.settings {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.setting {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 84px;
+  padding: 8px 16px;
+  text-align: left;
+  background: #0b1030;
+  border: 3px solid #3b4779;
+  border-radius: 18px;
+}
+.setting strong {
+  flex: 1;
+}
+.setting > .icon {
+  width: 38px;
+  height: 38px;
+  color: #7885b4;
+}
+.setting[aria-checked="true"] > .icon,
+.setting-view > .icon {
+  color: var(--cyan);
+}
+.switch {
+  width: 68px;
+  height: 38px;
+  padding: 4px;
+  background: #2a3361;
+  border-radius: 20px;
+}
+.switch i {
+  display: block;
+  width: 30px;
+  height: 30px;
+  background: #8d9bc9;
+  border-radius: 50%;
+  transition: transform 0.14s ease-out;
+}
+[aria-checked="true"] .switch {
+  background: #11869b;
+}
+[aria-checked="true"] .switch i {
+  background: #fff;
+  transform: translateX(30px);
+}
+.setting-view {
+  grid-column: 1/-1;
+}
+.setting-view span {
+  display: grid;
+  width: 100px;
+  height: 64px;
+  overflow: hidden;
+  background: #18204c;
+  border: 3px solid transparent;
+  border-radius: 12px;
+  opacity: 0.45;
+}
+.setting-view span.on {
+  border-color: var(--yellow);
+  opacity: 1;
+}
+.setting-view svg {
+  width: 100%;
+  height: 100%;
+}
+.view-dash {
+  fill: #0a0f2c;
+}
+.view-wheel {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 5;
+}
+.build-label {
+  grid-column: 1/-1;
+  color: var(--muted);
+  font:
+    400 12px/1.4 ui-monospace,
+    monospace;
+  text-align: center;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* How to play */
+.dialog-help {
+  width: min(920px, calc(100% - 28px));
+}
+.help-cards {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  list-style: none;
+}
+.help-cards li {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 12px 10px;
+  text-align: center;
+  background: #0b1030;
+  border: 3px solid #3b4779;
+  border-radius: 18px;
+}
+.help-cards svg {
+  width: 100%;
+  overflow: visible;
+}
+.help-cards strong {
+  font-size: var(--s);
+}
+.help-wheel {
+  fill: none;
+  stroke: #dfe6fb;
+  stroke-width: 11;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.help-arrow {
+  fill: none;
+  stroke: var(--yellow);
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.help-burst {
+  fill: var(--yellow);
+  stroke: #fff;
+  stroke-width: 3;
+}
+.help-square {
+  fill: var(--yellow);
+  stroke: #fff3a0;
+  stroke-width: 3;
+}
+.help-rocket {
+  fill: var(--amber);
+}
+.help-shield {
+  fill: var(--cyan);
+}
+.help-goals {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-top: 14px;
+}
+.help-goals button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 78px;
+  padding: 6px 12px;
+  background: #232c61;
+  border: 3px solid #5a68a6;
+  border-radius: 18px;
+}
+.help-goals .star {
+  flex: none;
+  width: 46px;
+  height: 46px;
+}
+.help-goals .goal-picture {
+  flex: none;
+  width: 78px;
+}
+.help-goals small {
+  font-size: var(--s);
+}
+@media (max-width: 760px) {
+  .help-cards {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-height: 430px) and (orientation: landscape) {
+  .dialog-body {
+    padding: 8px 12px 12px;
+  }
+  .dialog-body header {
+    margin-bottom: 6px;
+  }
+  .level-grid {
+    gap: 8px;
+  }
+  .level-tile {
+    height: calc((100dvh - 134px) / 3);
+    border-width: 3px;
+    border-radius: 13px;
+  }
+  .level-traits .icon {
+    width: 27px;
+    height: 27px;
+    padding: 4px;
+  }
+  .level-here {
+    width: 28px;
+    height: 28px;
+  }
+  .level-foot,
+  .option-foot {
+    height: 26px;
+  }
+  .level-foot strong {
+    font-size: 12px;
+  }
+  .level-foot .star {
+    width: 18px;
+    height: 18px;
+  }
+  .setting {
+    min-height: 66px;
+  }
+  .help-cards li {
+    padding: 6px;
+  }
+  .help-goals {
+    margin-top: 8px;
+  }
+  .help-goals button {
+    min-height: 64px;
+  }
+}
