@@ -27,6 +27,25 @@ export function hill(
   };
 }
 
+/** 0 to 1 at an even slope with short soft ends. The middle is 1.18 times as steep as a line. */
+function flank(t: number, soft = 0.15) {
+  if (t <= 0) return 0;
+  if (t >= 1) return 1;
+  const end = 2 * soft * (1 - soft);
+  if (t < soft) return (t * t) / end;
+  if (t > 1 - soft) return 1 - (1 - t) ** 2 / end;
+  return (t - soft / 2) / (1 - soft);
+}
+
+/**
+ * A landmark hill: level on its `crest`, which can have any shape, with even flanks that
+ * reach `width` metres out. A disc gives a volcano, a line a ridge, a ring a crater wall.
+ */
+export const mount =
+  (crest: Shape, top: number, width: number): Height =>
+  (x, z) =>
+    top * flank(1 + crest(x, z) / width);
+
 /** Rises by `top` metres over the last `width` metres before the edge of a shape. */
 export function bank(shape: Shape, top: number, width: number): Height {
   // Most of a floor is level. Whole blocks of 8 m are measured once, by their middle.
@@ -65,6 +84,15 @@ export const sum =
   (x, z) => {
     let y = 0;
     for (const p of parts) y += p(x, z);
+    return y;
+  };
+
+/** The highest of several hills, where their flanks meet in a valley instead of adding up. */
+export const highest =
+  (...parts: Height[]): Height =>
+  (x, z) => {
+    let y = -Infinity;
+    for (const p of parts) y = Math.max(y, p(x, z));
     return y;
   };
 

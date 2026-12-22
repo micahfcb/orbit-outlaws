@@ -3,7 +3,7 @@
  * length reach out between the coves. Four of them lose their tips.
  */
 import type { Point } from "../stage.ts";
-import { hill, sum } from "./height.ts";
+import { hill, mount, sum } from "./height.ts";
 import { block, DEG, polar, round, start, type Layout } from "./layout.ts";
 import { box, disc, melt, road, type Shape } from "./shape.ts";
 
@@ -32,11 +32,12 @@ export const frost: Layout = {
     ...LANDS.map((l, i) => road([at(i, 16), at(i, l.long)], [l.foot, l.tip])),
   ),
   ground: sum(
-    hill(0, 0, 2.4, 18),
+    hill(0, 0, 1.6, 18),
+    // The sledge run: down from the end of the widest headland to the village.
+    mount(box(...at(3, 75), 40, 27, LANDS[3].to * DEG), 5.5, 24),
     // The frozen pond, and snow drifts to hop over.
     hill(...at(1, 50), -1.8, 15),
     hill(...at(4, 48), 1.6, 12),
-    hill(...at(3, 46), 1.4, 11),
     hill(...at(0, 42), 1.2, 10),
   ),
   solids: [

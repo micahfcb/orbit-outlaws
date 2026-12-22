@@ -27,7 +27,10 @@ const today = () => Math.floor(Date.now() / 864e5);
 function recall(): Memory | null {
   try {
     const m = JSON.parse(localStorage.getItem(STORE) ?? "null") as Memory;
-    return m && ORDER.includes(m.tier) && today() - m.day < MEMORY_DAYS
+    return m &&
+      ORDER.includes(m.tier) &&
+      [0, 1, 2].includes(m.cut) &&
+      today() - m.day < MEMORY_DAYS
       ? m
       : null;
   } catch {

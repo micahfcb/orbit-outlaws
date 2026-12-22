@@ -26,6 +26,13 @@ export type Scene = {
   prepare(game: Game): Promise<void>;
   dispose(): void;
 };
+export type SceneOptions = {
+  /**
+   * true: the browser has taken the graphics context away and the picture is black. Stop the round.
+   * false: it is back and one full picture has been drawn. It may never come back.
+   */
+  onContext?(lost: boolean): void;
+};
 
 export type Tier = "low" | "mid" | "high";
 export type Quality = {

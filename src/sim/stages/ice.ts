@@ -1,7 +1,7 @@
 /** Ice Rink: a long frozen lake with bays, snowdrifts to swoop over and ice blocks to hide behind. */
-import { hill, sum } from "./height.ts";
+import { hill, mount, sum } from "./height.ts";
 import { block, start, twice, type Layout } from "./layout.ts";
-import { cut, disc, melt, shore } from "./shape.ts";
+import { cut, disc, melt, road, shore } from "./shape.ts";
 
 export const ice: Layout = {
   arena: "ice",
@@ -22,9 +22,18 @@ export const ice: Layout = {
     7,
   ),
   ground: sum(
-    hill(-24, -16, 2, 14),
-    hill(24, 16, 2, 14),
-    hill(0, 0, 1.4, 15, 9, 0.6),
+    // A frozen wave right across the lake.
+    mount(
+      road(
+        [
+          [-8, 40],
+          [8, -40],
+        ],
+        1.5,
+      ),
+      5,
+      21,
+    ),
     hill(-56, 14, 1.6, 12),
     hill(56, -14, 1.6, 12),
   ),

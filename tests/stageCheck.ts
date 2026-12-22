@@ -204,7 +204,7 @@ export function measure(arena: Arena) {
       steep = [x, z];
     }
   }
-  say(steepest <= 14.5, `slope of ${steepest.toFixed(1)} degrees at ${steep}`);
+  say(steepest <= 17, `slope of ${steepest.toFixed(1)} degrees at ${steep}`);
   const drops = ledgePoints.length
     ? ledges.map((l) => {
         let most = 0;

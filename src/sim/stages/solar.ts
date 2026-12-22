@@ -1,6 +1,6 @@
-/** Solar Flare: a rising sun. Five rays fan out from the plaza to one great arc. */
+/** Solar Flare: a rising sun. Five rays slide down from one great, high arc to the plaza. */
 import type { Point } from "../stage.ts";
-import { bank, hill, sum } from "./height.ts";
+import { bank, mount, sum } from "./height.ts";
 import { polar, round, start, twice, type Layout } from "./layout.ts";
 import { cut, disc, melt, road } from "./shape.ts";
 
@@ -20,17 +20,23 @@ const land = melt(
 export const solar: Layout = {
   arena: "solar",
   floor: cut(0, land, disc(...SUN, 8)),
+  // The arc is a high terrace. Every ray is a slide down to the sun.
   ground: sum(
-    hill(...at(-40, 38), 1.8, 13),
-    hill(...at(40, 38), 1.8, 13),
-    hill(...at(0, 38), 2.4, 16),
-    hill(...at(-80, 60), 1.2, 12),
-    hill(...at(80, 60), 1.2, 12),
+    mount(cut(0, disc(...SUN, 200), disc(...SUN, 53)), 5, 27),
     bank(disc(...SUN, 70), 0.8, 10),
   ),
-  solids: [...twice("leftRight", [round(...at(-40, 59), 2.4, 5, "sunstone")])],
-  // The slingshot: over the hill in the middle and out to the arc.
-  pads: [{ x: 0, z: 6, hx: 5, hz: 3, a: 0 }],
+  solids: [
+    round(0, -31, 2.6, 6, "sunstone"),
+    ...twice("leftRight", [
+      round(...at(-40, 59), 2.4, 5, "sunstone"),
+      round(-15, 17, 2.2, 4, "sunstone"),
+    ]),
+  ],
+  // Slingshots: up the rays and out to the arc.
+  pads: [
+    { x: 0, z: 5, hx: 3.5, hz: 3, a: 0 },
+    ...twice("leftRight", [{ x: 20, z: 6, hx: 3.5, hz: 3, a: 0.7 }]),
+  ],
   lanes: [
     [
       ...arc(-80, 80, 57),

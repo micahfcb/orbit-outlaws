@@ -30,10 +30,11 @@ function terrace(h: number): Region[] {
     ground,
     both(disc(...polar(h, OUT), R + 4), box(...p(26, 0), 40, 20, a)),
     2.8,
-    [-21.5, 21.5].map((side) => ({
+    [-22, 22].map((side) => ({
       foot: p(-9, side),
       lip: p(6, side),
-      width: 15,
+      // Reaches past the edge: a strip beside the ramp would catch cars that slide off it.
+      width: 17,
     })),
   );
 }

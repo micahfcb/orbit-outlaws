@@ -1,6 +1,6 @@
 /** Eclipse: a crescent moon and a small round moon, joined by two bridges. */
 import type { Point } from "../stage.ts";
-import { hill, sum } from "./height.ts";
+import { hill, mount, sum } from "./height.ts";
 import { polar, round, start, twice, type Layout } from "./layout.ts";
 import { cut, disc, join, melt, road, sector } from "./shape.ts";
 
@@ -34,6 +34,8 @@ export const eclipse: Layout = {
     bridge(1, 8.4),
   ),
   ground: sum(
+    // The small moon is a high table. The bridges are its ramps.
+    mount(disc(37, 0, 21), 5.5, 32),
     hill(...at(270, 51), 2.6, 21, 17),
     hill(...at(325, 52), -1.8, 14),
     hill(...at(215, 52), -1.8, 14),

@@ -6,7 +6,7 @@ import { driveBot } from "./sim/bots.ts";
 import { resolveContacts } from "./sim/collide.ts";
 import { groundOf } from "./sim/ground.ts";
 import { guide } from "./sim/guide.ts";
-import { clamp, createRandom, wrap } from "./sim/maths.ts";
+import { clamp, createRandom, lerp, wrap } from "./sim/maths.ts";
 import { apart, drive, settleHeights } from "./sim/motion.ts";
 import { holdInside, meetGround } from "./sim/obstacles.ts";
 import { openWay } from "./sim/pilot.ts";
@@ -192,8 +192,10 @@ function rollOut(game: Game, input: Input) {
       : clamp(openWay(grid, now.free, c.x, c.z, c.a) * 0.8, -0.6, 0.6);
     drive(game, stage, c, hidden, steer * Math.min(1, left * 2), 1, 8 * left);
     // Old shoves must not throw anybody about now.
-    c.vx *= 0.985;
-    c.vz *= 0.985;
+    // On a slope only the brake brings a car to rest.
+    const roll = lerp(0.93, 0.985, left);
+    c.vx *= roll;
+    c.vz *= roll;
   }
   partCars(game);
   // A car caught on the very rim eases back in. It does not jump.

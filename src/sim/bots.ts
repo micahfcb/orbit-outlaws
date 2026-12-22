@@ -153,6 +153,11 @@ export function driveBot(game: Game, c: Car, mind: Mind): Input {
     mind.lookAt = now;
     mind.chaseFrom = now;
     mind.side = random() < 0.5 ? 1 : -1;
+    // Nobody turns off into a new driver who has just been hit.
+    const player = game.cars[0];
+    if (breather(game) && c.team !== player.team && distance(c, player) < 20)
+      mind.side =
+        -Math.sign(wrap(headingTo(player.x - c.x, player.z - c.z) - c.a)) || 1;
   }
   // Whoever is stuck drives off to somewhere else.
   if (c.freeze > 0 || c.hp <= 0 || Math.abs(c.vx) + Math.abs(c.vz) > 5)

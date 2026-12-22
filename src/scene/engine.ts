@@ -40,6 +40,7 @@ import type {
   PartContext,
   PartFrame,
   Scene,
+  SceneOptions,
   SharedUniforms,
   Tier,
 } from "./contract";
@@ -111,6 +112,7 @@ export type PartFactory = (context: PartContext) => Part;
 export function createEngine(
   canvas: HTMLCanvasElement,
   factories: { arena: PartFactory; cars: PartFactory; vfx: PartFactory },
+  options: SceneOptions = {},
 ): Scene {
   const quality = createQuality({
     ...probeDevice(),
@@ -306,14 +308,19 @@ export function createEngine(
       const early =
         frame.view !== "menu" &&
         !(frame.game.time > 0) &&
+        // Once this tier is done, the lower ones follow. They must not hide what is already in view.
+        !readyTiers.has(quality.current.tier) &&
         preparing?.key === keyOf(frame.game);
-      if (early)
-        mask((m) => {
-          const program = programOf(m);
-          return !!program && proven.has(program);
-        });
-      draw();
-      unmask();
+      try {
+        if (early)
+          mask((m) => {
+            const program = programOf(m);
+            return !!program && proven.has(program);
+          });
+        draw();
+      } finally {
+        unmask();
+      }
     } catch (error) {
       report("frame", error);
     }
@@ -610,6 +617,7 @@ export function createEngine(
   function onLost(event: Event) {
     event.preventDefault();
     lost = true;
+    guard("context", () => options.onContext?.(true));
   }
   function onRestored() {
     // three.js uploads meshes and canvas textures again by itself. Painted targets are ours to redo.
@@ -619,6 +627,16 @@ export function createEngine(
     syncedGame = null;
     prepared = "";
     quality.settle(2);
+    // Other listeners of this event still have to repair their own pictures. Then draw, then tell.
+    setTimeout(() => {
+      if (disposed || lost) return;
+      const last = lastFrame;
+      if (last) {
+        guard("sky", () => sky.finish(last.game.config.arena));
+        render({ ...last, dt: 0, events: [] });
+      }
+      guard("context", () => options.onContext?.(false));
+    }, 0);
   }
   canvas.addEventListener("webglcontextlost", onLost);
   canvas.addEventListener("webglcontextrestored", onRestored);

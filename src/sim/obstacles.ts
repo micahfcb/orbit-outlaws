@@ -122,7 +122,8 @@ function meetLedges(game: Game, c: Car, h: Hidden, stage: Stage) {
 
 /** A painted strip that drives every car along. The speed gained fades like a shove. */
 function ridePads(game: Game, c: Car, h: Hidden, pads: readonly Pad[]) {
-  if (c.air) return;
+  // After the result the pads are off, so that everybody comes to rest.
+  if (c.air || game.winner !== null) return;
   for (const p of pads) {
     const dx = c.x - p.x,
       dz = c.z - p.z;
@@ -137,8 +138,7 @@ function ridePads(game: Game, c: Car, h: Hidden, pads: readonly Pad[]) {
     // Whoever comes from the wrong side just drives over it.
     if (Math.cos(c.a - p.a) < -0.2) continue;
     const along = c.vx * sin - c.vz * cos;
-    if (game.winner === null && game.time - h.paddedAt > 0.5)
-      emit(game, c, "pad", { speed: along });
+    if (game.time - h.paddedAt > 0.5) emit(game, c, "pad", { speed: along });
     h.paddedAt = h.carriedAt = game.time;
     const more = clamp(PAD.speed - along, 0, PAD.push * DT);
     c.vx += sin * more;

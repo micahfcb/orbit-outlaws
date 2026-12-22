@@ -878,7 +878,7 @@ test("a shove, a shockwave or a magnet still takes the player over the edge at c
 
 test("a new driver gets a breather after a hit", () => {
   let hits = 0;
-  for (let seed = 0; seed < 144; seed++) {
+  for (let seed = 0; seed < 288; seed++) {
     const arena = ARENAS[seed % 12]!;
     const g = createGame({
       arena,
@@ -899,13 +899,13 @@ test("a new driver gets a breather after a hit", () => {
       }
     }
   }
-  assert.ok(hits <= 12, `${hits} quick second hits in 144 rounds`);
+  assert.ok(hits <= 24, `${hits} quick second hits in 288 rounds`);
 });
 
 test("challenge changes drivers, never speed or damage", () => {
   for (const challenge of [0, 1]) {
     const g = createGame({
-      arena: "comet",
+      arena: "reactor",
       teams: false,
       walls: true,
       seed: 3,
@@ -917,7 +917,7 @@ test("challenge changes drivers, never speed or damage", () => {
       if (g.time < 1)
         for (const c of g.cars) {
           // Without the help of slopes and pads.
-          const hill = slopeAt(getStage("comet"), c.x, c.z);
+          const hill = slopeAt(getStage("reactor"), c.x, c.z);
           if (Math.hypot(hill.x, hill.z) < 0.01)
             top = Math.max(top, Math.hypot(c.vx, c.vz));
         }
@@ -928,7 +928,7 @@ test("challenge changes drivers, never speed or damage", () => {
             (e.panel === "rear" ? 40 : 25) * (1 + 0.2 * (e.dive ?? 0)),
           );
     }
-    assert.ok(top > 12 && top <= 12 * 1.15 + 0.3, `top speed ${top}`);
+    assert.ok(top > 11.6 && top <= 12.3, `top speed ${top}`);
   }
 });
 

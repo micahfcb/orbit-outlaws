@@ -64,8 +64,6 @@ export type Level = {
   grip: number;
   /** Multiplies every car's speed. */
   speed: number;
-  /** The curb of a new driver also fights a shove that ends up to this far off the floor. */
-  brace?: number;
   collapse?: { start: number; interval: number; count: number };
 };
 export const LEVELS: Record<Arena, Level> = {
@@ -74,7 +72,6 @@ export const LEVELS: Record<Arena, Level> = {
   crumble: {
     grip: 3.5,
     speed: 1,
-    brace: 3,
     collapse: { start: 27, interval: 18, count: 4 },
   },
   solar: { grip: 3.5, speed: 1 },
@@ -96,7 +93,6 @@ export const LEVELS: Record<Arena, Level> = {
   void: {
     grip: 3.5,
     speed: 1,
-    brace: 2,
     collapse: { start: 24, interval: 14, count: 4 },
   },
 };
@@ -110,6 +106,8 @@ export const CURB = {
   none: 0.6,
   margin: 1.5,
   soft: 6,
+  /** It also fights a shove that would end up to this far off the floor. */
+  brace: 2.5,
 } as const;
 
 /** Warning time before a part of the floor falls: enough to drive off the biggest one. */

@@ -1,6 +1,6 @@
-/** Lava Loop: a big, leaning figure eight round two craters, with a hill at the crossing. */
-import { bank, hill, sum } from "./height.ts";
-import { start, twice, type Layout } from "./layout.ts";
+/** Lava Loop: a big, leaning figure eight round two craters, with a volcano at the crossing. */
+import { bank, highest, mount } from "./height.ts";
+import { round, start, twice, type Layout } from "./layout.ts";
 import { box, cut, disc, melt } from "./shape.ts";
 
 const land = melt(
@@ -16,7 +16,13 @@ export const lava: Layout = {
     melt(9, disc(-39, 6, 10.5), disc(-31, 11, 9.5)),
     melt(9, disc(39, -6, 10.5), disc(31, -11, 9.5)),
   ),
-  ground: sum(hill(0, 0, 3, 23), bank(land, 0.8, 8)),
+  ground: highest(mount(disc(0, 0, 2), 5, 21), bank(land, 0.8, 8)),
+  solids: twice("turn", [
+    round(-60, 0, 2.2, 4, "rock"),
+    round(-49, 30, 2.4, 5, "rock"),
+  ]),
+  // Down the volcano, into the open road.
+  pads: twice("turn", [{ x: 18, z: -23, hx: 3.5, hz: 3, a: 1.2 }]),
   lanes: [
     [
       [0, 0],

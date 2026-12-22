@@ -5,7 +5,7 @@
 import { groundOf, towardRoom, type Ground } from "./ground.ts";
 import { clamp, facing, lerp } from "./maths.ts";
 import { edgeRisk, openWay, rescue, steerTo, wayOff } from "./pilot.ts";
-import { challengeOf, CURB, LEVELS, SHOVE_DECAY } from "./rules.ts";
+import { challengeOf, CURB, SHOVE_DECAY } from "./rules.ts";
 import type { Grid } from "./stage.ts";
 import { blend } from "./stages/build.ts";
 import { stateOf } from "./state.ts";
@@ -80,8 +80,7 @@ function ownDoing(
       car.x + h.kickX / SHOVE_DECAY,
       car.z + h.kickZ / SHOVE_DECAY,
     );
-    const { brace = 0 } = LEVELS[game.config.arena];
-    own = clamp((left + brace) / 2 + 0.5, 0, 1);
+    own = clamp((left + CURB.brace) / 2 + 0.5, 0, 1);
   }
   if (game.time - h.pulledAt > 0.3) return own;
   // A pull only explains a fall over the edge it points to.
