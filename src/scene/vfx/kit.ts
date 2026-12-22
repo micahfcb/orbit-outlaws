@@ -66,8 +66,9 @@ export function createKit(shared: SharedUniforms) {
     fade: [0.03, 0.62],
   });
   const speedLines = createSpeedLines(uniforms, 30);
-  const solids = new Solids(uniforms, 1);
-  const fireballs = new Fireballs(uniforms, 2);
+  // After the shape of the hidden car (order 3), so that never shows through a blast.
+  const solids = new Solids(uniforms, 4);
+  const fireballs = new Fireballs(uniforms, 5);
   const lights = createLights(shared);
 
   const timed = [decals, ribbons, rings, smoke, echoes, hexes, sparks, solids, fireballs];

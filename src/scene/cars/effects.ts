@@ -322,9 +322,9 @@ export function createShields(shared: SharedUniforms) {
       attribute float aThorn;
       varying vec3 vBary, vCell, vN, vV, vP, vTint;
       varying vec4 vLook;
-      varying float vThorn;
+      varying float vThorn, vFoe;
       void main() {
-        vThorn = aThorn * iTint.w; vTint = iTint.rgb;
+        vThorn = aThorn * iTint.w; vFoe = iTint.w; vTint = iTint.rgb;
         vBary = aBary; vCell = aCell; vP = position; vLook = iLook;
         float pop = iLook.x * (1.0 + 0.16 * sin(min(iLook.x, 1.0) * 3.14159));
         float wave = 0.05 * sin(vP.y * 9.0 - iLook.y * 26.0) * exp(-iLook.y * 5.0);
@@ -337,7 +337,7 @@ export function createShields(shared: SharedUniforms) {
       uniform float uTime;
       varying vec3 vBary, vCell, vN, vV, vP, vTint;
       varying vec4 vLook; // size, seconds since a block, calm, what is left
-      varying float vThorn;
+      varying float vThorn, vFoe;
       void main() {
         float edge = 1.0 - abs(dot(normalize(vN), normalize(vV)));
         float hi = max(vBary.x, max(vBary.y, vBary.z)), lo = min(vBary.x, min(vBary.y, vBary.z)), mid = 1.0 - hi - lo;
@@ -352,8 +352,9 @@ export function createShields(shared: SharedUniforms) {
         // Gloss from above makes it read as a solid bubble.
         float gloss = smoothstep(0.965, 0.985, dot(reflect(-normalize(vV), normalize(vN)), normalize(vec3(-0.35, 0.9, 0.25))));
         vec3 color = mix(vTint, vec3(1.0), 0.35 * line * sweep + struck * 0.22) * k + vec3(gloss * 0.5);
+        // A rival's bubble covers more of what is behind it, so blue ice cannot turn its colour.
         float show = min(1.0, vLook.x) * vLook.w;
-        gl_FragColor = vec4(color * show * 1.15, (rim * 0.22 + vThorn * 0.3) * show);
+        gl_FragColor = vec4(color * show * 1.15, mix(rim * 0.22, min(0.75, 0.16 + k * 0.7), vFoe) * show);
         ${OUT}
       }`,
   });

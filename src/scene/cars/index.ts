@@ -258,11 +258,15 @@ export function createCarsPart(context: PartContext): Part {
       // From the driver's seat the cockpit stands in for the whole car.
       const inside = seated && i === followed && m.fall < 0;
       let covers = view === "chase" && i !== followed && hunter.fall < 0 ? between(camera.position, hunter, m, m.shield > 0.1 ? 2.2 : 1.3, m.shield > 0.1 ? 3.2 : 2.1) : 0;
+      // From the driver's seat a car at the bumper would fill the windscreen. The floor stays in view.
+      if (seated && i !== followed)
+        covers = Math.max(covers, 0.9 * smooth(5.4, 3.8, Math.hypot(m.x - camera.position.x, m.z - camera.position.z)));
       // A knockout can throw a car right past the lens.
       const flying = knock.cars[i];
-      if (flying.kind === "fly" && view !== "menu")
-        covers = Math.max(covers, smooth(6.5, 3.5, Math.hypot(m.x + flying.x - camera.position.x, m.y + flying.y - camera.position.y, m.z + flying.z - camera.position.z)) * 1.33);
-      m.veil += (0.75 * covers - m.veil) * (1 - Math.exp(-dt * 11));
+      const thrown = flying.kind === "fly" && view !== "menu";
+      if (thrown)
+        covers = Math.max(covers, smooth(8.5, 5.2, Math.hypot(m.x + flying.x - camera.position.x, m.y + flying.y - camera.position.y, m.z + flying.z - camera.position.z)) * 1.33);
+      m.veil += (0.75 * covers - m.veil) * (1 - Math.exp(-dt * (thrown ? 22 : 11)));
       if (m.veil < 0.02 && !covers) m.veil = 0;
       u.uVeil.value = m.veil;
       // The full paint costs as much as the whole floor, so only the high tier has it.
@@ -333,7 +337,7 @@ export function createCarsPart(context: PartContext): Part {
       const b = motions[best];
       tail.set(0, 0.85, 1.8).applyMatrix4(b.world);
       signs.place.setXYZW(1, tail.x, tail.y, tail.z, 1.35);
-      signs.look.setXYZW(1, 1, smooth(0.1, 1, bestAim), 0, 0);
+      signs.look.setXYZW(1, 1, smooth(0.1, 1, bestAim) * (1 - Math.min(1, b.veil * 1.4)), 0, 0);
     } else signs.look.setXYZW(1, 1, 0, 0, 0);
     signs.place.needsUpdate = signs.look.needsUpdate = true;
 
@@ -346,7 +350,9 @@ export function createCarsPart(context: PartContext): Part {
       seen.matrixWorldNeedsUpdate = true;
     }
 
-    fillWrapped(shields, motions, (m) => m.shield, (m) => m.shieldHit, calm);
+    // The windscreen can be inside the bubble of a rival at the bumper, so there almost nothing is left.
+    const thin = seated ? 1.36 : 1;
+    fillWrapped(shields, motions, (m) => m.shield, (m) => m.shieldHit, calm, (m) => 1 - Math.min(0.94, m.veil * thin));
     // The block of the followed car is thinner, so the car in it shows.
     fillWrapped(ice, motions, (m) => m.ice, () => 0, calm, (m) => (m === hunter ? 0.6 : 1 - m.veil));
     fillWrapped(magnets, motions, (m) => m.magnet, () => 0, calm);
@@ -356,7 +362,6 @@ export function createCarsPart(context: PartContext): Part {
       // The dashboard rides with the camera, which the engine has already moved.
       cockpit.root.position.copy(camera.position);
       cockpit.root.quaternion.copy(camera.quaternion);
-      cockpit.steer(hunter.steer);
       speed.value = Math.min(1, Math.hypot(own.vx, own.vz) / 20);
       const from = racers[followed].uniforms;
       if (seatOf !== followed) {

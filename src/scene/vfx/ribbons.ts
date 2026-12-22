@@ -20,12 +20,14 @@ void main() {
   float strength = 1.;
   if (mark) { strength = length(d); d /= max(strength, .001); }
   vec3 side = mark ? vec3(-d.y, 0., d.x) : normalize(cross(along, cameraPosition - p));
-  float width = a4.x * (mark ? 1. : (1. - t * .8) * (.55 + .45 * smoothstep(0., .06, t)));
+  // A trail in the air that runs into the lens would cover the view as one flat sheet.
+  float clear = mark ? 1. : smoothstep(2.5, 7.5, distance(cameraPosition, p));
+  float width = a4.x * (mark ? 1. : clear * (1. - t * .8) * (.55 + .45 * smoothstep(0., .06, t)));
   p += side * position.x * width;
   if (mark) p.y = terrain(p.xz).x + .03;
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.);
   float fade = mark ? 1. - smoothstep(.5, 1., t) : (1. - t) * (1. - t);
-  vColor = vec4(a3.rgb, a4.z * fade * strength);
+  vColor = vec4(a3.rgb, a4.z * fade * strength * clear);
   vTrack = vec4(position.x * 2., a3.w, 0., a4.w);
   vGround = p.xz;
 }`;

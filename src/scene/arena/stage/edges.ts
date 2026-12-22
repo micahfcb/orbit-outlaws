@@ -369,16 +369,17 @@ export function buildLedges(kit: Kit, arena: Arena, look: Look, land: Land) {
       kit.quad([a - 0.62, y, -0.82], [a, y, -0.22], [a, y, -0.56], [a - 0.62, y, -1.14]);
     }
     kit.paint({ color: LEDGE, glow: 0.9 });
-    strip([0.16, -0.1], [0.14, 0.1]);
-    strip([0.14, 0.1], [-0.06, 0.1]);
-    strip([-0.06, 0.1], [-0.06, 0]);
-    kit.paint({ color: look.side, color2: look.rock2, y0: -0.7, y1: 0, gloss: 0.6 });
-    strip([0.22, -0.5], [0.22, -0.1]);
-    strip([0.05, -0.62], [0.22, -0.5]);
+    strip([0.24, -0.26], [0.2, 0.18]);
+    strip([0.2, 0.18], [-0.08, 0.16]);
+    strip([-0.08, 0.16], [-0.1, 0]);
+    // The same dark band below the lip, so the white line is as clear from the lower floor.
+    kit.paint({ color: 0x15131c, gloss: 0.4 });
+    strip([0.22, -0.72], [0.23, -0.26]);
+    strip([0.05, -0.84], [0.22, -0.72]);
     // The wall itself, from the lower floor up.
     kit.paint(
       kind === "ice"
-        ? { color: look.rock, color2: look.rock2, y0: -mid, y1: -0.3, clear: 0.7, gloss: 0.8, tall: 2 }
+        ? { color: look.groove, color2: look.rock, y0: -mid, y1: -0.3, clear: 0.7, gloss: 0.8, tall: 2 }
         : kind === "rock"
           ? { color: look.rock, color2: look.rock2, y0: -mid * 1.3, y1: 0, crack: 0.7, tall: 3 }
           : { color: look.side, color2: 0x7d8296, y0: -mid * 1.6, y1: 0, gloss: 0.5 },

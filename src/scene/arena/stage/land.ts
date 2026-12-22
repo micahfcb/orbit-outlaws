@@ -437,6 +437,17 @@ export function* survey(
   }
   yield;
 
+  // Slopes close to a ledge are ramps that lead up to it. All other slopes are hills.
+  const ramp = new Uint8Array(count);
+  for (const line of stage.ledges)
+    for (let k = 0; k + 1 < line.length; k++) {
+      const [ax, az] = line[k],
+        [bx, bz] = line[k + 1],
+        n = Math.ceil(Math.hypot(bx - ax, bz - az) / 6);
+      for (let j = 0; j <= n; j++)
+        around(ax + ((bx - ax) * j) / n, az + ((bz - az) * j) / n, 34, (i) => (ramp[i] = 1));
+    }
+
   // Slope and bend of the ground, blind to ledges.
   const gx = new Float32Array(count),
     gz = new Float32Array(count),
@@ -592,6 +603,8 @@ export function* survey(
     falls = 0,
     fix: readonly number[] = still,
   ) => {
+    // Floor that stays has no line to fall behind. It says there whether a slope is a ramp.
+    if (fix === still) falls = ramp[Math.round(c[Z] - z0) * nx + Math.round(c[X] - x0)];
     if (lane < 0) return sheet.add(c, 99, 0, border, falls, fix);
     const at = lanes.near(lane, c[X], c[Z]);
     return sheet.add(c, at.across, at.along, border, falls, fix);

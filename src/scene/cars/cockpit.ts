@@ -5,7 +5,7 @@ import type { LiteLight } from "./lite";
 import { createCarMaterial } from "./material";
 import type { CarUniforms } from "./material";
 
-/** The driver's seat: a low curved dashboard, live gauges and a wheel held by two gloves. */
+/** The driver's seat: a low curved dashboard, live gauges and the bonnet ahead. */
 export function createCockpit(uniforms: CarUniforms, speed: { value: number }, light: LiteLight) {
   const k = new Kit(2);
   // Padded hood of the dashboard, in camera space. The road starts above y = -0.42.
@@ -89,34 +89,14 @@ export function createCockpit(uniforms: CarUniforms, speed: { value: number }, l
   bar.position.set(0, -0.425, -0.672);
   bar.rotation.x = -0.2;
 
-  const w = new Kit(2);
-  w.lathe("rubber", "z", [[0.205, 0], [0.198, 0.02], [0.182, 0.026], [0.166, 0.018], [0.16, 0], [0.166, -0.018], [0.182, -0.026], [0.198, -0.02], [0.205, 0]], 34);
-  w.lathe("chrome", "z", [[0.05, -0.02], [0.05, 0.015], [0.035, 0.028], [0, 0.03]], 20);
-  for (const a of [0, 2.2, -2.2]) w.at(0, 0, 0, () => w.block("steel", [0, -0.105, 0], [0.036, 0.13, 0.014], 0.006), 0, 0, a);
-  w.block("band", [0, 0.182, 0.014], [0.05, 0.05, 0.03], 0.01);
-  // Racing gloves.
-  w.both(() =>
-    w.at(0.165, 0.075, 0.01, () => {
-      w.loft("team", [
-        { z: -0.035, w: 0.034, bottom: -0.05, top: 0.045, up: 2.3, down: 2.3 },
-        { z: 0.035, w: 0.038, bottom: -0.055, top: 0.05, up: 2.3, down: 2.3 },
-      ], { rows: 2, around: 14, cap: 0.018 });
-      w.tube("suit", [[0.005, -0.05, 0.03], [0.05, -0.15, 0.09], [0.14, -0.42, 0.26], [0.2, -0.75, 0.4]], (t) => 0.034 + t * 0.026, 9);
-      for (let i = 0; i < 3; i++) w.block("dark", [0.0, 0.028 - i * 0.024, 0.052], [0.05, 0.008, 0.006], 0.003);
-    }, 0, 0, 0.4));
-  const wheel = new T.Mesh<T.BufferGeometry, T.Material>(createLiteGeometry(w.finish(false)), material);
-  wheel.position.set(0, -0.375, -0.56);
-  wheel.scale.setScalar(0.84);
-  root.add(dash, bar, wheel);
-  for (const o of [dash, bar, wheel]) o.frustumCulled = false;
+  // No wheel here: the one of the touch controls lies right in front of this dashboard.
+  root.add(dash, bar);
+  for (const o of [dash, bar]) o.frustumCulled = false;
   return {
     root,
     /** Full paint for the high tier only. */
     dress(rich: boolean) {
-      dash.material = wheel.material = rich ? material : simple;
-    },
-    steer(angle: number) {
-      wheel.rotation.set(-0.42, 0, -angle * 2.6);
+      dash.material = rich ? material : simple;
     },
     dispose() {
       material.dispose();

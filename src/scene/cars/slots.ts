@@ -58,9 +58,10 @@ export const FLAG = { cabin: 1, friend: 2, rival: 4 } as const;
 export const MODEL_COUNT = 8;
 export const TEAM_CYAN = 0x46faff;
 export const TEAM_CORAL = 0xff466e;
+/** Free for all. The child is cyan, so every rival keeps well away from that hue, on blue ice too. */
 export const SOLO_COLORS = [
-  0x46faff, 0xff466e, 0xffc21f, 0x9d7bff, 0x4dff9a, 0xff8a34, 0xff6df0,
-  0xf2f7ff,
+  0x46faff, 0xff466e, 0xffc21f, 0xa04dff, 0x62ff3c, 0xff8a34, 0xff6df0,
+  0x3a4dff,
 ];
 /** Individual paint per model: main colour, second colour, pearl shift seen at grazing angles. */
 export const PAINT: [number, number, number][] = [

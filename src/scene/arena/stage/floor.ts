@@ -13,7 +13,7 @@ import { FALL, type StageUniforms } from "./shared";
  * Each corner of the mesh knows its place in the stage (see land.ts):
  *   aLand = metres to the edge, metres across the lane, metres along it, metres to a wall
  *   aMore = sun shadow, bend of the ground (ridge > 0), metres to the shard's border, metres past
- *           the line where the floor breaks
+ *           the line where the floor breaks. Floor that never falls: 1 = its slopes are ramps
  * Lines are drawn from these and from pixel footprints: sharp when near, calm when far.
  */
 const LIBRARY = /* glsl */ `
@@ -199,9 +199,13 @@ const DESIGN: Record<Arena, string> = {
     s.albedo=mix(deep*.45,mix(deep*1.3,pale*.6,tier*.6),clamp(t1.b*.9+(t2.b-.45)*.6,0.,1.))+uGlow*d1.a*.05;
     s.albedo=mix(s.albedo,pale*(.62+.25*tier),snow*.85); s.rough=mix(.13,.7,snow); s.tilt*=.55+.8*snow;
     float heat=exp(-gEdge*.2)*.6+.25*(1.-tier),beat=.8+.2*sin(uTime*.8+t2.b*16.);
-    s.albedo=mix(s.albedo,uGroove,gap); s.rough=mix(s.rough,.08,gap); s.glow+=uGlow*gap*(.13+.55*heat)*beat;
+    s.albedo=mix(s.albedo,uGroove,gap*.85); s.rough=mix(s.rough,.08,gap); s.glow+=uGlow*gap*(.1+.4*heat)*beat;
+    #ifdef BAKE
+      // Without the colour grade the snow would be as bright as the ledges and the white cars.
+      s.albedo*=mix(.95,.6,snow);
+    #endif
     // Slopes: blue ice worn into broad steps
-    float sl=smoothstep(.05,.1,gSteep),st=fract(gH*1.6); s.albedo=mix(s.albedo,mix(deep*1.1,pale*.75,smoothstep(.1,.95,st)),sl*.4); terraces(s,.625,uPaint*.75,.7);
+    float sl=smoothstep(.05,.1,gSteep),st=fract(gH*1.6); s.albedo=mix(s.albedo,mix(deep*1.1,pale*.75,smoothstep(.1,.95,st)),sl*.2); terraces(s,.625,uPaint*.6,.35);
     float ch=laneArrows(9.,1.35); paint(s,uPaint*.62,ch*.85,.2); s.glow+=uGlow*ch*.12;
     paint(s,uPaint*.5,laneDashes(3.2,.12,3.,.55)*.75,.3);`,
   meteor: /* glsl */ `
@@ -278,14 +282,24 @@ const DESIGN: Record<Arena, string> = {
     float gem=1.-smoothstep(.03,.07,gSteep),kind=fract(id*5.3),in2=ov(g.x-.5,w);
     s.albedo*=1.+(.42*dot(g.zw,vec2(.45,.9))+.25*(kind-.5))*in2*gem; s.tilt+=g.zw*.1*in2*gem; s.rough=mix(s.rough,.2,in2*gem*.7);
     s.albedo=mix(s.albedo,uPaint*.34,ln(abs(g.x-.5),.045,w)*.7*gem); s.albedo=mix(s.albedo,uGlow*.3,step(.7,kind)*in2*gem*.45);
-    s.glow+=mix(uGlow,uAccent,step(.86,kind))*step(.7,kind)*gem*(exp(-abs(g.x-1.6)*6.)*.1+smoothstep(1.9,2.7,g.x)*.16)*(.7+.3*sin(uTime*1.3+id*40.));
+    if(kind>=.7&&gem>0.) s.glow+=mix(uGlow,uAccent,step(.86,kind))*gem*(exp(-abs(g.x-1.6)*6.)*.1+smoothstep(1.9,2.7,g.x)*.16)*(.7+.3*sin(uTime*1.3+id*40.));
     float beat=.82+.18*sin(uTime*1.7-gEdge*.5);
     s.glow+=mix(uGlow,vec3(1.,.9,.96),heat)*ln(g.x,.05,w)*(heat*1.7+.12)*beat+uGlow*exp(-g.x*5.)*heat*.3*beat;
     // Conduits run beside the lane and carry plasma forward
     float tube=rail(2.7,.3),lip=rail(3.08,.07); s.albedo=mix(s.albedo,uGroove,max(tube,lip)); s.rough=mix(s.rough,.15,tube);
-    s.glow+=uGlow*tube*(.1+1.1*pow(.5+.5*sin(gRun*.6981-uTime*3.*gMotion),5.))*.8;
+    if(tube>0.) s.glow+=uGlow*tube*(.1+1.1*pow(.5+.5*sin(gRun*.6981-uTime*3.*gMotion),5.))*.8;
     paint(s,uPaint*.45,laneArrows(7.2,1.3),.4); paint(s,uPaint*.36,max(trim(2.5,.14),trim(3.1,.06)),.4);
-    float ramp=smoothstep(.05,.09,gSteep),r=rungs(.42,.2); s.albedo=mix(s.albedo,mix(uBase*1.7+uTone*.3,uPaint*.5,r),ramp*.85); s.glow+=uAccent*r*(.08+.6*pow(fract(gH*.36-uTime*.5*gMotion),5.));
+// The round hill is one great cut crystal: pale rose facets, with plasma that wells up on top and streams down
+    if(vMore.w<.5){ float dome=smoothstep(.12,1.1,gH); if(dome>0.){
+      float fan=.5+.45*sin(atan(gSlope.x,gSlope.y)*11.+t2.b*3.),flow=smoothstep(.6,.85,fan)*smoothstep(.05,.1,gSteep)*dome*(.6+.4*sin(gH*5.+t2.b*7.+uTime*2.*gMotion));
+      s.albedo=mix(s.albedo,mix(uTone*1.6,mix(uGlow,uPaint,.35)*.46,smoothstep(.4,2.4,gH))*(.72+.5*fan)*(.75+.5*kind),dome*.8); s.rough=mix(s.rough,.18,dome*.7); s.glow*=1.-.7*dome;
+      s.glow+=mix(uGlow,uAccent,.25)*flow*.6+mix(uGlow,vec3(1.,.9,.96),.5)*ln(g.x,.06,w)*smoothstep(1.7,2.5,gH)*dome*.9;
+      #ifdef BAKE
+        // Keep the top darker than the white marks and cars.
+        s.albedo*=1.-.3*dome; s.glow*=1.-.45*dome;
+      #endif
+    } } else if(gSteep>.05){
+      float ramp=smoothstep(.05,.09,gSteep),r=rungs(.42,.2); s.albedo=mix(s.albedo,mix(uBase*1.7+uTone*.3,uPaint*.5,r),ramp*.85); s.glow+=uAccent*r*(.08+.6*pow(fract(gH*.36-uTime*.5*gMotion),5.)); }
     if(gSign.z>0.){ float q=length(gSign.xy),R=gSign.z,a=atan(gSign.x,gSign.y); float p=R*(.62+.16*cos(a*6.)); float k=max(ln(abs(q-p),.16,w),ln(abs(q-R*.95),.12,w)); k=max(k,ln(q,R*.22,w)); paint(s,uPaint*.42,k,.4); s.glow+=uGlow*k*.3; }`,
   frost: /* glsl */ `
     // Frost stars on clear violet ice, a second layer deep inside, and snow on everything high
