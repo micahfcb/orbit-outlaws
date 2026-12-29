@@ -18,34 +18,12 @@
   --l: 22px;
   --xl: 32px;
   --speed: 90ms;
-  --safe-l: max(22px, env(safe-area-inset-left));
-  --safe-r: max(22px, env(safe-area-inset-right));
-  --safe-t: max(18px, env(safe-area-inset-top));
-  --safe-b: max(18px, env(safe-area-inset-bottom));
-}
-@media (max-height: 650px) and (orientation: landscape) {
-  :root {
-    --safe-l: max(16px, env(safe-area-inset-left));
-    --safe-r: max(16px, env(safe-area-inset-right));
-    --safe-t: max(10px, env(safe-area-inset-top));
-    --safe-b: max(12px, env(safe-area-inset-bottom));
-    --s: 13px;
-    --m: 15px;
-    --l: 19px;
-    --xl: 26px;
-  }
-}
-@media (display-mode: standalone) {
-  :root {
-    --safe-t: max(24px, env(safe-area-inset-top));
-  }
 }
 * {
   box-sizing: border-box;
 }
 html,
-body,
-#root {
+body {
   margin: 0;
   width: 100%;
   height: 100%;
@@ -102,11 +80,51 @@ h2,
   letter-spacing: -0.045em;
   line-height: 1;
 }
-.app {
-  position: relative;
-  height: 100vh;
+.viewport {
+  position: fixed;
+  inset: 0 0 auto;
+  height: 100%;
   height: 100dvh;
+  overflow: hidden;
+}
+.app {
+  --play-w: calc(var(--play-width) / 100);
+  --play-h: calc(var(--play-height) / 100);
+  --safe-l: max(var(--side-pad), var(--inset-left, 0px));
+  --safe-r: max(var(--side-pad), var(--inset-right, 0px));
+  --safe-t: max(var(--top-pad), var(--inset-top, 0px));
+  --safe-b: max(var(--bottom-pad), var(--inset-bottom, 0px));
+  --side-pad: 22px;
+  --top-pad: 18px;
+  --bottom-pad: 18px;
+  position: absolute;
+  width: var(--play-width, 100%);
+  height: var(--play-height, 100%);
+  overflow: hidden;
+  transform: var(--play-transform, none);
+  transform-origin: top left;
   isolation: isolate;
+  font-size: var(--m);
+}
+.app[data-play-turn="90"] {
+  --play-transform: translateX(var(--play-height)) rotate(90deg);
+}
+.app[data-play-turn="-90"] {
+  --play-transform: translateY(var(--play-width)) rotate(-90deg);
+}
+.app[data-play-size~="h650"] {
+  --side-pad: 16px;
+  --top-pad: 10px;
+  --bottom-pad: 12px;
+  --s: 13px;
+  --m: 15px;
+  --l: 19px;
+  --xl: 26px;
+}
+@media (display-mode: standalone) {
+  .app[data-play-size] {
+    --top-pad: 24px;
+  }
 }
 .world {
   display: block;
@@ -332,7 +350,7 @@ h2,
 .outlaws-word {
   position: relative;
   display: block;
-  font-size: clamp(54px, 9.4vw, 148px);
+  font-size: clamp(54px, calc(9.4 * var(--play-w)), 148px);
   letter-spacing: -0.075em;
   -webkit-text-stroke: 2px var(--bg);
   paint-order: stroke fill;
@@ -342,7 +360,7 @@ h2,
 }
 .outlaws-word {
   color: var(--yellow);
-  font-size: clamp(41px, 6.95vw, 110px);
+  font-size: clamp(41px, calc(6.95 * var(--play-w)), 110px);
   letter-spacing: -0.065em;
   text-shadow:
     3px 3px 0 var(--bg),

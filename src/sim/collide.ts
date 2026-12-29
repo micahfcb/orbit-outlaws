@@ -1,6 +1,6 @@
 /** Contact between cars: who is hurt, who is shoved, and one event per contact. */
 import { clamp, facing } from "./maths.ts";
-import { apart, diveOf } from "./motion.ts";
+import { apart, diveOf, shove } from "./motion.ts";
 import {
   CARS,
   DAMAGE,
@@ -57,10 +57,7 @@ function ram(
     emit(game, victim, "block", about);
     return true;
   }
-  const damage =
-    DAMAGE[panel] *
-    (wreckedSource ? WRECK_DAMAGE : 1) *
-    (1 + DIVE_BONUS * dive);
+  const damage = DAMAGE[panel] * (wreckedSource ? WRECK_DAMAGE : 1);
   victim.hp = Math.max(0, victim.hp - damage);
   victim.hit = 0.3;
   const { mind } = state.cars[victim.id];
@@ -155,8 +152,8 @@ export function resolveContacts(game: Game) {
         if (bFront && b.boosting) shareA *= turboRam(game, a);
         if (aFront && a.boosting) shareB *= turboRam(game, b);
       }
-      push(a, cars[i], -nx * force * shareA, -nz * force * shareA);
-      push(b, cars[j], nx * force * shareB, nz * force * shareB);
+      shove(a, cars[i], -nx * force * shareA, -nz * force * shareA);
+      shove(b, cars[j], nx * force * shareB, nz * force * shareB);
       creditShove(game, a, b);
       creditShove(game, b, a);
     }
@@ -165,15 +162,3 @@ export function resolveContacts(game: Game) {
 /** How much farther a ram in turbo throws this car. New drivers feel no difference. */
 const turboRam = (game: Game, victim: Car) =>
   1 + TURBO_RAM * (victim.id === 0 ? roughness(game.config) : 1);
-
-function push(
-  c: Car,
-  hidden: { kickX: number; kickZ: number },
-  x: number,
-  z: number,
-) {
-  c.vx += x;
-  c.vz += z;
-  hidden.kickX += x;
-  hidden.kickZ += z;
-}

@@ -2,6 +2,8 @@ import type { Input } from "../sim/types.ts";
 
 /** A press shorter than this is a tap: the short burst finishes by itself. */
 export const TAP_MS = 180;
+export const BUFFER_MS = 150;
+type Press = { at: number; pointer?: number };
 const LEFT = ["arrowleft", "a"],
   RIGHT = ["arrowright", "d"],
   BOOST = [" ", "shift"];
@@ -17,12 +19,25 @@ export function createControls() {
     wheel = 0,
     turboId: number | null = null,
     turboAt = 0,
-    keyAt = 0;
+    keyAt = 0,
+    turboTap: number | null = null,
+    powerPress: Press | null = null;
   const holds = (names: string[]) => names.some((k) => keys.has(k));
   const target = () =>
     holds(RIGHT) ? (holds(LEFT) ? 0 : 1) : holds(LEFT) ? -1 : wheel;
+  const heldTurbo = () => turboId !== null || holds(BOOST);
   const syncTurbo = () => {
-    input.turbo = turboId !== null || holds(BOOST);
+    input.turbo = heldTurbo();
+  };
+  const tap = (at: number) => {
+    turboTap = at;
+    input.tap = true;
+  };
+  const clearActions = () => {
+    turboId = null;
+    BOOST.forEach((key) => keys.delete(key));
+    turboTap = powerPress = null;
+    input.turbo = input.tap = input.power = false;
   };
 
   return {
@@ -35,7 +50,10 @@ export function createControls() {
       return wheelId !== null;
     },
     get boosting() {
-      return input.turbo;
+      return heldTurbo();
+    },
+    get turboPressed() {
+      return turboId !== null;
     },
     wheelDown(id: number, value: number) {
       if (wheelId !== null) return false;
@@ -63,14 +81,26 @@ export function createControls() {
       if (turboId !== id) return;
       turboId = null;
       // Also covers a press and release between two ticks.
-      if (!cancelled && now - turboAt < TAP_MS) input.tap = true;
+      if (cancelled) {
+        turboTap = null;
+        input.tap = false;
+      } else if (now - turboAt < TAP_MS) tap(turboAt);
       syncTurbo();
     },
-    tapTurbo() {
-      input.tap = true;
+    tapTurbo(now = performance.now()) {
+      tap(now);
     },
-    firePower() {
-      input.power = true;
+    firePower(press?: Press, available = true) {
+      powerPress = press ?? null;
+      input.power = available;
+    },
+    cancelPower(pointer: number) {
+      if (powerPress?.pointer !== pointer) return;
+      powerPress = null;
+      input.power = false;
+    },
+    releasePower(pointer: number) {
+      if (powerPress?.pointer === pointer) powerPress.pointer = undefined;
     },
     keyDown(key: string, now: number) {
       // A held key repeats. Only its first press counts.
@@ -80,7 +110,7 @@ export function createControls() {
     },
     keyUp(key: string, now: number) {
       if (keys.delete(key) && BOOST.includes(key) && now - keyAt < TAP_MS)
-        input.tap = true;
+        tap(keyAt);
       syncTurbo();
     },
     /** Once per display frame. Steers in quickly, straightens a little softer. */
@@ -90,17 +120,36 @@ export function createControls() {
       input.steer += (to - input.steer) * (1 - Math.exp(-rate * dt));
       if (Math.abs(input.steer - to) < 0.004) input.steer = to;
     },
+    /** A tap released on an empty control waits for the first charge tick. */
+    prepareTick(
+      now: number,
+      turbo: boolean,
+      power: boolean,
+      charging: boolean,
+    ) {
+      input.turbo = (turbo || charging) && heldTurbo();
+      if (turboTap !== null) {
+        input.tap = turbo || (charging && now - turboTap <= BUFFER_MS + 1e-7);
+        if (input.tap || now - turboTap > BUFFER_MS + 1e-7) turboTap = null;
+      }
+      if (powerPress && !input.power) {
+        if (now - powerPress.at > BUFFER_MS + 1e-7) powerPress = null;
+        else input.power = power || charging;
+      }
+    },
     /** After a tick has read the one-tick flags. */
     spent() {
+      if (input.power) powerPress = null;
       input.tap = false;
       input.power = false;
     },
+    clearActions,
     clear() {
       keys.clear();
-      wheelId = turboId = null;
+      wheelId = null;
       wheel = 0;
       input.steer = 0;
-      input.turbo = input.tap = input.power = false;
+      clearActions();
     },
   };
 }

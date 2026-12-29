@@ -1,19 +1,14 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AudioRig } from "./audio.ts";
 import { createMatch } from "./match/match.ts";
 import * as sim from "./game.ts";
+import { watchPlaySurface } from "./playSurface.ts";
 import { browserPrefs, type Prefs } from "./prefs.ts";
 import { createScene } from "./scene.ts";
 import { BattleHud } from "./ui/BattleHud.tsx";
 import { Dialogs, type DialogName } from "./ui/Dialogs.tsx";
 import { Garage } from "./ui/Garage.tsx";
-import {
-  Outro,
-  Paused,
-  Result,
-  RotateScreen,
-  Trouble,
-} from "./ui/Overlays.tsx";
+import { Outro, Paused, Result, Trouble } from "./ui/Overlays.tsx";
 import { ServicesContext, useHud, type Services } from "./ui/context.ts";
 import { renders } from "./ui/probe.ts";
 import { Voice } from "./voice.ts";
@@ -68,6 +63,8 @@ function Shell({ services }: { services: Services }) {
     [dialog, setDialog] = useState<DialogName | null>(null);
   const screen = useHud("screen"),
     broken = useHud("error");
+
+  useLayoutEffect(() => watchPlaySurface(canvas.current!.parentElement!), []);
 
   // The 3D scene and the one frame loop.
   useEffect(() => {
@@ -125,7 +122,7 @@ function Shell({ services }: { services: Services }) {
     };
   }, [match, prefs, audio, voice]);
 
-  // Keyboard, focus, rotation and sound unlock.
+  // Keyboard, focus and sound unlock.
   useEffect(() => {
     const unlock = () => {
       audio.unlock();
@@ -151,25 +148,17 @@ function Shell({ services }: { services: Services }) {
       audio.setHidden(document.hidden);
       if (document.hidden) match.pause();
     };
-    const portrait = matchMedia(
-      "(orientation: portrait) and (max-width: 900px)",
-    );
-    const turned = () => {
-      if (portrait.matches) match.pause();
-    };
     document.addEventListener("pointerdown", unlock, { passive: true });
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
     window.addEventListener("blur", match.pause);
     document.addEventListener("visibilitychange", visibility);
-    portrait.addEventListener("change", turned);
     return () => {
       document.removeEventListener("pointerdown", unlock);
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
       window.removeEventListener("blur", match.pause);
       document.removeEventListener("visibilitychange", visibility);
-      portrait.removeEventListener("change", turned);
       audio.dispose();
     };
   }, [match, audio, voice]);
@@ -244,7 +233,6 @@ function Shell({ services }: { services: Services }) {
       )}
       {message && <Trouble message={message} />}
       <Dialogs open={dialog} onClose={() => setDialog(null)} />
-      <RotateScreen />
     </>
   );
 }

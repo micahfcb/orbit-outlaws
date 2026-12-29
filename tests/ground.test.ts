@@ -13,6 +13,8 @@ import {
   type Game,
   type Input,
 } from "../src/game.ts";
+import { activate } from "../src/sim/powers.ts";
+import { stateOf } from "../src/sim/state.ts";
 import { build, floorAfter } from "../src/sim/stages/build.ts";
 import { voidStage } from "../src/sim/stages/void.ts";
 
@@ -77,6 +79,52 @@ test("a ledge is a wall from below and a jump from above", () => {
   assert.ok(flew && landed === 1 && !d.air && d.y < 0.1 && d.x < -14);
 });
 
+test("a fast shove follows a rise without putting the car under it", () => {
+  const x = 11.86,
+    z = -30.02,
+    vx = 28,
+    vz = 38;
+  const game = stand("comet", { x, z, vx, vz, a: Math.atan2(vx, -vz) }, away);
+  const car = game.cars[0]!;
+  Object.assign(stateOf(game).cars[0], { kickX: vx, kickZ: vz });
+  const stage = getStage("comet");
+  for (let i = 0; i < 30; i++) {
+    step(game, idle);
+    assert.ok(heightAt(stage, car.x, car.z) - car.y < 0.3);
+  }
+  assert.ok(car.x > x + 5, "the car should keep moving up the slope");
+});
+
+test("a fast shove from below cannot pass through a ledge", () => {
+  const game = stand("crumble", rolling(-12.4, 6, EAST, 50), away);
+  const car = game.cars[0]!;
+  stateOf(game).cars[0]!.kickX = 38;
+  step(game, idle);
+  assert.ok(car.x < -12);
+  assert.ok(car.y < 0.3);
+  assert.ok(car.vx <= 0, "the ledge should bounce the car");
+});
+
+test("stacked shockwaves cap the shove without changing the drive velocity", () => {
+  const game = stand("crumble", { x: -32, z: -39 }, { x: -29, z: -39, vx: 10 });
+  const target = game.cars[1]!;
+  const shove = stateOf(game).cars[1]!;
+  for (const i of [0, 2, 3]) {
+    const source = game.cars[i]!;
+    Object.assign(source, {
+      x: -32,
+      z: -39,
+      fallen: false,
+      power: "shockwave",
+    });
+    activate(game, source);
+    if (!i) assert.equal(shove.kickX, 26 * (1 - 3 / 30));
+  }
+  assert.equal(shove.kickX, 60);
+  assert.equal(shove.kickZ, 0);
+  assert.equal(target.vx - shove.kickX, 10);
+});
+
 test("cars only touch at a similar height", () => {
   // One on the deck, one right below it.
   for (const y of [0, 3]) {
@@ -91,7 +139,7 @@ test("cars only touch at a similar height", () => {
   }
 });
 
-test("a ram out of a drop hits a little harder, with a cap", () => {
+test("a ram out of a drop adds shove, with the same panel damage", () => {
   const ram = (from: number, z: number) => {
     const g = stand("crumble", rolling(from, z, -EAST), {
       x: from - 12,
@@ -102,16 +150,17 @@ test("a ram out of a drop hits a little harder, with a cap", () => {
     for (let i = 0; i < 120; i++) {
       step(g, idle);
       const hit = g.events.find((e) => e.kind === "hit" && e.id === 1);
-      if (hit) return hit;
+      if (hit) return { hit, speed: Math.hypot(g.cars[1]!.vx, g.cars[1]!.vz) };
     }
     return assert.fail("no hit");
   };
   const flat = ram(-15, 20),
     drop = ram(-7, 6);
-  assert.equal(flat.dive, undefined);
-  assert.equal(flat.damage, 25);
-  assert.ok(drop.dive! > 0.5 && drop.dive! <= 1);
-  assert.ok(drop.damage! > 27 && drop.damage! <= 30);
+  assert.equal(flat.hit.dive, undefined);
+  assert.equal(flat.hit.damage, 25);
+  assert.ok(drop.hit.dive! > 0.5 && drop.hit.dive! <= 1);
+  assert.equal(drop.hit.damage, flat.hit.damage);
+  assert.ok(drop.speed > flat.speed);
 });
 
 test("solids stop cars and give cover from freeze and shockwave", () => {

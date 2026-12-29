@@ -6,7 +6,7 @@
   background: radial-gradient(ellipse at center, #070921b8, #070921ee);
 }
 .overlay-screen h1 {
-  font-size: clamp(44px, 10vh, 84px);
+  font-size: clamp(44px, calc(10 * var(--play-h)), 84px);
   text-transform: uppercase;
   -webkit-text-stroke: 10px var(--bg);
   paint-order: stroke fill;
@@ -23,7 +23,7 @@
   left: 0;
   right: 0;
   top: 7%;
-  font-size: clamp(56px, 13.5vw, 170px);
+  font-size: clamp(56px, calc(13.5 * var(--play-w)), 170px);
   text-align: center;
   text-transform: uppercase;
   transform: rotate(-3deg);
@@ -32,7 +32,7 @@
 .outro-loss h1,
 .outro-draw h1 {
   color: var(--text);
-  font-size: clamp(46px, 10vw, 124px);
+  font-size: clamp(46px, calc(10 * var(--play-w)), 124px);
   text-shadow: 8px 9px 0 #2f6fd0;
 }
 @keyframes outro-word {
@@ -54,9 +54,9 @@
   position: relative;
   z-index: 1;
   display: grid;
-  gap: clamp(12px, 3vh, 26px);
-  width: min(670px, 56vw);
-  padding-left: 1vw;
+  gap: clamp(12px, calc(3 * var(--play-h)), 26px);
+  width: min(670px, calc(56 * var(--play-w)));
+  padding-left: var(--play-w);
 }
 .result-panel h1 {
   color: var(--text);
@@ -88,7 +88,7 @@
 }
 .goal-star {
   position: relative;
-  width: clamp(62px, 13vh, 110px);
+  width: clamp(62px, calc(13 * var(--play-h)), 110px);
   aspect-ratio: 1;
 }
 .goal-star .star {
@@ -101,7 +101,7 @@
   opacity: 0;
 }
 .goal .goal-picture {
-  width: clamp(76px, 14vh, 116px);
+  width: clamp(76px, calc(14 * var(--play-h)), 116px);
   opacity: 0.8;
 }
 .goal small {
@@ -131,6 +131,10 @@
 }
 .goal.next .goal-picture {
   animation: beckon-goal 1.5s ease-in-out infinite;
+}
+/* Without motion a still frame marks the suggested goal. */
+.calm .goal.next {
+  border-color: var(--cyan);
 }
 @keyframes beckon-goal {
   50% {
@@ -218,7 +222,7 @@
 .result-actions .btn-primary {
   flex: 1;
   min-height: 92px;
-  font-size: clamp(30px, 6vh, 46px);
+  font-size: clamp(30px, calc(6 * var(--play-h)), 46px);
 }
 .result-actions .btn-primary .icon {
   width: 1em;
@@ -233,7 +237,7 @@
   position: relative;
   flex: none;
   overflow: hidden;
-  width: clamp(120px, 21vh, 176px);
+  width: clamp(120px, calc(21 * var(--play-h)), 176px);
   aspect-ratio: 1.6;
   margin: 8px 0 0 -12px;
   border: 4px solid var(--bg);
@@ -268,7 +272,7 @@
 .pause-panel {
   display: grid;
   justify-items: center;
-  gap: clamp(14px, 3.4vh, 30px);
+  gap: clamp(14px, calc(3.4 * var(--play-h)), 30px);
 }
 .pause-panel .btn-primary {
   min-width: 340px;
@@ -335,122 +339,57 @@
     transform: translate(0, 0) rotate(0);
   }
   to {
-    transform: translate(var(--drift), 112vh) rotate(var(--spin));
+    transform: translate(var(--drift), calc(112 * var(--play-h)))
+      rotate(var(--spin));
   }
 }
 
-.rotate-screen {
-  display: none;
+:where([data-play-size~="h430"]) .overlay-screen h1 {
+  -webkit-text-stroke-width: 7px;
 }
-@media (max-height: 430px) and (orientation: landscape) {
-  .overlay-screen h1 {
-    -webkit-text-stroke-width: 7px;
-  }
-  .result-panel {
-    gap: 8px;
-    width: min(520px, 61vw);
-  }
-  .goal {
-    gap: 3px;
-    padding: 6px 4px;
-    border-radius: 14px;
-  }
-  .goal .goal-picture {
-    width: 62px;
-  }
-  .goal small {
-    font-size: 11px;
-  }
-  .chips {
-    min-height: 36px;
-  }
-  .result-actions .btn-primary,
-  .result-actions .secondary {
-    min-height: 68px;
-  }
-  .result-actions {
-    gap: 10px;
-  }
-  .result-actions .btn-primary {
-    gap: 10px;
-    padding-inline: 14px;
-  }
-  .next-art {
-    width: 92px;
-    margin: 4px 0 0;
-    border-width: 3px;
-  }
-  .result-actions .secondary {
-    width: 84px;
-  }
-  .result-actions .next-stage.secondary {
-    width: 118px;
-  }
-  .secondary .next-art {
-    width: 70px;
-  }
-  .pause-panel .btn-primary {
-    min-height: 88px;
-  }
+:where([data-play-size~="h430"]) .result-panel {
+  gap: 8px;
+  width: min(520px, calc(61 * var(--play-w)));
 }
-@media (orientation: portrait) and (max-width: 900px) {
-  .garage,
-  .battle,
-  .outro,
-  .overlay-screen,
-  dialog {
-    visibility: hidden;
-  }
-  .rotate-screen {
-    position: absolute;
-    inset: 0;
-    z-index: 20;
-    display: grid;
-    place-content: center;
-    justify-items: center;
-    gap: 34px;
-    padding: 24px;
-    background: radial-gradient(ellipse at 50% 40%, #2a2f7a, var(--bg) 72%);
-    text-align: center;
-  }
-  .rotate-screen svg {
-    width: min(78vw, 380px);
-    overflow: visible;
-  }
-  .rotate-device {
-    transform-origin: 120px 110px;
-    animation: tip 3s ease-in-out infinite;
-  }
-  .rotate-device rect {
-    fill: #18204c;
-    stroke: var(--text);
-    stroke-width: 7;
-  }
-  .rotate-arrow {
-    fill: none;
-    stroke: var(--yellow);
-    stroke-width: 9;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
-  .rotate-screen h2 {
-    font-size: clamp(28px, 8vw, 52px);
-    color: var(--yellow);
-    -webkit-text-stroke: 8px var(--bg);
-    paint-order: stroke fill;
-    text-shadow: 4px 5px 0 var(--coral);
-  }
-  @keyframes tip {
-    0%,
-    22% {
-      transform: rotate(-90deg);
-    }
-    52%,
-    88% {
-      transform: none;
-    }
-    100% {
-      transform: rotate(-90deg);
-    }
-  }
+:where([data-play-size~="h430"]) .goal {
+  gap: 3px;
+  padding: 6px 4px;
+  border-radius: 14px;
+}
+:where([data-play-size~="h430"]) .goal .goal-picture {
+  width: 62px;
+}
+:where([data-play-size~="h430"]) .goal small {
+  font-size: 11px;
+}
+:where([data-play-size~="h430"]) .chips {
+  min-height: 36px;
+}
+:where([data-play-size~="h430"]) .result-actions .btn-primary,
+:where([data-play-size~="h430"]) .result-actions .secondary {
+  min-height: 68px;
+}
+:where([data-play-size~="h430"]) .result-actions {
+  gap: 10px;
+}
+:where([data-play-size~="h430"]) .result-actions .btn-primary {
+  gap: 10px;
+  padding-inline: 14px;
+}
+:where([data-play-size~="h430"]) .next-art {
+  width: 92px;
+  margin: 4px 0 0;
+  border-width: 3px;
+}
+:where([data-play-size~="h430"]) .result-actions .secondary {
+  width: 84px;
+}
+:where([data-play-size~="h430"]) .result-actions .next-stage.secondary {
+  width: 118px;
+}
+:where([data-play-size~="h430"]) .secondary .next-art {
+  width: 70px;
+}
+:where([data-play-size~="h430"]) .pause-panel .btn-primary {
+  min-height: 88px;
 }

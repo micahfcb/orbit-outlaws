@@ -270,12 +270,30 @@ const Spark = ({ x = 0, y = 0, size = 1 }) => (
     transform={`translate(${x} ${y}) scale(${size})`}
   />
 );
+
+function PadStrip() {
+  return (
+    <g>
+      <rect x="2" y="23" width="57" height="38" rx="3" fill="#10131f" />
+      <path d="M3 24h56M3 60h56" stroke="#46faff" strokeWidth="2" />
+      <path
+        d="m5 29 8 13-8 13m12-26 8 13-8 13m12-26 8 13-8 13m12-26 8 13-8 13"
+        fill="none"
+        stroke="#8afcff"
+        strokeWidth="3"
+        strokeLinejoin="round"
+      />
+    </g>
+  );
+}
+
 /** One picture per trick. Blue does it, red gets it. */
 const trickArt: Record<Trick, ReactNode> = {
   // Down from a height, onto a rival.
   dive: (
     <>
-      <path className="trick-ground" d="M2 34h30q10 0 14 14l8 30H2z" />
+      <path className="trick-ground" d="M2 34h41v44H2z" />
+      <path d="M30 34h13" stroke="#fff" strokeWidth="3" />
       <path className="trick-way" d="M20 22Q46-8 68 20" />
       <SideCar x={66} y={26} turn={28} />
       <SideCar x={90} y={64} rival />
@@ -285,11 +303,8 @@ const trickArt: Record<Trick, ReactNode> = {
   // Over the arrows on the floor, into a rival.
   pad: (
     <>
-      <path
-        className="trick-pad"
-        d="M4 20h13l15 22-15 22H4l15-22zm22 0h13l15 22-15 22H26l15-22z"
-      />
-      <CarTop className="team-us" x={58} y={42} turn={90} size={0.85} />
+      <PadStrip />
+      <CarTop className="team-us" x={64} y={42} turn={90} size={0.79} />
       <CarTop className="team-them" x={101} y={42} size={0.72} />
       <Spark x={82} y={42} size={0.75} />
     </>
@@ -297,7 +312,23 @@ const trickArt: Record<Trick, ReactNode> = {
   // Off the springy post, into a rival.
   bounce: (
     <>
-      <circle className="trick-post" cx="24" cy="24" r="15" />
+      <circle
+        cx="24"
+        cy="24"
+        r="16"
+        fill="#f94b99"
+        stroke="#181022"
+        strokeWidth="3"
+      />
+      <circle
+        cx="24"
+        cy="24"
+        r="11"
+        fill="#622eb0"
+        stroke="#ffe04a"
+        strokeWidth="2"
+      />
+      <circle cx="24" cy="24" r="5" fill="#fff3ad" />
       <path
         className="trick-ring"
         d="M2 24a22 22 0 0 0 22 22M24 2A22 22 0 0 1 46 24"
@@ -311,8 +342,8 @@ const trickArt: Record<Trick, ReactNode> = {
   // The rival ends up on a block.
   crash: (
     <>
-      <path className="trick-block" d="m82 12 16-9 20 9v58l-20 10-16-10z" />
-      <path className="trick-edge" d="m82 12 17 9 19-9M99 21v58" />
+      <path className="trick-block" d="m80 28 15-13 22 10v41l-16 11-21-10z" />
+      <path className="trick-edge" d="m80 28 21 10 16-13m-16 13v38" />
       <CarTop className="team-us" x={22} y={46} turn={90} size={0.75} />
       <path className="trick-way" d="M44 26h14M42 66h16" />
       <CarTop className="team-them" x={66} y={44} turn={64} size={0.8} />

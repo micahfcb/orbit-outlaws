@@ -927,10 +927,7 @@ test("challenge changes drivers, never speed or damage", () => {
         }
       for (const e of g.events)
         if (e.kind === "hit")
-          assert.equal(
-            e.damage,
-            (e.panel === "rear" ? 40 : 25) * (1 + 0.2 * (e.dive ?? 0)),
-          );
+          assert.equal(e.damage, e.panel === "rear" ? 40 : 25);
     }
     assert.ok(top > 11.6 && top <= 12.3, `top speed ${top}`);
   }

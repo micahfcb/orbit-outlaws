@@ -22,6 +22,7 @@ function watch(trick: Trick, arena: Arena, walls = false) {
   return {
     game,
     stage,
+    remaining: () => seen.remaining(game.time),
     at(seconds: number, events: GameEvent[] = [], fallen = 0, warning = 0) {
       game.time += seconds - STEP;
       game.events = [];
@@ -85,20 +86,26 @@ test("from above: a ram just after a leap off a ledge counts too", () => {
   assert.ok(!leap(3, 1.8), "too late");
   assert.ok(!leap(0.4, 1), "a bump in the floor is no ledge");
 });
-test("pad and bounce: the ram must follow within four seconds", () => {
+test("pad and bounce: only the driver's trigger starts a three-second sign", () => {
   for (const [trick, kind] of [
     ["pad", "pad"],
     ["bounce", "bounce"],
   ] as const) {
-    const { at } = watch(trick, "comet");
+    const { at, remaining } = watch(trick, "comet");
     const help = (id: number): GameEvent => ({ kind, id, x: 0, z: 0 });
     assert.ok(!at(1, [ram()]));
     assert.ok(!at(1, [help(3)]));
+    assert.equal(remaining(), 0);
     assert.ok(!at(1, [ram()]), "a rival's pad does not count");
     assert.ok(!at(1, [help(0)]));
-    assert.ok(!at(4.5, [ram()]));
+    assert.equal(remaining(), 1);
+    at(1.5);
+    assert.equal(remaining(), 0.5);
+    assert.ok(!at(1.6, [ram()]));
+    assert.equal(remaining(), 0);
     assert.ok(!at(1, [help(0)]));
-    assert.ok(at(3, [ram()]));
+    assert.ok(at(2.9, [ram()]));
+    assert.equal(remaining(), 0);
   }
 });
 test("block smash: the rammed rival must reach a block, not the barrier", () => {

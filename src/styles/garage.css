@@ -75,7 +75,7 @@
   position: relative;
   margin-top: 10px;
   padding-left: 8px;
-  font-size: clamp(16px, 2vw, 27px);
+  font-size: clamp(16px, calc(2 * var(--play-w)), 27px);
   font-weight: 400;
 }
 .car-chooser {
@@ -121,7 +121,7 @@
   transform: translateX(-50%);
 }
 .car-name strong {
-  font: 900 italic clamp(30px, 4vw, 52px) / 1 var(--display);
+  font: 900 italic clamp(30px, calc(4 * var(--play-w)), 52px) / 1 var(--display);
   letter-spacing: -0.04em;
   text-transform: uppercase;
   -webkit-text-stroke: 7px var(--bg);
@@ -204,6 +204,11 @@
   background: #070921cc;
   text-align: left;
 }
+/* Room for the longest stage name beside four stars. */
+.option-foot {
+  gap: 4px;
+  padding-inline: 5px;
+}
 .option-foot strong,
 .level-foot strong {
   overflow: hidden;
@@ -276,7 +281,7 @@
   gap: 20px;
   padding: 0 24px 12px;
   border-radius: 22px;
-  font-size: clamp(38px, 5vw, 68px);
+  font-size: clamp(38px, calc(5 * var(--play-w)), 68px);
 }
 .play-button .icon {
   width: 0.9em;
@@ -351,146 +356,136 @@
   opacity: 0.85;
 }
 
-@media (max-width: 1100px) {
-  .league {
-    font-size: var(--s);
-  }
-  .car-arrow {
-    width: 70px;
-    height: 80px;
-  }
+:where([data-play-size~="w1100"]) .league {
+  font-size: var(--s);
 }
-@media (max-height: 650px) and (orientation: landscape) {
-  .option,
-  .play-button {
-    height: 98px;
-    min-height: 98px;
-  }
-  .car-name {
-    bottom: calc(var(--safe-b) + 112px);
-  }
-  .wordmark {
-    margin-bottom: 8px;
-  }
-  .logo-streak {
-    height: 6px;
-    margin-top: 9px;
-  }
-  .orbit-word {
-    font-size: clamp(50px, 8.6vw, 104px);
-  }
-  .outlaws-word {
-    font-size: clamp(38px, 6.4vw, 78px);
-  }
-  .level-stars .star {
-    width: 20px;
-    height: 20px;
-  }
+:where([data-play-size~="w1100"]) .car-arrow {
+  width: 70px;
+  height: 80px;
 }
-@media (max-height: 430px) and (orientation: landscape) {
-  .masthead {
-    gap: 10px;
-  }
-  .tally {
-    height: 48px;
-    padding: 0 14px;
-    gap: 12px;
-  }
-  .tally strong {
-    font-size: 22px;
-  }
-  .tally .star,
-  .tally .icon {
-    width: 27px;
-    height: 27px;
-  }
-  .hero-copy {
-    width: 40%;
-  }
-  .tagline {
-    display: none;
-  }
-  .race-options {
-    gap: 8px;
-  }
-  .launch-console {
-    gap: 12px;
-    grid-template-columns: minmax(0, 1fr) 25%;
-  }
-  .option,
-  .play-button {
-    height: 82px;
-    min-height: 82px;
-  }
-  .option-arena .stage-picture {
-    inset: 1px 6px 22px;
-    width: calc(100% - 12px);
-    height: calc(100% - 23px);
-  }
-  .option-pair {
-    gap: 5px;
-    padding: 5px;
-  }
-  .play-button {
-    padding: 0 14px 8px;
-    gap: 10px;
-    font-size: 34px;
-  }
-  .car-arrow {
-    top: 36%;
-    width: 64px;
-    height: 72px;
-  }
-  /* One line on the rim of the pad, clear of the car. */
-  .car-name {
-    bottom: calc(var(--safe-b) + 87px);
-    display: flex;
-    align-items: center;
-    gap: 12px;
-  }
-  .car-name span {
-    gap: 6px;
-  }
-  .car-name strong {
-    font-size: 22px;
-    -webkit-text-stroke-width: 5px;
-    white-space: nowrap;
-  }
-  .car-name i {
-    width: 9px;
-    height: 9px;
-  }
-  .option-foot strong {
-    font-size: 12px;
-  }
-  .option-foot .star {
-    width: 15px;
-    height: 15px;
-  }
+:where([data-play-size~="h650"]) .option,
+:where([data-play-size~="h650"]) .play-button {
+  height: 98px;
+  min-height: 98px;
+}
+:where([data-play-size~="h650"]) .car-name {
+  bottom: calc(var(--safe-b) + 112px);
+}
+:where([data-play-size~="h650"]) .wordmark {
+  margin-bottom: 8px;
+}
+:where([data-play-size~="h650"]) .logo-streak {
+  height: 6px;
+  margin-top: 9px;
+}
+:where([data-play-size~="h650"]) .orbit-word {
+  font-size: clamp(50px, calc(8.6 * var(--play-w)), 104px);
+}
+:where([data-play-size~="h650"]) .outlaws-word {
+  font-size: clamp(38px, calc(6.4 * var(--play-w)), 78px);
+}
+:where([data-play-size~="h650"]) .level-stars .star {
+  width: 20px;
+  height: 20px;
+}
+:where([data-play-size~="h430"]) .masthead {
+  gap: 10px;
+}
+:where([data-play-size~="h430"]) .tally {
+  height: 48px;
+  padding: 0 14px;
+  gap: 12px;
+}
+:where([data-play-size~="h430"]) .tally strong {
+  font-size: 22px;
+}
+:where([data-play-size~="h430"]) .tally .star,
+:where([data-play-size~="h430"]) .tally .icon {
+  width: 27px;
+  height: 27px;
+}
+:where([data-play-size~="h430"]) .hero-copy {
+  width: 40%;
+}
+:where([data-play-size~="h430"]) .tagline {
+  display: none;
+}
+:where([data-play-size~="h430"]) .race-options {
+  gap: 8px;
+}
+:where([data-play-size~="h430"]) .launch-console {
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr) 25%;
+}
+:where([data-play-size~="h430"]) .option,
+:where([data-play-size~="h430"]) .play-button {
+  height: 82px;
+  min-height: 82px;
+}
+:where([data-play-size~="h430"]) .option-arena .stage-picture {
+  inset: 1px 6px 22px;
+  width: calc(100% - 12px);
+  height: calc(100% - 23px);
+}
+:where([data-play-size~="h430"]) .option-pair {
+  gap: 5px;
+  padding: 5px;
+}
+:where([data-play-size~="h430"]) .play-button {
+  padding: 0 14px 8px;
+  gap: 10px;
+  font-size: 34px;
+}
+:where([data-play-size~="h430"]) .car-arrow {
+  top: 36%;
+  width: 64px;
+  height: 72px;
+}
+/* One line on the rim of the pad, clear of the car. */
+:where([data-play-size~="h430"]) .car-name {
+  bottom: calc(var(--safe-b) + 87px);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+:where([data-play-size~="h430"]) .car-name span {
+  gap: 6px;
+}
+:where([data-play-size~="h430"]) .car-name strong {
+  font-size: 22px;
+  -webkit-text-stroke-width: 5px;
+  white-space: nowrap;
+}
+:where([data-play-size~="h430"]) .car-name i {
+  width: 9px;
+  height: 9px;
+}
+:where([data-play-size~="h430"]) .option-foot strong {
+  font-size: 12px;
+}
+:where([data-play-size~="h430"]) .option-foot .star {
+  width: 15px;
+  height: 15px;
 }
 /* Small phones: room for the longest stage name beside four stars, and for the dots beside the car. */
-@media (max-width: 800px) and (max-height: 430px) and (orientation: landscape) {
-  .option-foot {
-    gap: 3px;
-    padding: 0 6px 2px;
-  }
-  .option-foot strong {
-    font-size: 11px;
-  }
-  .option-foot .star {
-    width: 13px;
-    height: 13px;
-  }
-  .car-name {
-    gap: 18px;
-  }
+:where([data-play-size~="w800"][data-play-size~="h430"]) .option-foot {
+  gap: 3px;
+  padding: 0 6px 2px;
 }
-@media (max-width: 700px) and (max-height: 430px) and (orientation: landscape) {
-  .option-foot {
-    gap: 2px;
-    padding: 0 4px 2px;
-  }
-  .option-foot strong {
-    font-size: 10px;
-  }
+:where([data-play-size~="w800"][data-play-size~="h430"]) .option-foot strong {
+  font-size: 11px;
+}
+:where([data-play-size~="w800"][data-play-size~="h430"]) .option-foot .star {
+  width: 13px;
+  height: 13px;
+}
+:where([data-play-size~="w800"][data-play-size~="h430"]) .car-name {
+  gap: 18px;
+}
+:where([data-play-size~="w700"][data-play-size~="h430"]) .option-foot {
+  gap: 2px;
+  padding: 0 4px 2px;
+}
+:where([data-play-size~="w700"][data-play-size~="h430"]) .option-foot strong {
+  font-size: 10px;
 }

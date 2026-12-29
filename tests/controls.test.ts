@@ -75,3 +75,43 @@ test("a quick space press is a burst, even between two ticks", () => {
   c.keyUp(" ", 2410);
   assert.equal(c.input.tap, false, "a held key is not a tap");
 });
+
+test("both empty buttons queue one action for a charge within 150 ms", () => {
+  for (const [age, accepted] of [
+    [149, true],
+    [150, true],
+    [151, false],
+  ] as const) {
+    const c = createControls();
+    c.turboDown(1, 1000);
+    c.turboUp(1, 1001);
+    c.firePower({ at: 1000 }, false);
+    c.prepareTick(1100, false, false, false);
+    assert.deepEqual([c.input.tap, c.input.power], [false, false]);
+    c.spent();
+    c.prepareTick(1000 + age, false, false, true);
+    assert.deepEqual([c.input.tap, c.input.power], [accepted, accepted]);
+    c.spent();
+    c.prepareTick(1200, true, true, false);
+    assert.deepEqual([c.input.tap, c.input.power], [false, false]);
+  }
+});
+
+test("cancel clears just its queued control and other pointers cannot release Turbo", () => {
+  const c = createControls();
+  c.firePower({ at: 1000, pointer: 2 }, false);
+  c.turboDown(1, 1000);
+  assert.equal(c.turboDown(3, 1001), false);
+  c.turboUp(3, 1002, true);
+  assert.equal(c.turboPressed, true);
+  c.cancelPower(3);
+  c.prepareTick(1100, false, false, true);
+  assert.deepEqual([c.input.turbo, c.input.power], [true, true]);
+  c.cancelPower(2);
+  c.turboUp(1, 1101, true);
+  c.prepareTick(1102, false, false, true);
+  assert.deepEqual(
+    [c.input.turbo, c.input.tap, c.input.power],
+    [false, false, false],
+  );
+});

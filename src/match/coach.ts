@@ -1,6 +1,7 @@
 import type { Stage } from "../sim/stage.ts";
 import type { Game } from "../sim/types.ts";
 import { coverNear, ledgeAhead } from "./terrain.ts";
+import { canUsePower } from "./powerReady.ts";
 
 /** Picture hints, taught in this order. Each one is remembered once the child has done it. */
 export const LESSONS = [
@@ -16,6 +17,8 @@ export type Cue = Lesson | null;
 
 const SHOW_REAR = 7,
   REST_REAR = 11;
+const IDLE_STEER = 8,
+  REST_STEER = 20;
 /** The two hints about the stage show once, for this long, and then count as seen. */
 const SHOW_STAGE = 3.2,
   LOOK = 0.15,
@@ -38,6 +41,9 @@ export function createCoach(
     look = 0,
     showing: "jump" | "cover" | null = null,
     shown = 0;
+  let lastTurn = 0,
+    remindedAt = -Infinity,
+    remind = false;
   const finish = (lesson: Lesson) => {
     if (done.has(lesson)) return;
     done.add(lesson);
@@ -67,20 +73,41 @@ export function createCoach(
   return {
     done: finish,
     /** Call once per frame while the child can see the controls. */
-    update(game: Game, steer: number, driving: boolean, dt: number): Cue {
+    update(
+      game: Game,
+      steer: number,
+      driving: boolean,
+      dt: number,
+      powerReady = canUsePower(game),
+    ): Cue {
       const me = game.cars[0];
       if (me.fallen || me.hp <= 0) return null;
-      if (Math.abs(steer) > 0.35) turning += dt;
+      const realTurn = me.freeze <= 0 && Math.abs(steer) > 0.35;
+      if (realTurn) {
+        turning += dt;
+        lastTurn = game.time;
+        remind = false;
+      }
       if (turning > 0.45) finish("steer");
       if (driving && me.boosting) finish("turbo");
+      if (driving && me.freeze <= 0 && done.has("steer")) {
+        if (
+          game.time - lastTurn >= IDLE_STEER &&
+          game.time - remindedAt >= REST_STEER
+        ) {
+          if (!remind) remindedAt = game.time;
+          remind = true;
+        }
+        if (remind) return "steer";
+      }
       const stageHint = running(dt);
       if (stageHint) return stageHint;
       settle = Math.max(0, settle - dt);
       if (settle > 0) return null;
-      if (!done.has("steer")) return "steer";
+      if (!done.has("steer")) return me.freeze > 0 ? null : "steer";
       if (!driving || me.freeze > 0) return null;
       if (!done.has("turbo") && me.fuel > 0) return "turbo";
-      if (!done.has("power") && me.power) return "power";
+      if (!done.has("power") && powerReady) return "power";
       const place = nearby(game, dt);
       if (place) return place;
       if (!done.has("rear")) {

@@ -16,8 +16,11 @@ import { arenaNames } from "../catalog.ts";
 import { createCoach, type Coach, type Cue, type Lesson } from "./coach.ts";
 import { createControls } from "./controls.ts";
 import { createFocus } from "./focus.ts";
-import { createLoop, steadyDt } from "./loop.ts";
-import { CHARGE_SECONDS } from "../sim/rules.ts";
+import { createLoop, steadyDt, TICK } from "./loop.ts";
+import { CHARGE_SECONDS, LAST_RUSH } from "../sim/rules.ts";
+import { timeLeft } from "../game.ts";
+import { createPowerReady } from "./powerReady.ts";
+import { canPressAgain } from "./retry.ts";
 import {
   createTerrain,
   JUMP,
@@ -56,6 +59,7 @@ export type RoundResult = {
   ending: Ending;
   /** Stars of this round, and the ones new for this arena. */
   stars: number;
+  saved: number;
   fresh: number;
   stats: RoundStats;
   streak: number;
@@ -72,6 +76,7 @@ export type Hud = {
   /** One letter per car: o working, x wrecked, - out. */
   crew: string;
   power: Power | null;
+  powerReady: boolean;
   fuelled: boolean;
   wrecked: boolean;
   fallen: boolean;
@@ -148,7 +153,13 @@ export type MatchAudio = {
   chargeTick(step: number): void;
   notNow(): void;
   result(ending: Ending): void;
-  crumble(collapsed: boolean): void;
+  /** `underDriver`: the child's car stands on the part that falls next. */
+  crumble(collapsed: boolean, underDriver?: boolean): void;
+  /** The stage family colours the music. */
+  arena?(arena: Config["arena"]): void;
+  /** Every frame of play: warns of a rival that closes in from behind. */
+  threat?(game: Game): void;
+  nextStage?(): void;
   events(
     events: readonly GameEvent[],
     game: Game,
@@ -216,6 +227,7 @@ export function createMatch(deps: {
   /** Seconds since the browser took the graphics away, or -1. */
   let dark = -1;
   let refused: Power | null = null;
+  let fellAt: number | null = null;
   let resumeTo: Screen = "playing";
   let square = 0,
     chargeSecond = 0,
@@ -228,6 +240,8 @@ export function createMatch(deps: {
     heldAt = -9;
   let stage: Stage | null = null;
   let trick = createTrick("dive", null);
+  let powerReady = createPowerReady();
+  let trickOpen = false;
   const terrain = createTerrain();
   /** Round time of the newest landing, and whether the cheer for it is still due. */
   let landed = -9,
@@ -313,6 +327,9 @@ export function createMatch(deps: {
     stage = deps.stageOf?.(round.current.config.arena) ?? null;
     const { arena, walls } = round.current.config;
     trick = createTrick(trickOf(arena, walls), stage);
+    trickOpen = !((prefs.get().stars[arena] ?? 0) & STARS.trick);
+    powerReady = createPowerReady();
+    fellAt = null;
     hold = 0;
     heldAt = -9;
     terrain.reset(stage, round.current);
@@ -349,13 +366,15 @@ export function createMatch(deps: {
   function start(named: boolean) {
     audio.unlock();
     voice.unlock();
-    audio.click();
+    if (named && audio.nextStage) audio.nextStage();
+    else audio.click();
     leaveRound();
     newRound();
+    audio.arena?.(round.current.config.arena);
     prepare();
     announce(named);
-    audio.count(3);
     show("countdown", { ...blank("countdown"), crew: crewOf(round.current) });
+    audio.count(3);
   }
   const play = () => start(false);
   function garage() {
@@ -368,6 +387,7 @@ export function createMatch(deps: {
   function refresh() {
     if (hud.screen !== "garage") return;
     round.current = sim.createGame(config());
+    audio.arena?.(round.current.config.arena);
     loop.reset(round.current);
   }
   function pause() {
@@ -433,6 +453,7 @@ export function createMatch(deps: {
       result: {
         ending,
         stars,
+        saved: had,
         fresh: stars & ~had,
         stats,
         streak,
@@ -445,15 +466,26 @@ export function createMatch(deps: {
 
   const tick = () => {
     const game = round.current,
-      asked = controls.input.power ? game.cars[0].power : null;
+      me = game.cars[0],
+      working = me.hp > 0 && !me.fallen,
+      charging = chargeOnNextTick(game);
+    controls.prepareTick(last, me.fuel > 0, me.power !== null, charging);
+    const pressed = controls.input.power;
+    const asked = me.power;
     sim.step(game, controls.input);
     controls.spent();
+    if (me.fallen && fellAt === null) {
+      fellAt = last;
+      controls.clear();
+    } else if (working && me.hp <= 0) controls.clearActions();
     if (
-      asked &&
+      pressed &&
       !game.events.some((e) => e.kind === "power" && e.id === 0) &&
-      !game.cars[0].fallen
-    )
-      refused = asked;
+      !me.fallen
+    ) {
+      refused = asked ?? me.power;
+      powerReady.refuse(game.time);
+    }
     if (game.events.length) {
       observe(stats, game.events);
       for (const e of game.events) events.push(e);
@@ -546,15 +578,16 @@ export function createMatch(deps: {
     }
     if (warnedAt < 0) warnedAt = game.time;
     // Long enough to see which part it is. A child on that part keeps the warning.
-    if (stage && onFallingPart(stage, game.cars[0], floor.warning))
-      warnedOnIt = game.time;
+    const underDriver =
+      !!stage && onFallingPart(stage, game.cars[0], floor.warning);
+    if (underDriver) warnedOnIt = game.time;
     const tell =
       game.time - warnedAt < SHOW_WARNING || game.time - warnedOnIt < 1;
     if (tell) {
       const beep = Math.floor(game.time * 1.25);
       if (beep !== warned) {
         warned = beep;
-        audio.crumble(false);
+        audio.crumble(false, underDriver);
       }
     }
     return tell;
@@ -626,12 +659,13 @@ export function createMatch(deps: {
     const watching = focus.away,
       fast = me.fallen && watchClock > WATCH_BEFORE_FAST,
       go = goClock > 0;
-    const key = `${crew}${me.power}${fuelled}${wrecked}${frozen}${active}${watching}${fast}${go}${crumbling}${closing}-${cue}${me.fallen}`;
+    const key = `${crew}${me.power}${powerReady.ready}${fuelled}${wrecked}${frozen}${active}${watching}${fast}${go}${crumbling}${closing}-${cue}${me.fallen}`;
     if (key === lastHud) return;
     lastHud = key;
     set({
       crew,
       power: me.power,
+      powerReady: powerReady.ready,
       fuelled,
       wrecked,
       frozen,
@@ -682,6 +716,7 @@ export function createMatch(deps: {
       const pace = watchClock > WATCH_BEFORE_FAST ? 2 : 1;
       loop.advance(game, dt * pace, tick);
       if (hud.screen !== "playing") return dt;
+      powerReady.update(game);
       focus.update(game, dt);
       buildUp(game);
       // Wait a moment: the landing may still end in a ram, and that is the bigger joy.
@@ -693,7 +728,7 @@ export function createMatch(deps: {
         game,
         watchFloor(game),
         closing(game),
-        coach.update(game, controls.input.steer, true, dt),
+        coach.update(game, controls.input.steer, true, dt, powerReady.coach),
       );
       return dt * pace;
     }
@@ -735,6 +770,7 @@ export function createMatch(deps: {
     const heard = game.cars[focus.id],
       playing = hud.screen === "playing";
     if (events.length) audio.events(events, game, loop.poses, focus.id);
+    if (playing) audio.threat?.(game);
     let working = 0;
     for (const c of game.cars) if (!c.fallen && c.hp > 0) working++;
     audio.frame({
@@ -832,11 +868,24 @@ export function createMatch(deps: {
       outroClock = 0;
       show("result");
     },
-    usePower() {
-      if (hud.screen !== "playing" || !round.current.cars[0].power)
+    usePower(at = performance.now(), pointer?: number) {
+      const me = round.current.cars[0];
+      if (hud.screen !== "playing" || me.fallen || (!me.power && me.hp <= 0))
         return false;
-      controls.firePower();
+      controls.firePower({ at, pointer }, me.power !== null);
       return true;
+    },
+    retryFromPress(at: number) {
+      if (!canPressAgain(fellAt, at)) return false;
+      play();
+      return true;
+    },
+    trickRemaining() {
+      const game = round.current,
+        me = game.cars[0];
+      return trickOpen && !me.fallen && me.hp > 0
+        ? trick.remaining(game.time)
+        : 0;
     },
     changeCamera() {
       prefs.set({
@@ -854,6 +903,7 @@ function blank(screen: Screen): Hud {
     go: false,
     crew: "oooooooo",
     power: null,
+    powerReady: false,
     fuelled: false,
     wrecked: false,
     fallen: false,
@@ -867,6 +917,18 @@ function blank(screen: Screen): Hud {
     result: null,
     error: "",
   };
+}
+
+/** Match the simulation's charge boundary so a queued tap can run on that tick. */
+function chargeOnNextTick(game: Game) {
+  const before = game.time + 1e-7;
+  const passes = (period: number) =>
+    Math.floor((before + TICK) / period) > Math.floor(before / period);
+  return (
+    passes(CHARGE_SECONDS) ||
+    ((timeLeft(game) ?? Infinity) < LAST_RUSH.seconds &&
+      passes(LAST_RUSH.every))
+  );
 }
 function crewOf(game: Game) {
   let s = "";

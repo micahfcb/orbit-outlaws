@@ -30,10 +30,13 @@
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
     <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
     <!-- Vite writes the build id here (vite.config.ts). The publish script waits for it on the live page. -->
+    <!-- prettier-ignore -->
     <meta name="build" content="dev">
   </head>
   <body>
-    <div id="root" class="app"></div>
+    <div class="viewport">
+      <div id="root" class="app"></div>
+    </div>
     <script type="module" src="./src/main.tsx"></script>
   </body>
 </html>

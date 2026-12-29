@@ -58,6 +58,63 @@ export function glide(
   b.z += b.vz * dt;
 }
 
+/** A strong turbo ram adds 39 m/s and a nearby shockwave about 23. */
+const MAX_SHOVE = 60;
+const MAX_SHOVE_SQUARED = MAX_SHOVE ** 2;
+
+/** Keep the drive velocity intact when several impulses stack on the same car. */
+export function shove(
+  car: Car,
+  h: Pick<Hidden, "kickX" | "kickZ">,
+  x: number,
+  z: number,
+) {
+  const kx = h.kickX + x,
+    kz = h.kickZ + z,
+    squared = kx * kx + kz * kz;
+  if (squared > MAX_SHOVE_SQUARED) {
+    const scale = MAX_SHOVE / Math.sqrt(squared);
+    x = kx * scale - h.kickX;
+    z = kz * scale - h.kickZ;
+  }
+  car.vx += x;
+  car.vz += z;
+  h.kickX += x;
+  h.kickZ += z;
+}
+
+/** A grounded car can rise this far in one tick. */
+const RISE = 0.15;
+/** Normal driving stays below half a metre per tick. */
+const FAST_MOVE = 0.5;
+// Leave the exact boundary to the displacement check.
+const FAST_SPEED_SQUARED = (FAST_MOVE / DT - 0.01) ** 2;
+
+/** Sweep the centres of fast cars before they can outpace the floor-height solver. */
+function sweepRise(stage: Stage, c: Car, next: Body) {
+  const dx = next.x - c.x,
+    dz = next.z - c.z,
+    lengthSquared = dx * dx + dz * dz;
+  if (lengthSquared <= FAST_MOVE * FAST_MOVE) return;
+  const top = Math.max(c.y + RISE, heightAt(stage, c.x, c.z));
+  const steps = Math.ceil(Math.sqrt(lengthSquared) / (FAST_MOVE / 2));
+  for (let i = 1; i <= steps; i++) {
+    let blocked = i / steps;
+    if (heightAt(stage, c.x + dx * blocked, c.z + dz * blocked) <= top)
+      continue;
+    let clear = (i - 1) / steps;
+    // Keep the last reachable position, even when a ledge lies between samples.
+    for (let j = 0; j < 4; j++) {
+      const mid = (clear + blocked) / 2;
+      if (heightAt(stage, c.x + dx * mid, c.z + dz * mid) > top) blocked = mid;
+      else clear = mid;
+    }
+    next.x = c.x + dx * clear;
+    next.z = c.z + dz * clear;
+    return;
+  }
+}
+
 const body: Body = { x: 0, z: 0, a: 0, vx: 0, vz: 0, kickX: 0, kickZ: 0 };
 export function drive(
   game: Game,
@@ -104,6 +161,8 @@ export function drive(
   c.vz = body.vz;
   h.kickX = body.kickX;
   h.kickZ = body.kickZ;
+  if (body.vx * body.vx + body.vz * body.vz > FAST_SPEED_SQUARED)
+    sweepRise(stage, c, body);
   c.x = body.x;
   c.z = body.z;
   if (stopped) {
@@ -132,7 +191,7 @@ export function settleHeights(game: Game, stage: Stage) {
       if (c.air && h.vy < -2.5 && game.winner === null)
         emit(game, c, "land", { speed: -h.vy });
       c.air = false;
-      c.y = Math.min(floor, before + 0.15);
+      c.y = Math.min(floor, before + RISE);
       h.vy = clamp((c.y - before) / DT, -9, 9);
     }
     h.high = Math.max(c.y, h.high - DT);

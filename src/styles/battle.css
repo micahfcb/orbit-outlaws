@@ -7,6 +7,9 @@
   --power-h: 104px;
   --square: 46px;
   --radar: 138px;
+  --countdown-top: 76px;
+  --countdown-size: 116px;
+  --countdown-picture: 138px;
   --car-x: 50%;
   --car-y: 66%;
   pointer-events: none;
@@ -363,6 +366,34 @@
 .charge-squares.nearly {
   animation: tremble 0.16s linear infinite;
 }
+.charge-trick {
+  position: absolute;
+  top: 0;
+  right: max(calc(var(--square) * 3 + 24px), calc(var(--power-w) - 14px));
+  width: calc(var(--square) + 40px);
+  padding: 4px 6px;
+  border: 2px solid #59658f;
+  border-radius: 10px;
+  background: #0b1030eb;
+}
+.charge-trick .goal-picture {
+  display: block;
+  width: 100%;
+}
+.charge-trick i {
+  display: block;
+  height: 4px;
+  margin-top: 2px;
+  border-radius: 2px;
+  overflow: hidden;
+  background: #38446d;
+}
+.charge-trick b {
+  display: block;
+  height: 100%;
+  background: #9ce2ef;
+  transform-origin: left;
+}
 @keyframes tremble {
   0%,
   100% {
@@ -432,8 +463,15 @@
   background: radial-gradient(circle at 50% 22%, #fff, var(--power) 62%);
   box-shadow:
     0 0 0 3px var(--power),
-    0 9px 0 3px var(--deep),
-    0 14px 0 3px var(--shadow);
+    0 6px 0 3px var(--deep),
+    0 10px 0 3px var(--shadow);
+}
+.power-button.waiting {
+  color: var(--power);
+  background: #161d37;
+  box-shadow:
+    0 0 0 2px var(--deep),
+    0 6px 0 2px var(--shadow);
 }
 .power-button .icon {
   width: calc(var(--power-h) * 0.58);
@@ -823,6 +861,9 @@
   width: 92px;
   animation: press 1s ease-in-out infinite;
 }
+.power-button .cue-press {
+  top: 4%;
+}
 @keyframes press {
   0%,
   100% {
@@ -837,14 +878,17 @@
   position: absolute;
   inset: 0;
   display: grid;
-  place-content: center;
+  align-content: start;
+  justify-content: center;
   justify-items: center;
-  padding-bottom: 14vh;
+  gap: 18px;
+  padding-top: calc(var(--safe-t) + var(--countdown-top));
 }
 .countdown strong,
 .go,
 .outro h1 {
-  font: 900 italic clamp(110px, 27vh, 230px) / 1 var(--display);
+  font: 900 italic clamp(110px, calc(27 * var(--play-h)), 230px) / 1
+    var(--display);
   letter-spacing: -0.06em;
   color: var(--yellow);
   -webkit-text-stroke: 16px var(--bg);
@@ -852,13 +896,14 @@
   text-shadow: 9px 11px 0 var(--coral);
 }
 .countdown strong {
-  animation: slam 0.26s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+  font-size: var(--countdown-size);
+  transform-origin: center top;
+  animation: slam 0.26s ease-out;
+}
+.countdown strong:only-child {
+  margin-top: var(--countdown-top);
 }
 .countdown-goal {
-  position: absolute;
-  top: calc(var(--safe-t) + 76px);
-  left: 50%;
-  transform: translateX(-50%);
   display: flex;
   align-items: center;
   gap: 14px;
@@ -868,7 +913,7 @@
   border-radius: 18px;
 }
 .countdown-goal .goal-picture {
-  width: 168px;
+  width: var(--countdown-picture);
 }
 .countdown-goal .star {
   width: 62px;
@@ -884,8 +929,8 @@
 }
 @keyframes slam {
   from {
-    transform: scale(2.1);
-    opacity: 0;
+    transform: scale(1.12);
+    opacity: 0.78;
   }
 }
 @keyframes go {
@@ -928,6 +973,29 @@
   width: 58px;
   height: 58px;
 }
+.again:not(.again-small) {
+  left: auto;
+  right: var(--safe-r);
+  bottom: calc(var(--safe-b) + 12px);
+  transform: none;
+}
+.again:not(.again-small) .again-button {
+  width: var(--turbo-w);
+  min-width: 0;
+  min-height: var(--turbo-h);
+  gap: 7px;
+  padding-inline: 8px;
+  font-size: 26px;
+  animation: none;
+}
+.again:not(.again-small) .again-button .icon {
+  width: 32px;
+  height: 32px;
+}
+.again .watching {
+  position: absolute;
+  right: calc(100% + 14px);
+}
 .again-small .again-button {
   min-width: 170px;
   min-height: 78px;
@@ -956,6 +1024,13 @@
 .watching .car-icon {
   width: 34px;
   height: 50px;
+}
+
+.goal-star .star.goal-star-saved {
+  inset: auto 0 0 auto;
+  width: 37%;
+  height: 37%;
+  opacity: 0.82;
 }
 
 /* The power would do nothing now, and the picture says why. */
@@ -1159,223 +1234,226 @@
   animation: glow 0.9s ease-in-out infinite;
 }
 
-@media (max-height: 650px) and (orientation: landscape) {
-  .battle {
-    --wheel: 172px;
-    --turbo-w: 160px;
-    --turbo-h: 102px;
-    --power-w: 128px;
-    --power-h: 86px;
-    --square: 36px;
-    --radar: 116px;
-  }
-  .drive-buttons {
-    gap: 19px;
-  }
-  .button-word {
-    font-size: 15px;
-  }
-  .turbo-button .button-word {
-    font-size: 20px;
-  }
-  .wedge {
-    width: 370px;
-    height: 370px;
-    margin: -185px;
-  }
-  .hint svg {
-    width: 190px;
-    height: 78px;
-  }
-  .again-button {
-    min-height: 92px;
-  }
+:where([data-play-size~="h650"]) .battle {
+  --wheel: 172px;
+  --turbo-w: 160px;
+  --turbo-h: 116px;
+  --power-w: 128px;
+  --power-h: 116px;
+  --square: 36px;
+  --radar: 116px;
+  --countdown-size: 96px;
+  --countdown-picture: 116px;
 }
-@media (max-height: 430px) and (orientation: landscape) {
-  .not-now {
-    width: 96px;
-    margin-top: -44px;
-  }
-  .battle {
-    --wheel: 138px;
-    --turbo-w: 132px;
-    --turbo-h: 82px;
-    --power-w: 108px;
-    --power-h: 72px;
-    --square: 27px;
-    --radar: 88px;
-  }
-  .health {
-    height: 46px;
-  }
-  .health .car-icon {
-    width: 34px;
-    height: 48px;
-  }
-  .health-track {
-    width: 118px;
-    height: 20px;
-  }
-  .radar {
-    top: calc(var(--safe-t) + 52px);
-  }
-  .crew {
-    padding: 4px 12px;
-  }
-  .crew-car {
-    width: 20px;
-    height: 31px;
-  }
-  .crew-car .icon {
-    inset: 6px 0;
-    width: 20px;
-    height: 20px;
-  }
-  .drive-buttons {
-    gap: 17px;
-  }
-  .charge-squares {
-    gap: 6px;
-  }
-  .charge-squares span {
-    border-width: 3px;
-    border-radius: 7px;
-  }
-  .button-word {
-    font-size: 12px;
-  }
-  .turbo-button .button-word {
-    font-size: 16px;
-  }
-  .fuel-track {
-    height: 9px;
-    bottom: 6px;
-  }
-  .wheel:before {
-    inset: -22px -30px -12px -16px;
-  }
-  .wheel-ice .icon {
-    width: 56px;
-    height: 56px;
-  }
-  .wedge {
-    width: 290px;
-    height: 290px;
-    margin: -145px;
-  }
-  .landed,
-  .knocked {
-    top: calc(var(--safe-t) + 48px);
-    width: 110px;
-    height: 80px;
-    margin-left: -55px;
-  }
-  .landed-star {
-    width: 42px;
-    height: 42px;
-  }
-  .leapt,
-  .leapt:is(.smashed, .tricked) {
-    top: calc(var(--safe-t) + 60px);
-    width: 98px;
-    margin-left: -49px;
-  }
-  :is(.smashed, .tricked) .landed-burst {
-    inset: -18px -24px;
-    width: calc(100% + 48px);
-    height: calc(100% + 36px);
-  }
-  .tricked .landed-star {
-    right: -30px;
-    top: -24px;
-    width: 52px;
-    height: 52px;
-  }
-  .hint {
-    top: calc(var(--safe-t) + 54px);
-    padding: 4px 12px;
-  }
-  .hint svg {
-    width: 146px;
-    height: 60px;
-  }
-  .cue-press {
-    width: 68px;
-  }
-  .cue-steer .thumb {
-    width: 76px;
-    left: calc(50% - 28px);
-  }
-  .countdown strong,
-  .go {
-    -webkit-text-stroke-width: 11px;
-  }
-  .countdown {
-    padding-bottom: 0;
-  }
-  .countdown-goal {
-    top: calc(var(--safe-t) + 54px);
-    padding: 4px 14px;
-  }
-  .countdown-goal .goal-picture {
-    width: 84px;
-  }
-  .countdown-goal .star {
-    width: 38px;
-    height: 38px;
-  }
-  .again-button {
-    min-width: 200px;
-    min-height: 76px;
-    font-size: 30px;
-  }
-  .again-button .icon {
-    width: 42px;
-    height: 42px;
-  }
-  .again-small .again-button {
-    min-width: 136px;
-    min-height: 64px;
-    font-size: 21px;
-  }
-  .watching {
-    height: 58px;
-  }
+:where([data-play-size~="h650"]) .drive-buttons {
+  gap: 19px;
+}
+:where([data-play-size~="h650"]) .button-word {
+  font-size: 15px;
+}
+:where([data-play-size~="h650"]) .turbo-button .button-word {
+  font-size: 20px;
+}
+:where([data-play-size~="h650"]) .wedge {
+  width: 370px;
+  height: 370px;
+  margin: -185px;
+}
+:where([data-play-size~="h650"]) .hint svg {
+  width: 190px;
+  height: 78px;
+}
+:where([data-play-size~="h650"]) .again-button {
+  min-height: 92px;
+}
+:where([data-play-size~="h430"]) .not-now {
+  width: 96px;
+  margin-top: -44px;
+}
+:where([data-play-size~="h430"]) .battle {
+  --wheel: 138px;
+  --turbo-w: 132px;
+  --turbo-h: 94px;
+  --power-w: 114px;
+  --power-h: 88px;
+  --square: 27px;
+  --radar: 88px;
+  --countdown-top: 54px;
+  --countdown-size: 68px;
+  --countdown-picture: 84px;
+}
+:where([data-play-size~="h430"]) .health {
+  height: 46px;
+}
+:where([data-play-size~="h430"]) .health .car-icon {
+  width: 34px;
+  height: 48px;
+}
+:where([data-play-size~="h430"]) .health-track {
+  width: 118px;
+  height: 20px;
+}
+:where([data-play-size~="h430"]) .radar {
+  top: calc(var(--safe-t) + 52px);
+}
+:where([data-play-size~="h430"]) .crew {
+  padding: 4px 12px;
+}
+:where([data-play-size~="h430"]) .crew-car {
+  width: 20px;
+  height: 31px;
+}
+:where([data-play-size~="h430"]) .crew-car .icon {
+  inset: 6px 0;
+  width: 20px;
+  height: 20px;
+}
+:where([data-play-size~="h430"]) .drive-buttons {
+  gap: 17px;
+}
+:where([data-play-size~="h430"]) .charge-squares {
+  gap: 6px;
+}
+:where([data-play-size~="h430"]) .charge-squares span {
+  border-width: 3px;
+  border-radius: 7px;
+}
+:where([data-play-size~="h430"]) .button-word {
+  font-size: 12px;
+}
+:where([data-play-size~="h430"]) .turbo-button .button-word {
+  font-size: 16px;
+}
+:where([data-play-size~="h430"]) .fuel-track {
+  height: 9px;
+  bottom: 6px;
+}
+:where([data-play-size~="h430"]) .wheel:before {
+  inset: -22px -30px -12px -16px;
+}
+:where([data-play-size~="h430"]) .wheel-ice .icon {
+  width: 56px;
+  height: 56px;
+}
+:where([data-play-size~="h430"]) .wedge {
+  width: 290px;
+  height: 290px;
+  margin: -145px;
+}
+:where([data-play-size~="h430"]) .landed,
+:where([data-play-size~="h430"]) .knocked {
+  top: calc(var(--safe-t) + 48px);
+  width: 110px;
+  height: 80px;
+  margin-left: -55px;
+}
+:where([data-play-size~="h430"]) .landed-star {
+  width: 42px;
+  height: 42px;
+}
+:where([data-play-size~="h430"]) .leapt,
+:where([data-play-size~="h430"]) .leapt:is(.smashed, .tricked) {
+  top: calc(var(--safe-t) + 60px);
+  width: 98px;
+  margin-left: -49px;
+}
+:where([data-play-size~="h430"]) :is(.smashed, .tricked) .landed-burst {
+  inset: -18px -24px;
+  width: calc(100% + 48px);
+  height: calc(100% + 36px);
+}
+:where([data-play-size~="h430"]) .tricked .landed-star {
+  right: -30px;
+  top: -24px;
+  width: 52px;
+  height: 52px;
+}
+:where([data-play-size~="h430"]) .hint {
+  top: calc(var(--safe-t) + 54px);
+  padding: 4px 12px;
+}
+:where([data-play-size~="h430"]) .hint svg {
+  width: 146px;
+  height: 60px;
+}
+:where([data-play-size~="h430"]) .cue-press {
+  width: 68px;
+}
+:where([data-play-size~="h430"]) .cue-steer .thumb {
+  width: 76px;
+  left: calc(50% - 28px);
+}
+:where([data-play-size~="h430"]) .countdown strong,
+:where([data-play-size~="h430"]) .go {
+  -webkit-text-stroke-width: 11px;
+}
+:where([data-play-size~="h430"]) .countdown-goal {
+  padding: 4px 14px;
+}
+:where([data-play-size~="h430"]) .countdown-goal .star {
+  width: 38px;
+  height: 38px;
+}
+:where([data-play-size~="h430"]) .again-button {
+  min-width: 200px;
+  min-height: 76px;
+  font-size: 30px;
+}
+:where([data-play-size~="h430"]) .again-button .icon {
+  width: 42px;
+  height: 42px;
+}
+:where([data-play-size~="h430"]) .again:not(.again-small) .again-button {
+  font-size: 22px;
+}
+:where([data-play-size~="h430"]) .again:not(.again-small) .again-button .icon {
+  width: 28px;
+  height: 28px;
+}
+:where([data-play-size~="h430"]) .again-small .again-button {
+  min-width: 136px;
+  min-height: 64px;
+  font-size: 21px;
+}
+:where([data-play-size~="h430"]) .watching {
+  height: 58px;
 }
 /* The smallest phones: the row of cars fits between the health bar and the buttons. */
-@media (max-width: 640px) and (max-height: 430px) and (orientation: landscape) {
-  .health-track {
-    width: 92px;
-  }
-  .crew {
-    gap: 5px;
-    padding: 4px 7px;
-  }
-  .crew-side {
-    gap: 2px;
-  }
-  .crew-car,
-  .crew-solo .crew-side:first-child .crew-car {
-    width: 15px;
-    height: 24px;
-  }
-  .crew-solo .crew-side:first-child .crew-car {
-    width: 19px;
-  }
-  .crew-car .icon {
-    inset: 4px -1px;
-    width: 17px;
-    height: 17px;
-  }
-  .crew-versus {
-    width: 16px;
-    height: 16px;
-  }
+:where([data-play-size~="w640"][data-play-size~="h430"]) .health-track {
+  width: 92px;
 }
-@media (max-height: 430px) and (orientation: landscape) {
-  .crew-clock {
-    width: 54px;
-    height: 60px;
-    margin-left: -27px;
-  }
+:where([data-play-size~="w640"][data-play-size~="h430"]) .crew {
+  gap: 5px;
+  padding: 4px 7px;
+}
+:where([data-play-size~="w640"][data-play-size~="h430"]) .crew-side {
+  gap: 2px;
+}
+:where([data-play-size~="w640"][data-play-size~="h430"]) .crew-car,
+:where([data-play-size~="w640"][data-play-size~="h430"])
+  .crew-solo
+  .crew-side:first-child
+  .crew-car {
+  width: 15px;
+  height: 24px;
+}
+:where([data-play-size~="w640"][data-play-size~="h430"])
+  .crew-solo
+  .crew-side:first-child
+  .crew-car {
+  width: 19px;
+}
+:where([data-play-size~="w640"][data-play-size~="h430"]) .crew-car .icon {
+  inset: 4px -1px;
+  width: 17px;
+  height: 17px;
+}
+:where([data-play-size~="w640"][data-play-size~="h430"]) .crew-versus {
+  width: 16px;
+  height: 16px;
+}
+:where([data-play-size~="h430"]) .crew-clock {
+  width: 54px;
+  height: 60px;
+  margin-left: -27px;
 }

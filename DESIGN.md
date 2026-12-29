@@ -116,7 +116,7 @@ src/scene.ts exports createScene(canvas:HTMLCanvasElement) returning {render(gam
 
 Open to pilot Nova within 5 seconds. Cinematic, playful, kinetic. Landscape tablet first. Both themes use deep navy #070921, text #f6f8ff, cyan #46faff, watermelon #ff466e, yellow #ffda37. Use very heavy slanted racing display lettering for the original two-line title and bold condensed sans for labels. Strong outline and offset extrusion for title. Give the O an orbital swoosh. Designed illustrated iconography (no emoji), aggressive skew cuts, white and electric yellow masthead. One yellow primary Play with graphic arrow. No generic cards. All art must be original. The hero is a detailed big twin turbine race car with real bumper, cockpit, fins, vents and decals on a glowing sci-fi launch platform. Add a giant textured ringed planet, nebula and star depth, with dark calm left for logo. Full bleed.
 
-- Garage start screen: big Play, arena, team and rules choices, settings. No scroll. Persist choices, sound, wins and best streak locally. Show progression via victories. First run preselected. Settings carries build label. Loading message if needed, useful recovery if WebGL fails. Keep landscape playable on short phones and compose a custom rotate illustration in portrait if necessary.
+- Garage start screen: big Play, arena, team and rules choices, settings. No scroll. Persist choices, sound, wins and best streak locally. Show progression via victories. First run preselected. Settings carries build label. Loading message if needed, useful recovery if WebGL fails. Keep landscape playable on short phones. (Replaced on December 29: an upright device shows the game turned to landscape.)
 - Battle: short countdown, wheel, power above turbo, working team counts, camera, pause. Instant feedback. Fallen human watches a surviving car. Pause allows resume or garage. No jump, no paid upgrades, no online multiplayer.
 - Result: victory, defeat or draw, match stats, rematch or garage. Charged power can never be overwritten. If a screen is tight, shorten labels or adapt layout.
 - Tier 2. Shared contract above is definitive. No additional data files required. Standard config {arena:'lava',teams:true,walls:false}. Initial player {id:0,team:0,hp:100,fallen:false,fuel:0,power:null} with all timers zero. Keep time to first fall forgiving, allow learning and charge before most rounds finish. No unattended stalemates. Use original synthesized sound.
@@ -198,7 +198,7 @@ No stage is a plain circle any more. Each of the twelve has its own outline, ter
 
 - `src/sim/stage.ts` holds the types, `src/sim/stages/` one file per stage. `getStage(arena)` is the one source of truth for physics, rivals, edge guide, graphics, radar and picker. Nothing copies its numbers.
 - A stage has outlines (outer and pits), a height grid, ledges, solids, pads, lanes, eight fair starts and, on some, phases of floor that fall. One height per point: no road over another road.
-- Cars follow hills, drop from ledges with a soft landing, bounce off solids without damage, and ram a little harder out of a drop or down a hill.
+- Cars follow hills, drop from ledges with a soft landing, bounce off solids without damage, and push a little harder with a ram out of a drop or down a hill. Damage stays the same.
 - Main routes are at least 18 m wide, slopes at most 18 degrees, and the floor warns for 6 s before it falls.
 - `tests/stages.test.ts` checks every stage for these rules. The test page `dev/stage.html` shows any stage from any place.
 
@@ -232,3 +232,36 @@ No stage is a plain circle any more. Each of the twelve has its own outline, ter
 - **Turbo ram:** throws a rival about twice as far as a plain ram. Damage stays independent of speed. A rival's turbo ram on the child is gentle for beginners and grows with the challenge.
 - **Rounds with walls** end after 150 s at the latest: more working cars win, then more health left, then a draw. In the last 20 s everybody gets a charge every 5 s and all magnets are on. After 60 s, charges with walls give only magnet, shockwave or freeze, because repairs and shields made rounds drag on.
 - **Picture of a hit:** the burst stands behind the cars. The struck car hops and spins in the picture only, the simulation keeps its heading. Shield domes have the colour of the ring: thorns for a rival.
+
+## Quality pass, December 29 2026
+
+### Hits and terrain
+
+- **Damage depends only on the place of the hit:** 25 on the side, 40 on the rear, half from a wreck. A dive pushes up to 20% harder but does not hurt more.
+- **Stacked shoves are limited** to 60 m/s together (`shove()` in `src/sim/motion.ts`). One turbo ram plus one shockwave reaches about that, so a single hit never feels weaker. Driving speed is not part of the limit.
+- **Fast cars and hills:** a car above 30 m/s checks the ground along its way, so it cannot dive under rising floor.
+
+### Controls that answer
+
+- **Readiness has one source** (`src/match/powerReady.ts`). The button glows and the hand points only when the power would work now. A power that must wait keeps its colour and shows its "not now" picture when pressed. Freeze keeps each look for at least 0.6 s, so the button does not flicker.
+- **Early taps count:** a Turbo or Power tap up to 150 ms before a charge acts on the charge.
+- **The steering hand comes back** after 8 s without steering, and at most every 20 s.
+- **After a fall, "Again" stands where Turbo was.** It needs a new press at least 0.5 s after the fall, so a thumb that still holds Turbo does not restart the round.
+- **An open trick shows a small sign** beside the charge squares, with a bar that drains over the 3 s.
+- **The result** marks stars from earlier rounds with small gold stars and suggests the first goal that is still open.
+
+### Sound
+
+- All sound is still made in code. The main parts now sit where a tablet speaker can play them.
+- **Rival behind:** a soft warning plays when a rival closes in from behind. It must stay rare, about twice a minute, or it nags.
+- A pile-up shares a small number of voices, so many hits at once cannot stall the sound.
+
+### Always landscape
+
+- When the device is upright, the whole game turns to landscape instead of asking the child to turn the tablet (`src/playSurface.ts`). Sizes and touches use the turned space, never the raw screen.
+- A turn during a round lets go of held buttons once and cleanly.
+- The installed app still asks for landscape in its manifest. Where the device follows that, nothing turns during a round.
+
+### Tried and left out
+
+- **Friends that hold back when the child does nothing.** Today a child who never touches the controls still wins about a quarter of open team rounds, and one who only taps Turbo wins about three quarters. Four versions fixed most of that, but rounds got long empty stretches and a few did not end. A new try must keep the first meeting under 8 s, at most two hunters at once, and an end to every round.

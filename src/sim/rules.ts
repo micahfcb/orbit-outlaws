@@ -38,7 +38,7 @@ export const OVERHANG = 0.75;
 export const PAD = { speed: 25, push: 60 } as const;
 /** A springy bumper throws a car back at least this fast. */
 export const BUMPER_SPEED = 14;
-/** Most extra damage and shove of a ram out of a drop or down a hill. */
+/** Most extra shove of a ram out of a drop or down a hill. */
 export const DIVE_BONUS = 0.2;
 
 /** With walls nobody can fall, so a clock ends the round. In open rounds there is none. */

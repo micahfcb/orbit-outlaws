@@ -1,8 +1,29 @@
-dialog {
-  width: min(700px, calc(100% - 28px));
+/* The native top layer uses the same logical box as the game. */
+.play-dialog {
+  position: fixed;
+  inset: 0 auto auto 0;
+  width: var(--play-width);
+  height: var(--play-height);
   max-width: none;
-  max-height: calc(100dvh - 20px);
-  padding: 0;
+  max-height: none;
+  margin: 0;
+  padding: max(10px, var(--inset-top, 0px)) max(14px, var(--inset-right, 0px))
+    max(10px, var(--inset-bottom, 0px)) max(14px, var(--inset-left, 0px));
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  transform: var(--play-transform, none);
+  transform-origin: top left;
+}
+.play-dialog[open] {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+}
+.dialog-panel {
+  width: min(700px, 100%);
+  max-height: 100%;
   overflow-x: hidden;
   overflow-y: auto;
   touch-action: pan-y;
@@ -12,8 +33,6 @@ dialog {
   border: 4px solid #5a68a6;
   border-radius: 26px;
   box-shadow: 0 12px 0 #03061699;
-}
-dialog[open] {
   animation: dialog-in 0.2s ease-out;
 }
 @keyframes dialog-in {
@@ -22,7 +41,7 @@ dialog[open] {
     opacity: 0;
   }
 }
-dialog::backdrop {
+.play-dialog::backdrop {
   background: #070921d1;
 }
 .dialog-body {
@@ -45,7 +64,7 @@ dialog::backdrop {
 
 /* Arena picker */
 .dialog-levels {
-  width: min(1080px, calc(100% - 28px));
+  width: min(1080px, 100%);
 }
 .level-grid {
   display: grid;
@@ -54,7 +73,7 @@ dialog::backdrop {
 }
 .level-tile {
   position: relative;
-  height: clamp(92px, calc((100dvh - 190px) / 3), 178px);
+  height: clamp(92px, calc((var(--play-height) - 190px) / 3), 178px);
   overflow: hidden;
   border: 4px solid #3b4779;
   border-radius: 18px;
@@ -126,7 +145,7 @@ dialog::backdrop {
   height: 22px;
 }
 .level-foot strong {
-  font-size: clamp(13px, 1.3vw, 17px);
+  font-size: clamp(13px, calc(1.3 * var(--play-w)), 17px);
 }
 
 /* Settings */
@@ -222,7 +241,7 @@ dialog::backdrop {
 
 /* How to play */
 .dialog-help {
-  width: min(920px, calc(100% - 28px));
+  width: min(920px, 100%);
 }
 .help-cards {
   display: grid;
@@ -306,123 +325,124 @@ dialog::backdrop {
 .help-goals small {
   font-size: var(--s);
 }
-@media (max-width: 760px) {
-  .help-cards {
-    grid-template-columns: 1fr 1fr;
-  }
+:where([data-play-size~="w760"]) .help-cards {
+  grid-template-columns: 1fr 1fr;
 }
-@media (max-height: 720px) {
-  .level-traits {
-    top: 5px;
-    gap: 3px;
-  }
-  .level-traits .icon ~ .icon {
-    display: none;
-  }
-  .level-traits .icon {
-    width: 27px;
-    height: 27px;
-    padding: 4px;
-    border-radius: 8px;
-  }
+:where([data-play-size~="h720"]) .level-traits {
+  top: 5px;
+  gap: 3px;
 }
-@media (max-height: 430px) and (orientation: landscape) {
-  .dialog-body {
-    padding: 8px 12px 12px;
-  }
-  .dialog-body header {
-    margin-bottom: 6px;
-  }
-  .level-grid {
-    gap: 8px;
-  }
-  .dialog-levels .dialog-body header {
-    height: 48px;
-  }
-  .dialog-levels .dialog-body h2 {
-    font-size: 24px;
-  }
-  .dialog-levels .icon-btn {
-    width: 48px;
-    height: 48px;
-  }
-  .level-tile {
-    height: calc((100dvh - 122px) / 3);
-    border-width: 3px;
-    border-radius: 13px;
-  }
-  .level-traits {
-    top: 2px;
-    left: 4px;
-    gap: 1px;
-  }
-  /* Only what fits: the trick and one sign, the stars, and no name. */
-  .level-traits .icon {
-    width: 18px;
-    height: 18px;
-    padding: 1px;
-    border-radius: 6px;
-  }
-  .level-foot strong {
-    display: none;
-  }
-  .level-tile .level-foot {
-    justify-content: center;
-  }
-  .level-trick {
-    width: 41px;
-    padding: 1px 2px;
-    border-width: 2px;
-    border-radius: 7px;
-  }
-  .level-tile .stage-picture {
-    inset: 1px 6px 21px 48px;
-    width: calc(100% - 54px);
-    height: calc(100% - 22px);
-  }
-  .level-tile .level-foot {
-    height: 21px;
-  }
-  .level-here {
-    width: 28px;
-    height: 28px;
-  }
-  .level-foot,
-  .option-foot {
-    height: 26px;
-  }
-  .level-foot .star {
-    width: 18px;
-    height: 18px;
-  }
-  .setting {
-    min-height: 66px;
-  }
-  .help-cards li {
-    padding: 6px;
-  }
-  .help-goals {
-    margin-top: 8px;
-  }
-  .help-goals {
-    gap: 8px;
-  }
-  .help-goals button {
-    gap: 6px;
-    min-height: 60px;
-    padding: 4px 6px;
-  }
+:where([data-play-size~="h720"]) .level-traits .icon ~ .icon {
+  display: none;
 }
-@media (max-width: 900px) and (max-height: 430px) {
-  .help-goals .star {
-    width: 32px;
-    height: 32px;
-  }
-  .help-goals .goal-picture {
-    width: 62px;
-  }
-  .help-goals small {
-    font-size: 11px;
-    line-height: 1.1;
-  }
+:where([data-play-size~="h720"]) .level-traits .icon {
+  width: 27px;
+  height: 27px;
+  padding: 4px;
+  border-radius: 8px;
+}
+:where([data-play-size~="h430"]) .dialog-body {
+  padding: 8px 12px 12px;
+}
+:where([data-play-size~="h430"]) .dialog-body header {
+  margin-bottom: 6px;
+}
+:where([data-play-size~="h430"]) .level-grid {
+  gap: 8px;
+}
+:where([data-play-size~="h430"]) .dialog-levels .dialog-body header {
+  height: 48px;
+}
+:where([data-play-size~="h430"]) .dialog-levels .dialog-body h2 {
+  font-size: 24px;
+}
+:where([data-play-size~="h430"]) .dialog-levels .icon-btn {
+  position: relative;
+  width: 48px;
+  height: 48px;
+}
+/* The button looks small here, but a thumb gets 64 px. */
+:where([data-play-size~="h430"]) .dialog-levels .icon-btn:after {
+  content: "";
+  position: absolute;
+  inset: -11px;
+}
+:where([data-play-size~="h430"]) .level-tile {
+  height: calc((var(--play-height) - 122px) / 3);
+  border-width: 3px;
+  border-radius: 13px;
+}
+:where([data-play-size~="h430"]) .level-traits {
+  top: 2px;
+  left: 4px;
+  gap: 1px;
+}
+/* Only what fits: the trick and one sign, the stars, and no name. */
+:where([data-play-size~="h430"]) .level-traits .icon {
+  width: 18px;
+  height: 18px;
+  padding: 1px;
+  border-radius: 6px;
+}
+:where([data-play-size~="h430"]) .level-foot strong {
+  display: none;
+}
+:where([data-play-size~="h430"]) .level-tile .level-foot {
+  justify-content: center;
+}
+:where([data-play-size~="h430"]) .level-trick {
+  width: 41px;
+  padding: 1px 2px;
+  border-width: 2px;
+  border-radius: 7px;
+}
+:where([data-play-size~="h430"]) .level-tile .stage-picture {
+  inset: 1px 6px 21px 48px;
+  width: calc(100% - 54px);
+  height: calc(100% - 22px);
+}
+:where([data-play-size~="h430"]) .level-tile .level-foot {
+  height: 21px;
+}
+:where([data-play-size~="h430"]) .level-here {
+  width: 28px;
+  height: 28px;
+}
+:where([data-play-size~="h430"]) .level-foot,
+:where([data-play-size~="h430"]) .option-foot {
+  height: 26px;
+}
+:where([data-play-size~="h430"]) .level-foot .star {
+  width: 18px;
+  height: 18px;
+}
+:where([data-play-size~="h430"]) .setting {
+  min-height: 66px;
+}
+:where([data-play-size~="h430"]) .help-cards li {
+  padding: 6px;
+}
+:where([data-play-size~="h430"]) .help-goals {
+  margin-top: 8px;
+}
+:where([data-play-size~="h430"]) .help-goals {
+  gap: 8px;
+}
+:where([data-play-size~="h430"]) .help-goals button {
+  gap: 6px;
+  min-height: 64px;
+  padding: 4px 6px;
+}
+:where([data-play-size~="w900"][data-play-size~="h430"]) .help-goals .star {
+  width: 32px;
+  height: 32px;
+}
+:where([data-play-size~="w900"][data-play-size~="h430"])
+  .help-goals
+  .goal-picture {
+  width: 62px;
+}
+:where([data-play-size~="w900"][data-play-size~="h430"]) .help-goals small {
+  font-size: 11px;
+  line-height: 1.1;
 }

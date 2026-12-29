@@ -1,6 +1,7 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { GOALS, STARS, type Ending } from "../match/progress.ts";
-import { CarTop, CarIcon, GoalPicture, Icon, Star, wordsOf } from "./Icon.tsx";
+import { goalResult, nextGoal } from "../match/goalResult.ts";
+import { CarIcon, GoalPicture, Icon, Star, wordsOf } from "./Icon.tsx";
 import { levelOf } from "../catalog.ts";
 import { ArenaArt } from "./ArenaArt.tsx";
 import { useHud, usePref, useServices } from "./context.ts";
@@ -21,7 +22,7 @@ function Confetti() {
           style={
             {
               left: `${(i * 37) % 100}%`,
-              "--drift": `${((i * 53) % 24) - 12}vw`,
+              "--drift": `calc(${((i * 53) % 24) - 12} * var(--play-w))`,
               "--spin": `${360 + ((i * 97) % 540)}deg`,
               animationDelay: `${-((i * 0.41) % 3.4)}s`,
               animationDuration: `${2.6 + ((i * 7) % 5) * 0.32}s`,
@@ -71,13 +72,10 @@ export function Result() {
     return () => timers.forEach(clearTimeout);
   }, [result, audio]);
   if (!result) return null;
-  const { ending, stars, fresh, stats, streak, sharper, trick } = result,
+  const { ending, stars, saved, fresh, stats, streak, sharper, trick } = result,
     win = ending === "win",
     next = levelOf(result.next);
-  // The star to try for next beckons. The rear bump comes first: it wins rounds.
-  const hope = (["rear", "trick", "rolling", "win"] as const).find(
-    (goal) => !(stars & STARS[goal]),
-  );
+  const hope = nextGoal(stars, saved);
   return (
     <main className={`overlay-screen result-screen screen result-${ending}`}>
       {ending === "win" && <Confetti />}
@@ -85,17 +83,19 @@ export function Result() {
         <h1>{cheer[ending]}</h1>
         <div className="goal-row">
           {GOALS.map((goal, i) => {
-            const on = (stars & STARS[goal]) > 0;
+            const state = goalResult(goal, stars, saved);
+            const on = state === "earned";
             return (
               <button
                 key={goal}
                 className={`goal ${shown > i ? "shown" : ""} ${on ? "earned" : ""} ${fresh & STARS[goal] ? "fresh" : ""} ${shown === GOALS.length && goal === hope ? "next" : ""}`}
-                aria-label={`${wordsOf(goal, trick).spoken}: ${on ? "star earned" : "not yet"}`}
+                aria-label={`${wordsOf(goal, trick).spoken}: ${on ? "star earned" : state === "saved" ? "star saved" : "not yet"}`}
                 onClick={() => voice.say(wordsOf(goal, trick).spoken)}
               >
                 <span className="goal-star">
                   <Star on={false} />
                   {on && <Star on className="goal-star-won" />}
+                  {state === "saved" && <Star on className="goal-star-saved" />}
                 </span>
                 <GoalPicture goal={goal} trick={trick} />
                 <small>{wordsOf(goal, trick).short}</small>
@@ -251,29 +251,6 @@ export function Trouble({ message }: { message: string }) {
           <Icon name="again" />
         </button>
       </div>
-    </div>
-  );
-}
-
-export function RotateScreen() {
-  return (
-    <div className="rotate-screen">
-      <svg viewBox="0 0 240 220" aria-hidden="true">
-        <path
-          className="rotate-arrow"
-          d="M44 66A92 92 0 0 1 150 22m-18-14 20 14-16 18"
-        />
-        <path
-          className="rotate-arrow"
-          d="M196 154A92 92 0 0 1 90 198m18 14-20-14 16-18"
-        />
-        <g className="rotate-device">
-          <rect x="52" y="62" width="136" height="96" rx="14" />
-          <CarTop className="team-us" x={96} y={110} turn={90} size={0.9} />
-          <CarTop className="team-them" x={150} y={110} turn={90} size={0.9} />
-        </g>
-      </svg>
-      <h2>Turn me sideways!</h2>
     </div>
   );
 }

@@ -54,7 +54,8 @@ export const trickWords: Record<Trick, { short: string; spoken: string }> = {
 
 /** Watches one trick through one round. `observe` is true in the one tick where it succeeds. */
 export function createTrick(trick: Trick, stage: Stage | null) {
-  let helped = -99,
+  const timed = trick === "pad" || trick === "bounce" ? trick : null;
+  let helped = -Infinity,
     /** Height and round time when the wheels were last on the floor, and of the last leap. */
     stood = { y: 0, at: 0 },
     leapt = -99,
@@ -79,7 +80,7 @@ export function createTrick(trick: Trick, stage: Stage | null) {
     if (!me.air) stood = { y: me.y, at: game.time };
     else if (stood.y - me.y > LEDGE) leapt = stood.at;
     for (const e of game.events) {
-      if (e.id === 0 && e.kind === (trick === "pad" ? "pad" : "bounce"))
+      if (e.id === 0 && e.kind === timed && !me.fallen && me.hp > 0)
         helped = game.time;
       if (
         trick === "crash" &&
@@ -90,24 +91,23 @@ export function createTrick(trick: Trick, stage: Stage | null) {
       )
         return true;
       if (e.id === 0 || e.sourceId !== 0) continue;
-      if (e.kind !== "hit" || !e.damage || me.hp <= 0) continue;
+      if (e.kind !== "hit" || !e.damage || me.hp <= 0 || me.fallen) continue;
       rammed.set(e.id, game.time);
       if (
         trick === "dive" &&
         ((e.dive ?? 0) >= DIVE || game.time - leapt <= LEAP)
       )
         return true;
-      if (
-        (trick === "pad" || trick === "bounce") &&
-        game.time - helped <= FRESH
-      )
-        return true;
+      if (timed && game.time - helped <= FRESH) return true;
     }
     return false;
   }
   return {
     get done() {
       return done;
+    },
+    remaining(now: number) {
+      return timed && !done ? Math.max(0, 1 - (now - helped) / FRESH) : 0;
     },
     observe(game: Game, floor: { fallen: number; warning: number }) {
       if (done) return false;

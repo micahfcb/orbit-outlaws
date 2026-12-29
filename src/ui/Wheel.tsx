@@ -1,4 +1,5 @@
 import { useRef, type PointerEvent } from "react";
+import { pointOnSurface, type Turn } from "../playSurface.ts";
 import { holdPointer, useFrame, useHud, useServices } from "./context.ts";
 import { counted } from "./probe.ts";
 import { Icon } from "./Icon.tsx";
@@ -14,7 +15,7 @@ export function Wheel() {
   const disc = useRef<SVGSVGElement>(null),
     ice = useRef<HTMLElement>(null),
     shown = useRef(0),
-    box = useRef({ mid: 0, reach: 1 });
+    drag = useRef<{ box: DOMRect; turn: Turn; width: number } | null>(null);
   useFrame(() => {
     // Held: exactly under the thumb. Released: eases home with the car.
     const to = controls.steering ? controls.target : controls.input.steer;
@@ -25,8 +26,12 @@ export function Wheel() {
     if (ice.current)
       ice.current.style.transform = `scaleX(${Math.min(1, match.round.current.cars[0].freeze / 2.5)})`;
   });
-  const value = (e: PointerEvent) =>
-    (e.clientX - box.current.mid) / box.current.reach;
+  const value = (e: PointerEvent) => {
+    if (!drag.current) return 0;
+    const { box, turn, width } = drag.current;
+    const point = pointOnSurface({ x: e.clientX, y: e.clientY }, box, turn);
+    return (point.x - width / 2) / (width * 0.33);
+  };
   const release = (e: PointerEvent) => controls.wheelUp(e.pointerId);
   return (
     <div className={`wheel-wrap ${frozen ? "is-frozen" : ""}`}>
@@ -34,8 +39,13 @@ export function Wheel() {
         className="wheel"
         aria-label="Steering wheel. Drag left or right. Keyboard A and D or arrow keys."
         onPointerDown={(e) => {
-          const r = e.currentTarget.getBoundingClientRect();
-          box.current = { mid: r.left + r.width / 2, reach: r.width * 0.33 };
+          if (controls.steering) return;
+          const wheel = e.currentTarget;
+          const turn = Number(
+            wheel.closest<HTMLElement>(".app")?.dataset.playTurn || 0,
+          ) as Turn;
+          const box = wheel.getBoundingClientRect();
+          drag.current = { box, turn, width: turn ? box.height : box.width };
           if (controls.wheelDown(e.pointerId, value(e))) holdPointer(e);
         }}
         onPointerMove={(e) => controls.wheelMove(e.pointerId, value(e))}

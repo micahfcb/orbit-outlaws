@@ -190,36 +190,44 @@ export function Dialogs({
     if (open) modal.current?.showModal();
     else modal.current?.close();
   }, [open]);
+  const close = () => {
+    modal.current?.close();
+    onClose();
+  };
   return (
     <dialog
       ref={modal}
-      className={`dialog-${open}`}
-      onCancel={onClose}
-      onClose={onClose}
+      className="play-dialog"
+      aria-labelledby="play-dialog-title"
+      onClose={() => {
+        if (!modal.current?.open) onClose();
+      }}
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget) close();
       }}
     >
       {open && (
-        <div className="dialog-body">
-          <header>
-            <h2>{titles[open]}</h2>
-            <button className="icon-btn" aria-label="Close" onClick={onClose}>
-              <Icon name="close" />
-            </button>
-          </header>
-          {open === "levels" && (
-            <LevelPicker
-              onSelect={(arena) => {
-                audio.click();
-                prefs.set({ arena });
-                voice.say(arenaNames[arena]);
-                onClose();
-              }}
-            />
-          )}
-          {open === "help" && <Help />}
-          {open === "settings" && <Settings />}
+        <div className={`dialog-panel dialog-${open}`}>
+          <div className="dialog-body">
+            <header>
+              <h2 id="play-dialog-title">{titles[open]}</h2>
+              <button className="icon-btn" aria-label="Close" onClick={close}>
+                <Icon name="close" />
+              </button>
+            </header>
+            {open === "levels" && (
+              <LevelPicker
+                onSelect={(arena) => {
+                  audio.click();
+                  prefs.set({ arena });
+                  voice.say(arenaNames[arena]);
+                  close();
+                }}
+              />
+            )}
+            {open === "help" && <Help />}
+            {open === "settings" && <Settings />}
+          </div>
         </div>
       )}
     </dialog>

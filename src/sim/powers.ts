@@ -1,6 +1,7 @@
 /** The six powers. */
 import { groundOf, hiddenFrom } from "./ground.ts";
 import { facing } from "./maths.ts";
+import { shove } from "./motion.ts";
 import {
   DT,
   FREEZE,
@@ -76,10 +77,7 @@ function shockwave(game: Game, car: Car) {
     const x = ((e.x - car.x) / d) * force,
       z = ((e.z - car.z) / d) * force;
     const hidden = stateOf(game).cars[e.id];
-    e.vx += x;
-    e.vz += z;
-    hidden.kickX += x;
-    hidden.kickZ += z;
+    shove(e, hidden, x, z);
     e.hit = 0.3;
     creditShove(game, e, car);
   }

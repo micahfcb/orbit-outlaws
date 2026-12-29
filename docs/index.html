@@ -1,6 +1,25 @@
 <!doctype html>
 <html lang="en">
   <head>
+    <script>(() => {
+  if (!["localhost", "127.0.0.1", "[::1]"].includes(location.hostname) || new URLSearchParams(location.search).has("sound")) return;
+  window.__quiet = true;
+  const connect = AudioNode.prototype.connect, ends = new WeakMap();
+  AudioNode.prototype.connect = function (to, ...rest) {
+    if (!(to instanceof AudioDestinationNode) || this.context instanceof OfflineAudioContext) return connect.call(this, to, ...rest);
+    let end = ends.get(this.context);
+    if (!end) { end = this.context.createGain(); end.gain.value = 0; connect.call(end, to); ends.set(this.context, end); }
+    connect.call(this, end, ...rest);
+    return to;
+  };
+  const play = HTMLMediaElement.prototype.play;
+  HTMLMediaElement.prototype.play = function () { this.muted = true; return play.call(this); };
+  if ("speechSynthesis" in window) SpeechSynthesis.prototype.speak = (say) => {
+    setTimeout(() => say.dispatchEvent(new Event("start")), 0);
+    setTimeout(() => say.dispatchEvent(new Event("end")), 300);
+  };
+})()</script>
+
     <meta charset="utf-8" />
     <meta
       name="viewport"
@@ -30,11 +49,14 @@
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
     <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
     <!-- Vite writes the build id here (vite.config.ts). The publish script waits for it on the live page. -->
-    <meta name="build" content="aef58d41">
-    <script type="module" crossorigin src="./assets/index-CqUAkO4Q.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-fAh0VlQQ.css">
+    <!-- prettier-ignore -->
+    <meta name="build" content="a1993991">
+    <script type="module" crossorigin src="./assets/index-BEVAKB0e.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-CiYG2uLA.css">
   </head>
   <body>
-    <div id="root" class="app"></div>
+    <div class="viewport">
+      <div id="root" class="app"></div>
+    </div>
   </body>
 </html>

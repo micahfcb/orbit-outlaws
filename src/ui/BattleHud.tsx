@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import type { Power } from "../sim/types.ts";
 import { GHOST_SECONDS, MAGNET, SHIELD_SECONDS } from "../sim/rules.ts";
 import {
@@ -294,7 +294,6 @@ function Countdown() {
   const { arena, walls } = match.round.current.config;
   return (
     <div className="countdown" aria-live="assertive">
-      <strong key={count}>{count}</strong>
       {!known.includes("rear") && (
         <span className="countdown-goal">
           <Star on />
@@ -307,6 +306,7 @@ function Countdown() {
           <TrickPicture trick={trickOf(arena, walls)} />
         </span>
       )}
+      <strong key={count}>{count}</strong>
     </div>
   );
 }
@@ -317,9 +317,8 @@ function PlayAgain() {
   const { match } = useServices(),
     fallen = useHud("fallen"),
     watching = useHud("watching"),
-    fast = useHud("fast"),
-    // Ignores a press that was already on its way when the button appeared.
-    [born] = useState(() => performance.now());
+    fast = useHud("fast");
+  const press = useRef<number | null>(null);
   return (
     <div className={`again ${fallen ? "" : "again-small"}`}>
       {watching && (
@@ -331,8 +330,15 @@ function PlayAgain() {
       <button
         className="btn-primary again-button"
         aria-label="Play again"
-        onClick={() => {
-          if (performance.now() - born > 450) match.play();
+        onPointerDown={(event) => {
+          if (event.button === 0) press.current = event.timeStamp;
+        }}
+        onPointerCancel={() => (press.current = null)}
+        onClick={(event) => {
+          const at = press.current;
+          press.current = null;
+          if (event.detail === 0) match.play();
+          else if (at !== null) match.retryFromPress(at);
         }}
       >
         <Icon name="again" />

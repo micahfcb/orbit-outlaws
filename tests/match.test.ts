@@ -90,7 +90,7 @@ function setup(
     run(2.6);
     assert.equal(match.hud().screen, "playing");
   };
-  return { world, sim, match, prefs, run, start };
+  return { world, sim, match, prefs, run, start, clock: () => now };
 }
 const emit = (game: Game, ...events: GameEvent[]) => {
   game.events = events;
@@ -242,6 +242,37 @@ test("a power that would do nothing says not now, and a used one does not", asyn
   match.usePower();
   run(0.1);
   assert.deepEqual(heard, ["notNow", "power"]);
+});
+test("queued thumb taps are delivered on the charge tick and cleared on pause or wreck", async () => {
+  for (const stop of [null, "pause", "wreck"] as const) {
+    const { world, match, run, start, clock } = setup();
+    await start();
+    const g = match.round.current;
+    g.time = 13.9;
+    match.controls.turboDown(1, clock());
+    match.controls.turboUp(1, clock() + 1);
+    match.usePower(clock(), 2);
+    const presses: number[] = [];
+    world.script = () => {
+      if (stop === "wreck" && g.time < 13.95) g.cars[0].hp = 0;
+      if (match.controls.input.tap || match.controls.input.power) {
+        assert.equal(
+          match.controls.input.tap && match.controls.input.power,
+          true,
+        );
+        presses.push(g.time);
+      }
+    };
+    if (stop === "pause") {
+      match.pause();
+      match.resume();
+    }
+    run(0.2);
+    assert.deepEqual(
+      presses.map((t) => t.toFixed(4)),
+      stop ? [] : ["14.0000"],
+    );
+  }
 });
 test("a drop is cheered once, and a drop that ends in a ram gets the bigger joy", async () => {
   const { world, match, run, start } = setup(
